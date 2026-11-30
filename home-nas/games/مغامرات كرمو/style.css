@@ -59,3 +59,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #7cb4e8; }
 .touch { position: absolute; inset: auto 0 26vh 0; display: none; justify-content: space-between; padding: 0 3vw; pointer-events: none; }
 .touch i { pointer-events: auto; font-style: normal; width: 12vh; height: 12vh; border-radius: 50%; background: rgba(255,255,255,.35); color: #fff; font-size: 5vh; display: flex; align-items: center; justify-content: center; user-select: none; }
 .touchy .touch { display: flex; }
+
+/* مراحل الجري (4 مسارات) */
+.prog { display: none; top: 11vh; left: 50%; transform: translateX(-50%); width: 40vw; height: 2.2vh; padding: .4vh; border-radius: 2vh; }
+.prog i { display: block; height: 100%; width: 0; border-radius: 1.6vh; background: linear-gradient(90deg, #ffd60a, #ff7b00); transition: width .2s linear; }
+.prog b { position: absolute; left: -4.5vh; top: 50%; transform: translateY(-50%); font-size: 3.2vh; }
+.pows { position: absolute; top: 15.5vh; left: 50%; transform: translateX(-50%); display: flex; gap: 1vh; font-size: 3.2vh; font-weight: 800; }
+.pows span { background: rgba(15, 35, 70, .7); border-radius: 2vh; padding: .3vh 1.6vh; animation: pop .3s ease; }
+.lines { position: absolute; inset: 0; opacity: 0; transition: opacity .3s; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg at 50% 45%, rgba(255,255,255,.0) 0deg 6deg, rgba(255,255,255,.22) 6deg 7deg);
+  -webkit-mask-image: radial-gradient(circle at 50% 45%, transparent 28%, #000 70%); mask-image: radial-gradient(circle at 50% 45%, transparent 28%, #000 70%); }
+.lines.on { opacity: 1; animation: lines .25s linear infinite; }
+@keyframes lines { to { transform: rotate(7deg); } }
+.runmode .prog { display: block; }
+.runmode #map, .runmode .dist { display: none; }
