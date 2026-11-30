@@ -1,5 +1,5 @@
 ##  Hussein SEFRANI  
-![myphoto](/photo/hussein1.jpg)
+![myphoto](photo/hussein1.jpg)
 
 
 ### About ME :  
