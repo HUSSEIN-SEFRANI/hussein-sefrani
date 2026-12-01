@@ -778,7 +778,10 @@ UPDATES = f"https://raw.githubusercontent.com/{REPO}/updates"
 # المفتاح السري في GitHub Secrets فقط (UPDATE_SIGNING_KEY)، ويوقّع به النشر ملف latest.json.
 # هنا المفاتيح العامة التي يقبلها الجهاز (نص hex من 64 حرفاً): الأساسي، ثم الاحتياطي الذي يُستعمل إن ضاع الأساسي.
 # تُصنع بالأداة tools/update-keys.html في متصفح صاحب المشروع، ولا يخرج المفتاح السري من جهازه.
-UPDATE_KEYS: list[str] = []
+UPDATE_KEYS: list[str] = [
+    "d23e676a532c468389e31d3b8e45d052015213a915e1a96985b239a138a3b364",   # الأساسي (2026-12-01)
+    "61fa1b8b9aed922fc888b5bf9bf8fc17935263d207d958b97cfb1d0b3b0173e1",   # الاحتياطي (2026-12-01)
+]
 # المرحلة 1 (2.0.4): يُتحقق من التوقيع ويُسجَّل فقط. المرحلة 2: True ← يُرفض كل تحديث غير موقّع أو بتوقيع خاطئ.
 SIG_ENFORCE = False
 UPD_SIG = Path("/var/lib/homenas/update-signature")

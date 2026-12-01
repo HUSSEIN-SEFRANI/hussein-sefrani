@@ -79,6 +79,33 @@ jobs:
           sha256sum "home-nas/hsef-app-$V.tar.gz" | sed 's#home-nas/##' > "home-nas/hsef-app-$V.tar.gz.sha256"
           ls -lh home-nas/hsef-app-*
 
+      # البند 3: مع كل بناء، إن وُجد السر UPDATE_SIGNING_KEY يوقّع رسالة تجربة ويتحقق بكود الجهاز أنه زوج أحد المفاتيح العامة.
+      # فيُعرف قبل أي نشر أن السر موجود ومطابق. بلا سر: تحذير فقط.
+      - name: Check the update signing key
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then
+            echo "::warning::UPDATE_SIGNING_KEY is not set in GitHub Secrets: published updates will not be signed"
+            exit 0
+          fi
+          umask 077
+          printf '%s\n' "$UPDATE_SIGNING_KEY" > "$RUNNER_TEMP/k.pem"
+          printf 'HOME-ANAB-UPDATE v1\nversion=0\nfile=key-check\nsha256=00' > "$RUNNER_TEMP/m"
+          if ! openssl pkeyutl -sign -inkey "$RUNNER_TEMP/k.pem" -rawin -in "$RUNNER_TEMP/m" -out "$RUNNER_TEMP/s" 2>/dev/null; then
+            rm -f "$RUNNER_TEMP/k.pem"
+            echo "::error::UPDATE_SIGNING_KEY is not a valid Ed25519 private key (copy the whole text from -----BEGIN to END PRIVATE KEY-----)"
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/k.pem"
+          printf '{"version": "0", "file": "key-check", "sha256": "00", "sig": "%s"}' "$(base64 -w0 "$RUNNER_TEMP/s")" > "$RUNNER_TEMP/key-check.json"
+          R=$(HSEF_EXTRAS_FAKE=1 python3 home-nas/appliance/hsef-extras update-sig-check "$RUNNER_TEMP/key-check.json")
+          echo "$R"
+          case "$R" in
+            *'"ok"'*) echo "::notice::UPDATE_SIGNING_KEY is set and matches a public key in hsef-extras" ;;
+            *) echo "::error::UPDATE_SIGNING_KEY does not match the public keys (UPDATE_KEYS) in hsef-extras"; exit 1 ;;
+          esac
+
       - name: Keep the ISO as a build artifact
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v4
