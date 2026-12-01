@@ -234,6 +234,6 @@ wf = (ROOT / ".github/workflows/homenas-iso.yml").read_text(encoding="utf-8")
 res.append(ok("UPDATE_SIGNING_KEY is missing: the devices would refuse this update\"; exit 1" in wf and "UPDATE_KEYS is empty" in wf,
               "النشر: مع SIG_ENFORCE = True غياب السر أو المفاتيح العامة يوقف النشر (الاختبار الكامل في test_item3)"))
 ch = (APP / "CHANGELOG.md").read_text(encoding="utf-8")
-top = ch.split("\n## v", 1)[0]
-res.append(ok("## قيد التحضير (الإصدار القادم 2.0.6)" in top and "latest.json" in top, "CHANGELOG: «قيد التحضير (الإصدار القادم 2.0.6)» وسطر عن التوقيع الإلزامي والفلاشة"))
+sec = ch.split("## v2.0.6\n", 1)[1].split("\n## ", 1)[0] if "## v2.0.6\n" in ch else ch.split("\n## v", 1)[0]   # بعد النشر صار العنوان v2.0.6
+res.append(ok(("## v2.0.6\n" in ch or "## قيد التحضير (الإصدار القادم 2.0.6)" in ch) and "latest.json" in sec, "CHANGELOG: «قيد التحضير (الإصدار القادم 2.0.6)» وسطر عن التوقيع الإلزامي والفلاشة"))
 print(f"\n{sum(res)}/{len(res)} نجح"); sys.exit(0 if all(res) else 1)

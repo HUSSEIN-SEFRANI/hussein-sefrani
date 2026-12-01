@@ -789,20 +789,60 @@ UPD_SIG = Path(os.environ["HSEF_UPD_SIG"]) if FAKE and os.environ.get("HSEF_UPD_
 SIG_STATES = ("ok", "bad", "missing", "nokeys")
 
 
-def update_keys() -> list[bytes]:
-    keys = list(UPDATE_KEYS)
-    if FAKE and os.environ.get("HSEF_UPDATE_KEYS"):   # للاختبار فقط (sudo يمسح متغيرات البيئة على الجهاز)
-        keys = [k for k in os.environ["HSEF_UPDATE_KEYS"].split(",") if k]
-    keys += [k.get("key", "") for k in emerg_load().get("keys", [])]   # باب الطوارئ: مفاتيح أضافها المدير على هذا الجهاز
+def _hex32(keys) -> list[bytes]:
     out = []
     for k in keys:
         try:
-            b = bytes.fromhex(k.strip())
+            b = bytes.fromhex(str(k).strip())
         except ValueError:
             continue
         if len(b) == 32:
             out.append(b)
     return out
+
+
+def builtin_keys() -> list[bytes]:
+    """مفاتيح HOME ANAB المدمجة في النظام فقط (بلا مفاتيح الطوارئ)."""
+    keys = list(UPDATE_KEYS)
+    if FAKE and os.environ.get("HSEF_UPDATE_KEYS"):   # للاختبار فقط (sudo يمسح متغيرات البيئة على الجهاز)
+        keys = [k for k in os.environ["HSEF_UPDATE_KEYS"].split(",") if k]
+    return _hex32(keys)
+
+
+# البند 77: مفتاح الطوارئ لا يُقبل إلا إذا وقّعه أحد مفاتيح HOME ANAB المدمجة، فلا يستطيع مدير أي جهاز
+# أن يجعله يقبل تحديثات من غير صاحب النظام. النص الموقّع (بلا سطر أخير):
+NEWKEY_TAG = "ANABKEY1"
+
+
+def newkey_message(key_hex: str) -> bytes:
+    return f"HOME-ANAB-NEWKEY v1\nkey={key_hex.strip().lower()}".encode()
+
+
+def newkey_signed(key_hex: str, sig_b64: str) -> bool:
+    """هل وقّع أحد المفاتيح المدمجة (لا مفتاح طوارئ آخر) هذا المفتاح الجديد؟"""
+    import base64
+    try:
+        sig = base64.b64decode(str(sig_b64 or "").strip(), validate=True)
+    except ValueError:
+        return False
+    msg = newkey_message(key_hex)
+    return len(sig) == 64 and any(ed25519_verify(k, msg, sig) for k in builtin_keys())
+
+
+def newkey_parse(line: str):
+    """السطر الذي تصنعه أداة المفاتيح: ANABKEY1:<المفتاح العام hex>:<التوقيع base64> ← (key, sig). وإلا (key, "")."""
+    t = "".join(str(line or "").split())
+    parts = t.split(":")
+    if len(parts) == 3 and parts[0].upper() == NEWKEY_TAG:
+        return parts[1].lower(), parts[2]
+    return t.lower(), ""
+
+
+def update_keys() -> list[bytes]:
+    # باب الطوارئ: مفاتيح أضافها المدير على هذا الجهاز، وتُقبل فقط إن كانت موقّعة بمفتاح مدمج (البند 77).
+    # المفاتيح التي أُضيفت قبل البند 77 بلا توقيع تُهمَل.
+    extra = [k.get("key", "") for k in emerg_load().get("keys", []) if isinstance(k, dict) and newkey_signed(k.get("key", ""), k.get("sig", ""))]
+    return builtin_keys() + _hex32(extra)
 
 
 def sig_message(version, file, sha256) -> bytes:
@@ -967,7 +1007,8 @@ def ed25519_pub_ok(pub: bytes) -> bool:
 
 def emerg_status():
     d = emerg_load()
-    print(json.dumps({"set": bool(d.get("hash")), "hint": d.get("hint", ""), "keys": d.get("keys", []),
+    keys = [{**k, "signed": newkey_signed(k.get("key", ""), k.get("sig", ""))} for k in d.get("keys", []) if isinstance(k, dict)]
+    print(json.dumps({"set": bool(d.get("hash")), "hint": d.get("hint", ""), "keys": keys,
                       "builtin": len(UPDATE_KEYS), "locked": len([t for t in d.get("fails", []) if _time.time() - t < 3600]) >= EMERG_MAX_FAILS}))
 
 
@@ -991,17 +1032,25 @@ def emerg_set():
 def emerg_add_key():
     a = emerg_stdin()
     d = emerg_load()
-    emerg_check(d, str(a.get("password") or ""))
-    key = str(a.get("key") or "").strip().lower()
+    key, sig = newkey_parse(a.get("key"))
+    if a.get("sig"):
+        sig = "".join(str(a["sig"]).split())
     try:
         raw = bytes.fromhex(key)
     except ValueError:
         raw = b""
+    # الفحوص التي لا تحتاج سراً أولاً، فلا تُحسب محاولة خاطئة لمفتاح الأمان بسبب سطر غير موقّع
     if len(key) != 64 or not ed25519_pub_ok(raw):
         die("this is not a valid public key (64 characters from the key tool)")
+    if not sig:
+        die("this key is not signed by HOME ANAB")
+    if not newkey_signed(key, sig):
+        die("the signature of this key is wrong")
+    emerg_check(d, str(a.get("password") or ""))
     if raw in update_keys():
         die("this key is already trusted on this device")
-    d.setdefault("keys", []).append({"key": key, "added": int(_time.time()), "by": str(a.get("by") or "")[:40]})
+    d["keys"] = [k for k in d.get("keys", []) if isinstance(k, dict) and k.get("key") != key]   # نسخة قديمة بلا توقيع تُستبدل
+    d["keys"].append({"key": key, "sig": sig, "added": int(_time.time()), "by": str(a.get("by") or "")[:40]})
     emerg_save(d)
     print(json.dumps({"ok": True}))
 

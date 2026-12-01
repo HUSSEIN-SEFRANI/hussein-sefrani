@@ -2,7 +2,8 @@
 - hsef-extras: مفتاح الأمان يُحفظ مشفّراً (PBKDF2) في ملف 0600، وتغييره يحتاج القديم، و5 محاولات خاطئة في الساعة ثم قفل،
   والمفتاح العام الجديد يجب أن يكون نقطة صحيحة، ويُقبل بعدها في التحقق من التوقيع، والإزالة تلغيه.
 - الخادم: الحفظ يحتاج كلمة مرور الحساب والمفتاح مرتين وتلميحاً لا يكشفه، والإضافة تحتاج «123»، وكل شيء في سجل النشاط.
-مفتاح أمان صاحب المشروع لا يكون في أي ملف من المستودع: هنا مفتاح تجريبي فقط."""
+مفتاح أمان صاحب المشروع لا يكون في أي ملف من المستودع: هنا مفتاح تجريبي فقط.
+منذ البند 77 المفتاح الجديد يجب أن يكون موقّعاً بمفتاح مدمج: هنا مفتاح «رسمي» تجريبي في HSEF_UPDATE_KEYS."""
 import base64, importlib.machinery, importlib.util, json, os, stat, subprocess, sys, tempfile
 from pathlib import Path
 APP = Path(sys.argv[1]).resolve(); sys.path.insert(0, str(APP))
@@ -10,7 +11,7 @@ ok = lambda c, m: print(("✅ " if c else "❌ ") + m) or bool(c)
 res = []
 T = Path(tempfile.mkdtemp()); EF = T / "update-emergency.json"
 EXTRAS = APP / "appliance/hsef-extras"
-ENV = {**os.environ, "HSEF_EXTRAS_FAKE": "1", "HSEF_EMERG_FILE": str(EF)}
+ENV = {**os.environ, "HSEF_EXTRAS_FAKE": "1", "HSEF_EMERG_FILE": str(EF)}   # HSEF_UPDATE_KEYS يُضاف بعد صنع المفتاح الرسمي التجريبي
 PW = "test-SECURITY-key-1"   # تجريبي
 
 
@@ -41,16 +42,20 @@ res.append(ok(rc3 != 0 and rc4 == 0, "تغيير مفتاح الأمان يحت�
 
 # 2) إضافة مفتاح عام جديد ← يُقبل في التحقق من التوقيع
 loader = importlib.machinery.SourceFileLoader("hx3b", str(EXTRAS)); spec = importlib.util.spec_from_loader("hx3b", loader)
-os.environ.update(HSEF_EXTRAS_FAKE="1", HSEF_EMERG_FILE=str(EF)); hx = importlib.util.module_from_spec(spec); loader.exec_module(hx)
+off_pem, off_pub = genkey("official"); ENV["HSEF_UPDATE_KEYS"] = off_pub
+os.environ.update(HSEF_EXTRAS_FAKE="1", HSEF_EMERG_FILE=str(EF), HSEF_UPDATE_KEYS=off_pub); hx = importlib.util.module_from_spec(spec); loader.exec_module(hx)
 pem, pub = genkey("emerg")
+(T / "nk").write_bytes(hx.newkey_message(pub))
+subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", str(off_pem), "-rawin", "-in", str(T / "nk"), "-out", str(T / "nks")], check=True)
+LINE = f"ANABKEY1:{pub}:{base64.b64encode((T / 'nks').read_bytes()).decode()}"   # البند 77: السطر الموقّع
 d = {"version": "2.0.5", "file": "hsef-app-2.0.5.tar.gz", "sha256": "ab" * 32}
 (T / "m").write_bytes(hx.sig_message(d["version"], d["file"], d["sha256"]))
 subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", str(pem), "-rawin", "-in", str(T / "m"), "-out", str(T / "s")], check=True)
 signed = d | {"sig": base64.b64encode((T / "s").read_bytes()).decode()}
 before = hx.sig_state(signed)
 rc_bad, out_bad = cli("update-key-add", {"password": PW, "key": "ff" * 32, "by": "baba"})
-rc_add, out_add = cli("update-key-add", {"password": PW, "key": pub, "by": "baba"})
-rc_dup, _ = cli("update-key-add", {"password": PW, "key": pub, "by": "baba"})
+rc_add, out_add = cli("update-key-add", {"password": PW, "key": LINE, "by": "baba"})
+rc_dup, _ = cli("update-key-add", {"password": PW, "key": LINE, "by": "baba"})
 after = hx.sig_state(signed)
 st = json.loads(cli("update-emergency-status")[1])
 res.append(ok(before == "bad" and rc_bad != 0 and "not a valid public key" in out_bad and rc_add == 0 and rc_dup != 0 and after == "ok"
@@ -99,9 +104,9 @@ g = c.get(S).get_json()
 res.append(ok(r_wrongacc.status_code == 403 and r_mismatch.status_code == 400 and r_hint.status_code == 400 and r_same.status_code == 400
               and r_set.status_code == 200 and g["set"] and g["hint"] == "رقم تجريبي" and PW not in json.dumps(g),
               "الحفظ يحتاج كلمة مرور الحساب والمفتاح مرتين، ويرفض تلميحاً يكشف المفتاح أو مفتاحاً = كلمة مرور الحساب، ولا يُرجَع المفتاح أبداً"))
-r_noconf = c.post(S + "/key", json={"key": pub, "security_key": PW})
-r_wrong = c.post(S + "/key", json={"key": pub, "security_key": "nope", "confirm": "123"})
-r_add = c.post(S + "/key", json={"key": pub, "security_key": PW, "confirm": "١٢٣"})
+r_noconf = c.post(S + "/key", json={"key": LINE, "security_key": PW})
+r_wrong = c.post(S + "/key", json={"key": LINE, "security_key": "nope", "confirm": "123"})
+r_add = c.post(S + "/key", json={"key": LINE, "security_key": PW, "confirm": "١٢٣"})
 g2 = c.get(S).get_json()
 wrong_msg = (r_wrong.get_json() or {}).get("error", "")
 res.append(ok(r_noconf.status_code == 400 and r_wrong.status_code == 403 and "مفتاح الأمان خطأ" in wrong_msg and "بقي 4" in wrong_msg

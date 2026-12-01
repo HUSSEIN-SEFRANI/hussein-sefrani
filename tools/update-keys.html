@@ -81,6 +81,28 @@
       <p>أغلق هذه الصفحة. إن أعدت فتحها وضغطت الزر تصنع مفتاحين <b>جديدين</b> مختلفين، فاستعمل ما حفظته الآن فقط.</p>
     </div>
   </div>
+
+  <div class="card" id="signcard">
+    <h2>وقّع مفتاحاً جديداً بمفتاحك القديم (البند 77)</h2>
+    <p>الأجهزة لا تقبل مفتاح توقيع جديداً في بطاقة «مفتاح الأمان للطوارئ» إلا إذا <b>وقّعه أحد مفتاحي HOME ANAB الحاليين</b>.
+      فلا يستطيع مدير أي جهاز (صديق مثلاً) أن يضيف مفتاحاً من عنده. تحتاج هذا فقط عند تبديل مفاتيح التوقيع.</p>
+    <ol>
+      <li>اختر ملف مفتاحك <b>القديم</b> السري (<code>.pem</code>: الأساسي أو الاحتياطي). يُقرأ في هذا المتصفح فقط ولا يُرسل.</li>
+      <li>الصق المفتاح العام <b>الجديد</b> (64 حرفاً)، أو اصنع مفتاحين جديدين بالخطوة ١ وخذ أحدهما.</li>
+      <li>اضغط «وقّع»، ثم انسخ السطر الناتج (يبدأ بـ <code>ANABKEY1:</code>) والصقه في لوحة التحكم ← عام ← متقدم: مفتاح الأمان للطوارئ ← «إضافة مفتاح توقيع جديد من HOME ANAB».</li>
+    </ol>
+    <div class="row"><input type="file" id="oldpem" accept=".pem,.key,.txt"></div>
+    <div class="row" style="width:100%"><input id="newpub" class="mono" style="width:100%;border:1px solid var(--ln)" placeholder="المفتاح العام الجديد (64 حرفاً)" dir="ltr" spellcheck="false" autocomplete="off"></div>
+    <div class="row"><button id="signbtn">وقّع</button> <span id="signmsg"></span></div>
+    <div id="signout" class="hidden">
+      <p><b>السطر الموقّع</b> (ليس سراً، يمكن إرساله):</p>
+      <div class="mono" id="signline"></div>
+      <div class="row"><button class="sec" data-copy-text="signline">نسخ السطر</button></div>
+    </div>
+    <p style="color:var(--mut);font-size:14px;margin-top:12px">بديل بالأوامر (لينكس/ماك)، و<code>NEW</code> = المفتاح العام الجديد:<br>
+      <code>printf 'HOME-ANAB-NEWKEY v1\nkey=%s' "$NEW" &gt; msg</code><br>
+      <code>echo "ANABKEY1:$NEW:$(openssl pkeyutl -sign -inkey old.pem -rawin -in msg | base64 -w0)"</code></p>
+  </div>
 </main>
 <script>
 (() => {
@@ -130,6 +152,36 @@
   document.querySelectorAll("[data-copy-text]").forEach((b) => b.onclick = async () => {
     try { await navigator.clipboard.writeText($(b.dataset.copyText).textContent); b.textContent = "✔ نُسخ"; } catch (e) { b.textContent = "حدّد النص وانسخه يدوياً"; }
   });
+  // البند 77: توقيع مفتاح جديد بالمفتاح القديم. النص الموقّع = newkey_message في hsef-extras (بلا سطر أخير).
+  const OFFICIAL = ["d23e676a532c468389e31d3b8e45d052015213a915e1a96985b239a138a3b364", "61fa1b8b9aed922fc888b5bf9bf8fc17935263d207d958b97cfb1d0b3b0173e1"];
+  const b64url2hex = (s) => hex(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0)));
+  window.hsefSignKey = async (pemText, newPub) => {   // تُستعمل في الاختبار الآلي أيضاً
+    const pub = String(newPub || "").trim().toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(pub)) throw new Error("المفتاح العام الجديد يجب أن يكون 64 حرفاً (0-9 وa-f)");
+    const b64 = String(pemText || "").replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+    let der;
+    try { der = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); } catch (e) { throw new Error("هذا ليس ملف مفتاح سري (.pem)"); }
+    let key;
+    try { key = await crypto.subtle.importKey("pkcs8", der, { name: "Ed25519" }, true, ["sign"]); } catch (e) { throw new Error("هذا ليس مفتاح Ed25519 سرياً صحيحاً"); }
+    const oldPub = b64url2hex((await crypto.subtle.exportKey("jwk", key)).x);
+    if (oldPub === pub) throw new Error("المفتاح الجديد هو نفسه المفتاح القديم");
+    const msg = new TextEncoder().encode("HOME-ANAB-NEWKEY v1\nkey=" + pub);
+    const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, key, msg));
+    return { line: "ANABKEY1:" + pub + ":" + btoa(String.fromCharCode(...sig)), oldPub, official: OFFICIAL.indexOf(oldPub) };
+  };
+  $("signbtn").onclick = async () => {
+    $("signmsg").textContent = ""; $("signout").classList.add("hidden");
+    try {
+      const f = $("oldpem").files[0];
+      if (!f) throw new Error("اختر ملف المفتاح القديم أولاً");
+      const r = await window.hsefSignKey(await f.text(), $("newpub").value);
+      $("signline").textContent = r.line;
+      $("signout").classList.remove("hidden");
+      $("signmsg").innerHTML = r.official >= 0
+        ? '<span class="ok">✔ وُقّع بالمفتاح ' + (r.official ? "الاحتياطي" : "الأساسي") + "</span>"
+        : '<span style="color:var(--rd)">تنبيه: هذا الملف ليس أحد مفتاحي HOME ANAB الحاليين، فلن تقبل الأجهزة هذا السطر.</span>';
+    } catch (e) { $("signmsg").innerHTML = '<span style="color:var(--rd)">✖ ' + e.message.replace(/</g, "&lt;") + "</span>"; }
+  };
   if (!(window.crypto && crypto.subtle)) $("unsupported").classList.remove("hidden");
 })();
 </script>
