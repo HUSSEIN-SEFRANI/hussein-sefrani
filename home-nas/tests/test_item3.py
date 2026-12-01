@@ -54,8 +54,9 @@ states = [hx.sig_state(signed), hx.sig_state(signed2), hx.sig_state(d),
 res.append(ok(states == ["ok", "ok", "missing", "bad", "bad", "bad", "bad", "bad"],
               f"latest.json: الموقّع بالأساسي أو الاحتياطي يُقبل، وغير الموقّع «missing»، وتعديل الإصدار أو البصمة أو الملف أو مفتاح غريب «bad» ← {states}"))
 del os.environ["HSEF_UPDATE_KEYS"]
-res.append(ok(hx.UPDATE_KEYS == [] or all(re.fullmatch(r"[0-9a-f]{64}", k) for k in hx.UPDATE_KEYS),
-              f"المفاتيح العامة في hsef-extras صحيحة الشكل ({len(hx.UPDATE_KEYS)})، ولا مفتاح سري في المستودع"))
+REAL = ["d23e676a532c468389e31d3b8e45d052015213a915e1a96985b239a138a3b364", "61fa1b8b9aed922fc888b5bf9bf8fc17935263d207d958b97cfb1d0b3b0173e1"]
+res.append(ok(hx.UPDATE_KEYS == REAL and len(hx.update_keys()) == 2,
+              "المفتاحان العامّان لصاحب المشروع (الأساسي ثم الاحتياطي، 2026-12-01) في hsef-extras، وكلاهما صالح"))
 secret_hits = [str(p.relative_to(ROOT)) for p in ROOT.rglob("*") if p.is_file() and ".git" not in p.parts and p.suffix in ("", ".pem", ".py", ".yml", ".txt", ".json", ".md")
                and p.stat().st_size < 3_000_000 and "BEGIN PRIVATE KEY-----\nMC4" in p.read_text(errors="ignore")]
 res.append(ok(not secret_hits, f"لا مفتاح Ed25519 سري في أي ملف من المستودع ← {secret_hits or 'لا شيء'}"))
@@ -92,7 +93,8 @@ script = "\n".join(l[10:] for l in script.splitlines()).replace("${{ steps.meta.
 
 def run_ci(keys, secret, enforce=False):
     w = Path(tempfile.mkdtemp()); (w / "home-nas/appliance").mkdir(parents=True)
-    s = src.replace("UPDATE_KEYS: list[str] = []", f"UPDATE_KEYS: list[str] = {keys!r}")
+    s = re.sub(r"UPDATE_KEYS: list\[str\] = \[.*?\n\]|UPDATE_KEYS: list\[str\] = \[\]", lambda m: f"UPDATE_KEYS: list[str] = {keys!r}", src, count=1, flags=re.S)
+    assert repr(keys) in s
     if enforce:
         s = s.replace("SIG_ENFORCE = False", "SIG_ENFORCE = True")
     (w / "home-nas/appliance/hsef-extras").write_text(s, encoding="utf-8")
@@ -115,6 +117,26 @@ rc, lj, out, _ = run_ci([pub1], "")
 res.append(ok(rc == 0 and lj and "sig" not in lj and "NOT signed" in out, "المرحلة 1 بلا مفتاح في GitHub Secrets: ينشر بلا توقيع مع تحذير (كما قبل البند 3)"))
 rc, lj, out, _ = run_ci([pub1], "", enforce=True)
 res.append(ok(rc != 0 and "missing" in out, "المرحلة 2 بلا مفتاح: النشر يتوقف"))
+
+# 3ب) خطوة «Check the update signing key» في كل بناء
+cstep = wf.split("- name: Check the update signing key")[1].split("run: |\n", 1)[1].split("\n\n      - name:")[0]
+cscript = "\n".join(l[10:] for l in cstep.splitlines())
+
+
+def run_check(keys, secret):
+    w = Path(tempfile.mkdtemp()); (w / "home-nas/appliance").mkdir(parents=True)
+    s = re.sub(r"UPDATE_KEYS: list\[str\] = \[.*?\n\]", lambda m: f"UPDATE_KEYS: list[str] = {keys!r}", src, count=1, flags=re.S)
+    (w / "home-nas/appliance/hsef-extras").write_text(s, encoding="utf-8"); (w / "tmp").mkdir()
+    env = {k: v for k, v in os.environ.items() if k not in ("HSEF_EXTRAS_FAKE", "HSEF_UPDATE_KEYS")} | {"RUNNER_TEMP": str(w / "tmp"), "UPDATE_SIGNING_KEY": secret}
+    r = subprocess.run(["bash", "-e", "-c", cscript], cwd=w, env=env, capture_output=True, text=True)
+    return r.returncode, r.stdout + r.stderr, not (w / "tmp/k.pem").exists()
+
+
+c_ok = run_check([pub2, pub1], pem1.read_text()); c_bad = run_check([pub2], pem1.read_text())
+c_none = run_check([pub1], ""); c_junk = run_check([pub1], "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----")
+res.append(ok(c_ok[0] == 0 and "matches" in c_ok[1] and c_ok[2] and c_bad[0] != 0 and "does not match" in c_bad[1]
+              and c_none[0] == 0 and "not set" in c_none[1] and c_junk[0] != 0 and "not a valid" in c_junk[1] and c_junk[2],
+              "كل بناء يفحص السر: مطابق ← ملاحظة، غير مطابق أو تالف ← البناء يفشل، غير موجود ← تحذير؛ وملف المفتاح يُحذف دائماً"))
 
 # 4) tools/update-keys.html في Chromium: بلا اتصال، والمفتاح الذي يصنعه يقبله الجهاز
 node = shutil.which("node")
