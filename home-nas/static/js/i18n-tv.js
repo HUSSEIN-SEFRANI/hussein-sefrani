@@ -592,6 +592,9 @@ Object.assign(window.I18N_DICT = window.I18N_DICT || {}, {
 "يعود خلال دقيقة أو دقيقتين": ["Back within a minute or two", "De retour en une à deux minutes", "Bir iki dakika içinde döner", "Binnen een à twee minuten terug"],
 "يعيد تشغيل التلفاز وحده بعد التحديث": ["The TV restarts by itself after the update", "La TV redémarre seule après la mise à jour", "Güncellemeden sonra TV kendiliğinden yeniden başlar", "De tv herstart vanzelf na de update"],
 "يوجد إصدار جديد": ["New version available", "Nouvelle version disponible", "Yeni sürüm var", "Nieuwe versie beschikbaar"],
+"رُفض التحديث لأنه غير موقّع": ["Update refused: it is not signed", "Mise à jour refusée : elle n'est pas signée", "Güncelleme reddedildi: imzalı değil", "Update geweigerd: niet ondertekend"],
+"موقّع": ["signed", "signée", "imzalı", "ondertekend"],
+"توقيعه خاطئ": ["invalid signature", "signature invalide", "imza geçersiz", "ongeldige handtekening"],
 "يوقف الفيديو والصوت ويطفئ الشاشة": ["Stops video and sound and turns the screen off", "Arrête la vidéo et le son et éteint l'écran", "Video ve sesi durdurur, ekranı kapatır", "Stopt video en geluid en zet het scherm uit"],
 "يُعاد تشغيل الجهاز": ["The device is restarting", "L'appareil redémarre", "Cihaz yeniden başlatılıyor", "Apparaat wordt herstart"],
 // البند 72: إعدادات التلفاز الجديدة

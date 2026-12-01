@@ -1413,6 +1413,12 @@ function aboutCard() {
       </div></div></div>`);
 }
 
+// البند 3: حالة توقيع التحديث (ok/bad/missing؛ nokeys = إصدار بلا مفاتيح بعد، فلا شيء يُعرض)
+const SIG_NOTE = {
+  ok: `<p class="small" style="color:var(--ok, #15803d)">✔ التحديث موقّع من HOME ANAB وتحقق الجهاز من توقيعه.</p>`,
+  missing: `<p class="alert warn small">هذا التحديث غير موقّع. يقبله الجهاز الآن، وسيرفض قريباً كل تحديث غير موقّع.</p>`,
+  bad: `<p class="alert err small">توقيع هذا التحديث خاطئ: ربما عُدّل الملف. لا تحدّث الآن، وتواصل مع صانع النظام.</p>`,
+};
 function updateCard() {
   const c = h(`<div class="card" style="max-width:560px;margin-top:14px"><h4>${icon('download')} تحديث النظام</h4><div class="ub muted">جارٍ البحث عن تحديث…</div>
     <div class="uf" style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
@@ -1493,6 +1499,11 @@ function updateCard() {
       wireRollback();
       return;
     }
+    if (r.sig_blocked) {   // البند 3 (المرحلة 2): الجهاز يرفض تحديثاً غير موقّع
+      box.innerHTML = prevBox() + `<p class="alert err small">يوجد إصدار <b translate="no">v${esc(r.latest)}</b> لكنه <b>غير موقّع من HOME ANAB</b>، فرفضه الجهاز حمايةً له. لا تثبّته من فلاشة، وتواصل مع صانع النظام.</p>`;
+      wireRollback();
+      return;
+    }
     if (!r.available) {
       box.innerHTML = `<p><span class="badge ok">النظام محدّث</span> الإصدار الحالي <b translate="no">v${esc(r.current)}</b></p>`
         + (st.failed && !rb ? `<p class="alert err small" translate="no">${esc(st.log || '')}</p>` : '') + prevBox();
@@ -1501,6 +1512,7 @@ function updateCard() {
     }
     box.innerHTML = `<p>يتوفر إصدار جديد: <b translate="no">v${esc(r.latest)}</b> (الحالي <span translate="no">v${esc(r.current)}</span>)</p>
       <details><summary>ما الجديد</summary><div class="muted small" style="white-space:pre-wrap"></div></details>
+      ${SIG_NOTE[r.signature] || ''}
       <p class="muted small">التحديث يحافظ على كل الملفات والصور والإعدادات.</p>
       <button class="btn primary">${icon('download')} تحديث الآن</button>`;
     $('details div', box).textContent = r.notes || '';

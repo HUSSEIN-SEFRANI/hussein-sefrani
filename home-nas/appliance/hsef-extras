@@ -774,6 +774,111 @@ def vtuple(v: str):
 
 UPDATES = f"https://raw.githubusercontent.com/{REPO}/updates"
 
+# ---------------------------------------------------------------- البند 3: توقيع التحديثات (Ed25519)
+# المفتاح السري في GitHub Secrets فقط (UPDATE_SIGNING_KEY)، ويوقّع به النشر ملف latest.json.
+# هنا المفاتيح العامة التي يقبلها الجهاز (نص hex من 64 حرفاً): الأساسي، ثم الاحتياطي الذي يُستعمل إن ضاع الأساسي.
+# تُصنع بالأداة tools/update-keys.html في متصفح صاحب المشروع، ولا يخرج المفتاح السري من جهازه.
+UPDATE_KEYS: list[str] = []
+# المرحلة 1 (2.0.4): يُتحقق من التوقيع ويُسجَّل فقط. المرحلة 2: True ← يُرفض كل تحديث غير موقّع أو بتوقيع خاطئ.
+SIG_ENFORCE = False
+UPD_SIG = Path("/var/lib/homenas/update-signature")
+SIG_STATES = ("ok", "bad", "missing", "nokeys")
+
+
+def update_keys() -> list[bytes]:
+    keys = UPDATE_KEYS
+    if FAKE and os.environ.get("HSEF_UPDATE_KEYS"):   # للاختبار فقط (sudo يمسح متغيرات البيئة على الجهاز)
+        keys = [k for k in os.environ["HSEF_UPDATE_KEYS"].split(",") if k]
+    out = []
+    for k in keys:
+        try:
+            b = bytes.fromhex(k.strip())
+        except ValueError:
+            continue
+        if len(b) == 32:
+            out.append(b)
+    return out
+
+
+def sig_message(version, file, sha256) -> bytes:
+    """النص الذي يوقّعه النشر (homenas-iso.yml) بالضبط: بلا سطر فارغ في آخره."""
+    return f"HOME-ANAB-UPDATE v1\nversion={version}\nfile={file}\nsha256={str(sha256 or '').lower()}".encode()
+
+
+def ed25519_verify(pub: bytes, msg: bytes, sig: bytes) -> bool:
+    """تحقق Ed25519 (RFC 8032) بـ Python وحده، فلا حزمة جديدة على الجهاز. مرة واحدة لكل تحديث، فالسرعة لا تهم."""
+    import hashlib
+    if len(pub) != 32 or len(sig) != 64:
+        return False
+    p = 2 ** 255 - 19
+    q = 2 ** 252 + 27742317777372353535851937790883648493
+    d = -121665 * pow(121666, p - 2, p) % p
+    sqrt_m1 = pow(2, (p - 1) // 4, p)
+
+    def add(P, Q):
+        a = (P[1] - P[0]) * (Q[1] - Q[0]) % p
+        b = (P[1] + P[0]) * (Q[1] + Q[0]) % p
+        c = 2 * P[3] * Q[3] * d % p
+        dd = 2 * P[2] * Q[2] % p
+        e, f, g, h = b - a, dd - c, dd + c, b + a
+        return (e * f % p, g * h % p, f * g % p, e * h % p)
+
+    def mul(s, P):
+        Q = (0, 1, 1, 0)
+        while s > 0:
+            if s & 1:
+                Q = add(Q, P)
+            P = add(P, P)
+            s >>= 1
+        return Q
+
+    def recover_x(y, sign):
+        if y >= p:
+            return None
+        x2 = (y * y - 1) * pow(d * y * y + 1, p - 2, p) % p
+        if x2 == 0:
+            return None if sign else 0
+        x = pow(x2, (p + 3) // 8, p)
+        if (x * x - x2) % p:
+            x = x * sqrt_m1 % p
+        if (x * x - x2) % p:
+            return None
+        return p - x if (x & 1) != sign else x
+
+    def decompress(s):
+        y = int.from_bytes(s, "little")
+        sign, y = y >> 255, y & ((1 << 255) - 1)
+        x = recover_x(y, sign)
+        return None if x is None else (x, y, 1, x * y % p)
+
+    gy = 4 * pow(5, p - 2, p) % p
+    gx = recover_x(gy, 0)
+    G = (gx, gy, 1, gx * gy % p)
+    A, R = decompress(pub), decompress(sig[:32])
+    s = int.from_bytes(sig[32:], "little")
+    if A is None or R is None or s >= q:
+        return False
+    h = int.from_bytes(hashlib.sha512(sig[:32] + pub + msg).digest(), "little") % q
+    P1, P2 = mul(s, G), add(R, mul(h, A))
+    return (P1[0] * P2[2] - P2[0] * P1[2]) % p == 0 and (P1[1] * P2[2] - P2[1] * P1[2]) % p == 0
+
+
+def sig_state(d: dict) -> str:
+    """توقيع latest.json: ok (موقّع بمفتاح نقبله)، bad (توقيع خاطئ أو الملف معدَّل)، missing (بلا توقيع)، nokeys (لا مفاتيح في هذا الإصدار)."""
+    import base64
+    keys = update_keys()
+    if not keys:
+        return "nokeys"
+    s = d.get("sig")
+    if not s:
+        return "missing"
+    try:
+        raw = base64.b64decode(str(s), validate=True)
+    except ValueError:
+        return "bad"
+    msg = sig_message(d.get("version", ""), d.get("file", ""), d.get("sha256"))
+    return "ok" if any(ed25519_verify(k, msg, raw) for k in keys) else "bad"
+
 
 def latest_release() -> dict:
     """ملف التحديث في فرع updates بالمستودع (صفحة الإصدار تعرض ملف الإيزو فقط).
@@ -785,16 +890,19 @@ def latest_release() -> dict:
         v = str(d["version"])
         return {"version": v, "notes": str(d.get("notes") or "")[:4000], "sha256": d.get("sha256"),
                 "url": f"{UPDATES}/{d['file']}" if d.get("file") else None,
-                "page": f"https://github.com/{REPO}/releases/tag/v{v}"}
+                "page": f"https://github.com/{REPO}/releases/tag/v{v}", "signature": sig_state(d)}
     except Exception:
         pass
+    if SIG_ENFORCE:   # الطريق الاحتياطي بلا بصمة ولا توقيع: لا يُستعمل بعد المرحلة 2
+        die("cannot read the signed update file (latest.json)")
     # احتياطي: الطريقة القديمة (ملف التحديث مرفق بصفحة الإصدار)
     req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases/latest",
                                  headers={"Accept": "application/vnd.github+json", "User-Agent": "hsef-update"})
     d = json.loads(urllib.request.urlopen(req, timeout=30).read())
     asset = next((a for a in d.get("assets", []) if a["name"].startswith("hsef-app-") and a["name"].endswith(".tar.gz")), None)
     return {"version": d.get("tag_name", "").lstrip("v"), "notes": (d.get("body") or "")[:4000], "sha256": None,
-            "url": asset["browser_download_url"] if asset else None, "page": d.get("html_url")}
+            "url": asset["browser_download_url"] if asset else None, "page": d.get("html_url"),
+            "signature": "missing" if update_keys() else "nokeys"}
 
 
 def update_check():
@@ -806,8 +914,10 @@ def update_check():
         r = latest_release()
     except Exception as e:
         die(f"cannot reach GitHub: {e}")
-    print(json.dumps({"current": cur, "latest": r["version"], "notes": r["notes"], "page": r["page"],
-                      "available": bool(r["url"]) and vtuple(r["version"]) > vtuple(cur)}))
+    sig = r.get("signature", "missing")
+    newer = bool(r["url"]) and vtuple(r["version"]) > vtuple(cur)
+    print(json.dumps({"current": cur, "latest": r["version"], "notes": r["notes"], "page": r["page"], "signature": sig,
+                      "available": newer and (sig == "ok" or not SIG_ENFORCE), "sig_blocked": newer and SIG_ENFORCE and sig != "ok"}))
 
 
 def install_pkg(pkg: Path):
@@ -836,6 +946,15 @@ def update_apply():
     r = latest_release()
     if not r["url"]:
         die("the latest release has no app package")
+    sig = r.get("signature", "missing")
+    print(f"signature: {sig}", flush=True)
+    try:
+        UPD_SIG.parent.mkdir(parents=True, exist_ok=True)
+        UPD_SIG.write_text(json.dumps({"version": r["version"], "state": sig, "ts": int(_time.time())}))
+    except OSError:
+        pass
+    if SIG_ENFORCE and sig != "ok":
+        die(f"update refused: the package is not signed by HOME ANAB ({sig})")
     print(f"downloading HOME ANAB {r['version']} ...", flush=True)
     tmp = Path(tempfile.mkdtemp(prefix="hsef-dl-"))
     pkg = tmp / "app.tar.gz"
@@ -950,8 +1069,13 @@ def update_status():
         rolled = json.loads(UPD_ROLLED.read_text())
     except (OSError, ValueError):
         pass
+    sig = None
+    try:
+        sig = json.loads(UPD_SIG.read_text())
+    except (OSError, ValueError):
+        pass
     print(json.dumps({"running": running, "failed": failed, "log": tail(UPD_LOG, 8), "current": current_version(),
-                      "previous": version_of(APP_PREV), "rolled_back": rolled}))
+                      "previous": version_of(APP_PREV), "rolled_back": rolled, "signature": sig}))
 
 
 # ============================================================================= v1.3: الشبكة، الوقت، بدون إنترنت، البلوتوث، الشاشة
@@ -2655,6 +2779,9 @@ def io_top():
 def main():
     if sys.argv[1:2] == ["tv-session"]:  # يعمل بصلاحية مستخدم الشاشة
         tv_session(sys.argv[2] if len(sys.argv) > 2 else "")
+        return
+    if sys.argv[1:2] == ["update-sig-check"] and len(sys.argv) == 3:   # البند 3: يُستعمل في النشر للتأكد قبل رفع latest.json
+        print(json.dumps({"signature": sig_state(json.loads(Path(sys.argv[2]).read_text()))}))
         return
     if os.geteuid() != 0 and not FAKE:
         die("must run as root")
