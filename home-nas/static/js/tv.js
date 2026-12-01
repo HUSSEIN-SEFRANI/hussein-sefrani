@@ -3018,7 +3018,9 @@ async function aboutScreen() {
       const r = await api("/api/tv/admin/update");
       upd.state = r.available ? "new" : "";
       upd.latest = r.latest;
-      upd.text = r.status?.running ? "التحديث يعمل الآن…" : r.offline ? "وضع «بدون إنترنت» مفعّل" : r.error ? "تعذر الاتصال" : r.available ? `يوجد إصدار جديد: ${r.latest}` : `لديك آخر إصدار (${r.current})`;
+      upd.text = r.status?.running ? "التحديث يعمل الآن…" : r.offline ? "وضع «بدون إنترنت» مفعّل" : r.error ? "تعذر الاتصال"
+        : r.sig_blocked ? "رُفض التحديث لأنه غير موقّع"
+        : r.available ? `يوجد إصدار جديد: ${r.latest}${r.signature === "ok" ? " · موقّع ✔" : r.signature === "bad" ? " · توقيعه خاطئ ✖" : ""}` : `لديك آخر إصدار (${r.current})`;
     } },
     { icon: "⬇️", label: "حدّث الآن", hint: "يعيد تشغيل التلفاز وحده بعد التحديث", hidden: () => upd.state !== "new", confirm: true,
       value: () => upd.latest || "", action: async () => { await api("/api/tv/admin/update", { json: {} }); upd.state = ""; upd.text = "جارٍ التحديث… لا تطفئ الجهاز"; } },
