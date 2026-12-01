@@ -118,9 +118,10 @@ res.append(ok(rc == 0 and lj and "sig" not in lj and "NOT signed" in out, "ال�
 rc, lj, out, _ = run_ci([pub1], "", enforce=True)
 res.append(ok(rc != 0 and "missing" in out, "المرحلة 2 بلا مفتاح: النشر يتوقف"))
 
-# 3ب) خطوة «Check the update signing key» في كل بناء
-cstep = wf.split("- name: Check the update signing key")[1].split("run: |\n", 1)[1].split("\n\n      - name:")[0]
-cscript = "\n".join(l[10:] for l in cstep.splitlines())
+# 3ب) فحص السر: tools/check-signing-key.sh (في كل بناء، وفي الفحص السريع check-signing-key.yml)
+cscript = (ROOT / "tools/check-signing-key.sh").read_text(encoding="utf-8")
+res.append(ok("run: bash tools/check-signing-key.sh" in wf and "run: bash tools/check-signing-key.sh" in (ROOT / ".github/workflows/check-signing-key.yml").read_text(encoding="utf-8"),
+              "الفحص نفسه في كل بناء وفي الفحص السريع (أقل من دقيقة، يدوياً من Actions)"))
 
 
 def run_check(keys, secret):
@@ -134,6 +135,14 @@ def run_check(keys, secret):
 
 c_ok = run_check([pub2, pub1], pem1.read_text()); c_bad = run_check([pub2], pem1.read_text())
 c_none = run_check([pub1], ""); c_junk = run_check([pub1], "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----")
+c_pub = run_check([pub1], pub1); c_pubs = run_check([pub1], f"الأساسي: {pub1}\nالاحتياطي: {pub2}")
+c_dots = run_check([pub1], "-----BEGIN PRIVATE KEY-----\n" + "•" * 64 + "\n-----END PRIVATE KEY-----")
+c_head = run_check([pub1], "Aa-some-password-1"); c_tail = run_check([pub1], pem1.read_text().split("-----END")[0])
+hints = [("PUBLIC key (64" in c_pub[1]), ("two PUBLIC keys" in c_pubs[1]), ("BEGIN PRIVATE KEY----- is missing" in c_head[1]),
+         ("END PRIVATE KEY----- is missing" in c_tail[1]), ("damaged" in c_junk[1]), ("dots (•)" in c_dots[1])]
+leak = any(s in out for s, out in [(pub1, c_pub[1]), ("Aa-some-password-1", c_head[1]), (pem1.read_text().split("\n")[1], c_tail[1])])
+res.append(ok(all(hints) and not leak and all(c[0] != 0 for c in (c_pub, c_pubs, c_head, c_tail)),
+              f"إن كان السر خاطئاً يقول البناء السبب بالضبط (مفتاح عام، السطران العامّان، بلا أول سطر، بلا آخر سطر، تالف) ولا يكشف شيئاً منه ← {hints}"))
 res.append(ok(c_ok[0] == 0 and "matches" in c_ok[1] and c_ok[2] and c_bad[0] != 0 and "does not match" in c_bad[1]
               and c_none[0] == 0 and "not set" in c_none[1] and c_junk[0] != 0 and "not a valid" in c_junk[1] and c_junk[2],
               "كل بناء يفحص السر: مطابق ← ملاحظة، غير مطابق أو تالف ← البناء يفشل، غير موجود ← تحذير؛ وملف المفتاح يُحذف دائماً"))

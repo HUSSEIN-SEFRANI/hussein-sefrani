@@ -1,0 +1,25 @@
+name: Check the update signing key
+
+# البند 3: فحص سريع (أقل من دقيقة) لسر التوقيع UPDATE_SIGNING_KEY، بلا بناء الإيزو.
+# يعمل عند تغيير الفحص نفسه أو المفاتيح العامة، ويدوياً من صفحة Actions (Run workflow).
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/check-signing-key.sh'
+      - '.github/workflows/check-signing-key.yml'
+      - 'home-nas/appliance/hsef-extras'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the update signing key
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: bash tools/check-signing-key.sh
