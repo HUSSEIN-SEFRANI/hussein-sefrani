@@ -79,10 +79,10 @@ try:
     hx.update_apply()
 except (SystemExit, OSError):
     pass
-res.append(ok(len(calls) == 1, "المرحلة 1 (هذا الإصدار): غير الموقّع يُسجَّل فقط ويكمل التحديث كما كان"))
+res.append(ok(len(calls) == 1, "المرحلة 1 (2.0.4–2.0.5): غير الموقّع كان يُسجَّل فقط ويكمل التحديث"))
 src = EXTRAS.read_text(encoding="utf-8")
-res.append(ok("SIG_ENFORCE = False" in src and "if SIG_ENFORCE:   # الطريق الاحتياطي" in src and '"sig_blocked"' in src,
-              "هذا الإصدار في المرحلة 1، والطريق الاحتياطي (صفحة الإصدار بلا بصمة) يُغلق في المرحلة 2، وsig_blocked للواجهة"))
+res.append(ok("\nSIG_ENFORCE = True\n" in src and "if SIG_ENFORCE:   # الطريق الاحتياطي" in src and '"sig_blocked"' in src,
+              "هذا الإصدار في المرحلة 2 (SIG_ENFORCE = True)، والطريق الاحتياطي (صفحة الإصدار بلا بصمة) مغلق، وsig_blocked للواجهة"))
 
 # 3) النشر: خطوة التوقيع من homenas-iso.yml تُشغَّل كما هي حتى `cd "$D"`
 wf = (ROOT / ".github/workflows/homenas-iso.yml").read_text(encoding="utf-8")
@@ -95,8 +95,7 @@ def run_ci(keys, secret, enforce=False):
     w = Path(tempfile.mkdtemp()); (w / "home-nas/appliance").mkdir(parents=True)
     s = re.sub(r"UPDATE_KEYS: list\[str\] = \[.*?\n\]|UPDATE_KEYS: list\[str\] = \[\]", lambda m: f"UPDATE_KEYS: list[str] = {keys!r}", src, count=1, flags=re.S)
     assert repr(keys) in s
-    if enforce:
-        s = s.replace("SIG_ENFORCE = False", "SIG_ENFORCE = True")
+    s = re.sub(r"^SIG_ENFORCE = (True|False)$", f"SIG_ENFORCE = {enforce}", s, count=1, flags=re.M)
     (w / "home-nas/appliance/hsef-extras").write_text(s, encoding="utf-8")
     (w / "home-nas/hsef-app-2.0.4.tar.gz").write_bytes(b"package")
     env = {k: v for k, v in os.environ.items() if k not in ("HSEF_EXTRAS_FAKE", "HSEF_UPDATE_KEYS")}
@@ -107,7 +106,7 @@ def run_ci(keys, secret, enforce=False):
     return r.returncode, (json.loads(lj.read_text()) if lj.exists() else None), r.stdout + r.stderr, w
 
 
-rc, lj, out, w = run_ci([pub1, pub2], pem1.read_text())
+rc, lj, out, w = run_ci([pub1, pub2], pem1.read_text(), enforce=True)
 hx2 = load(w / "home-nas/appliance/hsef-extras")
 res.append(ok(rc == 0 and lj and lj.get("sig") and hx2.sig_state(lj) == "ok" and lj["sha256"] == __import__("hashlib").sha256(b"package").hexdigest()
               and not (w / "tmp/k.pem").exists(), f"النشر بالمفتاح الأساسي: latest.json موقّع ويقبله الجهاز، وملف المفتاح يُحذف فوراً ← rc={rc} {out.strip()[-80:]}"))

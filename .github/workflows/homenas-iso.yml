@@ -134,7 +134,11 @@ jobs:
             echo "$CHECK"
             case "$CHECK" in
               *'"ok"'*) ;;
-              *'"nokeys"'*) echo "::warning::Signed, but this version has no public keys (UPDATE_KEYS) yet" ;;
+              *'"nokeys"'*)
+                if grep -q '^SIG_ENFORCE = True' home-nas/appliance/hsef-extras; then
+                  echo "::error::SIG_ENFORCE is on but UPDATE_KEYS is empty: the devices would refuse every update"; exit 1
+                fi
+                echo "::warning::Signed, but this version has no public keys (UPDATE_KEYS) yet" ;;
               *) echo "::error::The signature does not match the public keys in hsef-extras"; exit 1 ;;
             esac
           else

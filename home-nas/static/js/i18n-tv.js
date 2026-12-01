@@ -593,6 +593,8 @@ Object.assign(window.I18N_DICT = window.I18N_DICT || {}, {
 "يعيد تشغيل التلفاز وحده بعد التحديث": ["The TV restarts by itself after the update", "La TV redémarre seule après la mise à jour", "Güncellemeden sonra TV kendiliğinden yeniden başlar", "De tv herstart vanzelf na de update"],
 "يوجد إصدار جديد": ["New version available", "Nouvelle version disponible", "Yeni sürüm var", "Nieuwe versie beschikbaar"],
 "رُفض التحديث لأنه غير موقّع": ["Update refused: it is not signed", "Mise à jour refusée : elle n'est pas signée", "Güncelleme reddedildi: imzalı değil", "Update geweigerd: niet ondertekend"],
+"رُفض التحديث لأن توقيعه خاطئ": ["Update refused: its signature is invalid", "Mise à jour refusée : signature invalide", "Güncelleme reddedildi: imzası geçersiz", "Update geweigerd: ongeldige handtekening"],
+"جهازك سليم": ["your device is fine", "votre appareil va bien", "cihazınız sağlam", "je apparaat is in orde"],
 "موقّع": ["signed", "signée", "imzalı", "ondertekend"],
 "توقيعه خاطئ": ["invalid signature", "signature invalide", "imza geçersiz", "ongeldige handtekening"],
 "يوقف الفيديو والصوت ويطفئ الشاشة": ["Stops video and sound and turns the screen off", "Arrête la vidéo et le son et éteint l'écran", "Video ve sesi durdurur, ekranı kapatır", "Stopt video en geluid en zet het scherm uit"],

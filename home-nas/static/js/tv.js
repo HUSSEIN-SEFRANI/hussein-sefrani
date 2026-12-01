@@ -3019,7 +3019,7 @@ async function aboutScreen() {
       upd.state = r.available ? "new" : "";
       upd.latest = r.latest;
       upd.text = r.status?.running ? "التحديث يعمل الآن…" : r.offline ? "وضع «بدون إنترنت» مفعّل" : r.error ? "تعذر الاتصال"
-        : r.sig_blocked ? "رُفض التحديث لأنه غير موقّع"
+        : r.sig_blocked ? (r.signature === "bad" ? "رُفض التحديث لأن توقيعه خاطئ" : "رُفض التحديث لأنه غير موقّع") + " · جهازك سليم"
         : r.available ? `يوجد إصدار جديد: ${r.latest}${r.signature === "ok" ? " · موقّع ✔" : r.signature === "bad" ? " · توقيعه خاطئ ✖" : ""}` : `لديك آخر إصدار (${r.current})`;
     } },
     { icon: "⬇️", label: "حدّث الآن", hint: "يعيد تشغيل التلفاز وحده بعد التحديث", hidden: () => upd.state !== "new", confirm: true,
