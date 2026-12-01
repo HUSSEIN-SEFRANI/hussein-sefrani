@@ -28,6 +28,7 @@ const VEH = {
   boat: { name: "الزورق", ic: "🚤", kind: "water", max: 20, acc: 7, brk: 9, steer: 1.6, cam: [10, 3.8], float: 0.45, grip: 2.6, circles: [[0, 1.2, 1.2], [0, -1.2, 1.2]], seat: [0, 0.1, -0.75, 1.25] },
   ship: { name: "الباخرة العملاقة", ic: "🚢", kind: "water", max: 13, acc: 1.7, brk: 2.4, steer: 0.32, cam: [90, 34], float: 0, grip: 0.7, circles: [[0, 25, 6.5], [0, 10, 7], [0, -5, 7], [0, -20, 7], [0, -32, 6]] },
 };
+VEH.foot = { name: "كرمو يركض", ic: "🏃", kind: "foot", cam: [8, 3] };
 const LEVELS = [
   { name: "الطريق إلى الميناء", ic: "🚗", legs: [
     { veh: "car", env: "road", len: 800, curv: 0.5, seed: 11, cones: 1, title: "قُد السيارة إلى النقطة الثانية" },
@@ -46,8 +47,11 @@ const LEVELS = [
   { name: "مدينة المرح", ic: "🏍️", legs: [{ veh: "moto" }], run: { veh: "moto", env: "city", len: 1700, seed: 51, speed: [20, 32], title: "انطلق بالدراجة بين الشاحنات والأقماع" } },
   { name: "نهر المغامرة", ic: "🚤", legs: [{ veh: "boat" }], run: { veh: "boat", env: "river", len: 1500, seed: 61, speed: [16, 26], title: "اقفز فوق الجذوع وتجنّب الصخور" } },
   { name: "سباق الغيوم", ic: "🚁", legs: [{ veh: "heli" }], run: { veh: "heli", env: "sky", len: 1700, seed: 71, speed: [18, 30], title: "طِر بين الغيوم واجمع النجوم" } },
+  { name: "ركض في المدينة", ic: "🏃", legs: [{ veh: "foot" }], run: { veh: "foot", env: "city", len: 1100, seed: 81, speed: [9, 13], mix: { low: 0.35, car: 0.4, trailer: 0.1, truck: 0.15 }, title: "اركض واقفز فوق الحواجز والسيارات" } },
+  { name: "فوق السيارات", ic: "🚙", legs: [{ veh: "foot" }], run: { veh: "foot", env: "road", len: 1250, seed: 91, speed: [10, 14], mix: { low: 0.2, car: 0.6, trailer: 0.1, truck: 0.1 }, title: "اقفز من سيارة إلى سيارة" } },
+  { name: "المغامرة الكبرى", ic: "🏆", legs: [{ veh: "foot" }], run: { veh: "foot", env: "city", len: 1400, seed: 101, speed: [11, 16], mix: { low: 0.25, car: 0.4, trailer: 0.2, truck: 0.15 }, title: "اصعد المنحدرات واركض فوق الشاحنات" } },
 ];
-const SOON = ["🏝️", "🌋", "🏁"];
+const SOON = [];
 
 // ===================================================================== المشهد
 const cv = $("cv");
@@ -210,12 +214,13 @@ function bake(root, keep = []) {
   return out;
 }
 async function loadModels(progress) {
-  const list = ["car", "truck", "trailer", "moto", "heli", "plane", "boat", "ship", "karmo_walk", "karmo_sit"];
+  const list = ["car", "truck", "trailer", "moto", "heli", "plane", "boat", "ship", "karmo_walk", "karmo_sit", "karmo_run"];
   let done = 0;
   await Promise.all(list.map(async (n) => {
     const raw = fixMaterials(await loadGLB(n));
-    MODELS[n] = bake(raw, n === "heli" ? ["rotor", "tail_rotor"] : []);
+    MODELS[n] = bake(raw, n === "heli" ? ["rotor", "tail_rotor"] : n === "karmo_run" ? ["arm1", "arm-1", "legp1", "legp-1"] : []);
     if (n === "car") MODELS[n].children.forEach((m) => m.geometry.translate(0, 0, 2.05));   // مركز السيارة في منتصفها
+    MODELS[n].traverse((m) => { if (m.isMesh) m.userData.shared = true; });   // لا تُحذف عند تبديل العالم
     done++; progress(done / list.length);
   }));
   // ستارة المقطورة
@@ -1078,6 +1083,8 @@ function levelDone() {
 // ===================================================================== مراحل الجري (4 مسارات)
 // المركبة تنطلق وحدها إلى الأمام؛ الطفل ينتقل بين 4 مسارات ويقفز. لا خسارة أبداً: الاصطدام يطيّر العقبة ويهزّ المركبة فقط.
 const LANES = 4, LANE_W = 3.2;
+let rampT = null;
+const RAMP_T = () => rampT || (rampT = canvasTex(128, 256, (g) => { g.fillStyle = "#ffb703"; g.fillRect(0, 0, 128, 256); g.strokeStyle = "#222"; g.lineWidth = 14; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(10, 40 + i * 60); g.lineTo(64, 10 + i * 60); g.lineTo(118, 40 + i * 60); g.stroke(); } }));
 const laneX = (i) => (1.5 - i) * LANE_W;   // المسار 0 على يسار الشاشة (الكاميرا تنظر إلى +Z)
 TEX.road4 = canvasTex(256, 256, (g, w, h) => {
   g.fillStyle = "#47484b"; g.fillRect(0, 0, w, h); speckle(g, w, h, 9000, 2, ["#2e2f31", "#5c5d60", "#6b6a66", "#3a3b3d"], 0.8);
@@ -1111,6 +1118,8 @@ function powerBox(kind) {
 function buildRun(L) {
   const R0 = L.run, W = newWorld({ len: R0.len + 120, curv: 0, seed: R0.seed, straight: [0, 0] });
   const P = W.P, R = W.R, env = R0.env;
+  const shuf = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = (a) => a[Math.floor(R() * a.length)];
   W.half = 7; W.wall = 7;
   // الأرض والطريق
   if (env === "river") {
@@ -1165,10 +1174,43 @@ function buildRun(L) {
     const c = tinted("car", COLS[(R() * COLS.length) | 0]); const g = new THREE.Group(); g.add(c); return { o: g, len: 4.2, mv: R() < 0.5 ? 5 + R() * 4 : 0 };
   };
   const place = (o, lane, z) => { o.position.set(laneX(lane) + o.position.x, o.position.y, z); W.root.add(o); };
+  const foot = R0.veh === "foot";
+  const rampMesh = (L, H) => {
+    const geo = new THREE.BufferGeometry(), Wd = 2.8;
+    geo.setAttribute("position", new THREE.Float32BufferAttribute([-Wd / 2, 0, -L / 2, Wd / 2, 0, -L / 2, Wd / 2, H, L / 2, -Wd / 2, H, L / 2, -Wd / 2, 0, L / 2, Wd / 2, 0, L / 2], 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 1], 2));
+    geo.setIndex([0, 2, 1, 0, 3, 2, 4, 3, 0, 1, 2, 5, 3, 4, 5, 3, 5, 2]); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: RAMP_T(), roughness: 0.7, side: THREE.DoubleSide })); m.castShadow = !LITE;
+    const g = new THREE.Group(); g.add(m); return g;
+  };
+  const footRow = (z, k) => {
+    const mix = R0.mix, lanes = shuf([0, 1, 2, 3]), free = lanes.pop(), n = clamp(1 + Math.floor(R() * (1.6 + k * 0.03)), 1, 3);
+    for (let j = 0; j < n; j++) {
+      const lane = lanes[j], q = R();
+      if (q < mix.low) { const o = lowMesh(); place(o, lane, z); obs.push({ o, lane, z, len: 1.2, low: true }); }
+      else if (q < mix.low + mix.car) {
+        const c = tinted("car", COLS[(R() * COLS.length) | 0]); const g = new THREE.Group(); g.add(c); place(g, lane, z);
+        const mv = R() < 0.3 ? 3 + R() * 3 : 0; obs.push({ o: g, lane, z, len: 4.2, top: 1.5, mv });
+        if (!mv) for (let i = 0; i < 2; i++) stars.push({ lane, z: z - 1 + i * 2, y: 2.6 });
+      } else if (q < mix.low + mix.car + mix.trailer && z > 120) {
+        const t = MODELS.trailer.clone(); t.position.z = 6.8; const g = new THREE.Group(); g.add(t); place(g, lane, z + 6.8);
+        obs.push({ o: g, lane, z: z + 6.8, len: 13.6, top: 4.05 });
+        const rp = rampMesh(7, 4.05); place(rp, lane, z - 3.5); obs.push({ o: rp, lane, z: z - 3.5, len: 7, ramp: true, h: 4.05 });
+        for (let i = 0; i < 5; i++) stars.push({ lane, z: z + 1.5 + i * 2.6, y: 5.1 });
+      } else { const t = MODELS.truck.clone(); t.position.z = 3.15; const g = new THREE.Group(); g.add(t); place(g, lane, z); obs.push({ o: g, lane, z, len: 6.3 }); }
+    }
+    for (let j = 0; j < 4; j++) stars.push({ lane: free, z: z - 12 + j * 3, y: 1.1 });
+    return free;
+  };
   let z = 70, k = 0;
   while (z < R0.len - 40) {
+    if (foot) {
+      const free = footRow(z, k);
+      if (k % 6 === 5) { const kind = pick(["magnet", "x2", "shield"]); const s = powerBox(kind); s.position.set(laneX(free), 1.6, z + 9); W.root.add(s); pows.push({ kind, lane: free, z: z + 9, s }); }
+      z += clamp(30 - k * 0.3, 20, 30) + R() * 8; k++; continue;
+    }
     const nBlock = clamp(1 + Math.floor(R() * (1.4 + k * 0.03)), 1, 3);
-    const lanes = K.shuffle([0, 1, 2, 3]), free = lanes.pop();
+    const lanes = shuf([0, 1, 2, 3]), free = lanes.pop();
     for (let j = 0; j < nBlock; j++) {
       const lane = lanes[j], low = R() < 0.4;
       if (low) { const o = lowMesh(); place(o, lane, z); obs.push({ o, lane, z, len: 1.2, low: true }); }
@@ -1178,7 +1220,7 @@ function buildRun(L) {
     const n = 5; for (let j = 0; j < n; j++) stars.push({ lane: free, z: z - 14 + j * 3.2, y: 1.2 });
     const lowOb = obs.filter((o) => o.z === z && o.low)[0];
     if (lowOb) for (let j = 0; j < 5; j++) stars.push({ lane: lowOb.lane, z: z - 5 + j * 2.5, y: 1.4 + Math.sin((j / 4) * Math.PI) * 1.8 });
-    if (k % 6 === 5) { const kind = K.pick(Object.keys(POWERS)); const s = powerBox(kind); s.position.set(laneX(free), 1.6, z + 9); W.root.add(s); pows.push({ kind, lane: free, z: z + 9, s }); }
+    if (k % 6 === 5) { const kind = pick(Object.keys(POWERS)); const s = powerBox(kind); s.position.set(laneX(free), 1.6, z + 9); W.root.add(s); pows.push({ kind, lane: free, z: z + 9, s }); }
     z += clamp(34 - k * 0.35, 20, 34) + R() * 8; k++;
   }
   W.stars = stars.map((s) => ({ x: laneX(s.lane), y: s.y, z: s.z, lane: s.lane, taken: false }));
@@ -1218,32 +1260,74 @@ function startRun(lvl) {
   const L = LEVELS[lvl], R0 = L.run, V = VEH[R0.veh];
   disposeWorld(G.W); G.W = buildRun(L);
   fxInit();
-  const o = MODELS[R0.veh].clone(); G.W.root.add(o);
+  const foot = R0.veh === "foot";
+  const o = foot ? MODELS.karmo_run.clone() : MODELS[R0.veh].clone(); G.W.root.add(o);
+  if (foot) o.scale.setScalar(1.6);
   if (V.seat) { const k = MODELS.karmo_sit.clone(); k.scale.setScalar(V.seat[3]); k.position.set(V.seat[0], V.seat[1], V.seat[2]); o.add(k); }
   G.run = { L, V, veh: R0.veh, o, lane: 1, x: laneX(1), y: 0, vy: 0, z: 0, v: 0, vmax: R0.speed[0], speed: R0.speed, len: R0.len, pw: {}, shake: 0, tilt: 0, prevSteer: 0, prevUp: false, done: false, base: V.float || 0,
-    rotor: o.getObjectByName("rotor"), trotor: o.getObjectByName("tail_rotor") };
+    rotor: o.getObjectByName("rotor"), trotor: o.getObjectByName("tail_rotor"), foot, phase: 0, inv: 0, gnd: 0,
+    limbs: foot ? { a1: o.getObjectByName("arm1"), a2: o.getObjectByName("arm-1"), l1: o.getObjectByName("legp1"), l2: o.getObjectByName("legp-1") } : null };
   if (R0.veh === "heli") G.run.base = 1.2;
   G.P = { V, vk: R0.veh, x: 0, z: 0, y: 0, v: 0, h: 0, s: 0 };
   G.total = G.W.stars.length; G.stars = 0; G.hits = 0;
   $("hLevel").textContent = `المرحلة ${lvl + 1}: ${L.name}`; $("hLeg").textContent = R0.title;
   $("hSteps").innerHTML = `<span class="on">${V.ic}</span><i>◀</i><span>🏁</span>`;
-  $("hHelp").innerHTML = [["⬅➡", "غيّر المسار"], ["⬆ " + dia("b"), "اقفز"], [dia("r"), "استراحة"]].map(([a, b]) => `<div><b>${a}</b> ${b}</div>`).join("");
+  $("hHelp").innerHTML = [["⬅➡", "غيّر المسار"], ["⬆ " + dia("b"), foot ? "اقفز (وفوق السيارات!)" : "اقفز"], [dia("r"), "استراحة"]].map(([a, b]) => `<div><b>${a}</b> ${b}</div>`).join("");
   runHud(true); runPlace(); runCam(0, true);
   G.state = "intro";
-  $("hIntro").innerHTML = `<div class="big emo">${V.ic}</div><h2>${L.name}</h2><p>${R0.title}</p><p style="font-size:2.4vh">⬅➡ للتنقل بين المسارات الأربعة، ⬆ أو الزر السفلي للقفز</p><p style="font-size:2.2vh">🧲 مغناطيس · 🚀 صاروخ · 🛡️ درع · ✖️2 نجوم مضاعفة</p><div class="go">${dia("b")} ابدأ</div>`;
+  $("hIntro").innerHTML = `<div class="big emo">${V.ic}</div><h2>${L.name}</h2><p>${R0.title}</p><p style="font-size:2.4vh">⬅➡ للتنقل بين المسارات الأربعة، ⬆ أو الزر السفلي للقفز</p><p style="font-size:2.2vh">${foot ? "اقفز إلى سطوح السيارات، واصعد المنحدرات الصفراء إلى سطوح المقطورات" : "🧲 مغناطيس · 🚀 صاروخ · 🛡️ درع · ✖️2 نجوم مضاعفة"}</p><div class="go">${dia("b")} ابدأ</div>`;
   $("hIntro").classList.add("on");
   $("hFade").classList.remove("on");
 }
 function runPlace() {
+  if (G.run.foot) return footPlace();
   const r = G.run, bob = r.veh === "boat" ? Math.sin(G.t * 3) * 0.06 : r.veh === "heli" ? Math.sin(G.t * 2) * 0.15 : 0;
   r.o.position.set(r.x, r.base + r.y + bob, r.z);
   r.o.rotation.set(-r.vy * 0.03 * (r.y > 0 ? 1 : 0), 0, r.tilt + Math.sin(r.shake * 40) * r.shake * 0.3, "YXZ");
   G.P.x = r.x; G.P.z = r.z; G.P.y = r.y; G.P.v = r.v;
 }
+function footPlace() {
+  const r = G.run, L = r.limbs, air = r.y > r.gnd + 0.05;
+  const sw = air ? 0 : Math.sin(r.phase), bob = air ? 0 : Math.abs(Math.cos(r.phase)) * 0.08;
+  if (L.l1) { L.l1.rotation.x = air ? -0.7 : sw * 0.9; L.l2.rotation.x = air ? 0.4 : -sw * 0.9; }
+  if (L.a1) { L.a1.rotation.x = air ? -2.2 : -sw * 0.8; L.a2.rotation.x = air ? -2.2 : sw * 0.8; L.a1.rotation.z = air ? 0.3 : 0; L.a2.rotation.z = air ? -0.3 : 0; }
+  r.o.position.set(r.x, r.y + bob, r.z);
+  r.o.rotation.set(air ? -0.15 : 0.12, 0, r.tilt + Math.sin(r.shake * 40) * r.shake * 0.3, "YXZ");
+  r.o.visible = r.inv <= 0 || Math.floor(r.inv * 12) % 2 === 0;
+  G.P.x = r.x; G.P.z = r.z; G.P.y = r.y; G.P.v = r.v;
+}
+function footStep(dt, W) {
+  const r = G.run, lx = (l) => Math.abs(r.x - laneX(l)) < 1.3;
+  // الأرض تحت كرمو: الطريق، أو منحدر، أو سطح سيارة/مقطورة إن كان فوقه
+  let gnd = 0;
+  for (const ob of W.runObs) {
+    if (ob.fly || !lx(ob.lane)) continue;
+    const z0 = ob.z - ob.len / 2, z1 = ob.z + ob.len / 2;
+    if (ob.ramp) { if (r.z > z0 && r.z < z1) gnd = Math.max(gnd, ob.h * (r.z - z0) / ob.len); }
+    else if (ob.top && r.z > z0 - 0.3 && r.z < z1 + 0.3 && r.y >= ob.top - 0.45) gnd = Math.max(gnd, ob.top);
+  }
+  // الاصطدام بمقدمة شيء أعلى منه
+  if (r.inv <= 0) for (const ob of W.runObs) {
+    if (ob.fly || ob.ramp || ob.ghost || !lx(ob.lane)) continue;
+    const z0 = ob.z - ob.len / 2, z1 = ob.z + ob.len / 2;
+    if (r.z + 0.4 < z0 || r.z - 0.4 > z1) continue;
+    const h = ob.low ? 1.0 : ob.top || 9;
+    if (r.y >= h - 0.45) { if (ob.low) ob.jumped = true; continue; }
+    ob.ghost = true; r.inv = 1.2; G.hits++; r.v *= 0.5; r.shake = 0.35; sfx.bump();
+    fxBurst(r.x, 1.4, r.z + 0.5, 12, [0xffffff, 0xffd166], 4);
+    showMsg(["أوبس!", "هيا من جديد!", "انتبه!"][G.hits % 3], false, 900);
+    break;
+  }
+  r.gnd = gnd;
+  if (r.y > gnd + 0.001 || r.vy > 0) { r.vy -= 26 * dt; r.y += r.vy * dt; if (r.y <= gnd) { r.y = gnd; if (r.vy < -4) fxBurst(r.x, gnd + 0.1, r.z, 6, [0xdddddd], 2.5, 0.4, 3); r.vy = 0; } }
+  else r.y = gnd;
+  r.phase += dt * (6 + r.v * 0.55);
+  if (r.inv > 0) r.inv -= dt;
+}
 function runCam(dt, snap = false) {
   const r = G.run, k = snap ? 1 : 1 - Math.exp(-dt * 6);
   const sx = (Math.random() - 0.5) * r.shake * 1.2, sy = (Math.random() - 0.5) * r.shake;
-  const far = (G.camFar ? 1.4 : 1) * ({ moto: 0.72, boat: 0.9 }[r.veh] || 1), turbo = r.pw.turbo ? 1.15 : 1;
+  const far = (G.camFar ? 1.4 : 1) * ({ moto: 0.72, boat: 0.9, foot: 0.8 }[r.veh] || 1), turbo = r.pw.turbo ? 1.15 : 1;
   camera.position.x = lerp(camera.position.x, r.x * 0.55, k) + sx;
   camera.position.y = lerp(camera.position.y, r.base + 6.2 * far + r.y * 0.4, k) + sy;
   camera.position.z = lerp(camera.position.z, r.z - 10.5 * far * turbo, snap ? 1 : 1 - Math.exp(-dt * 12));
@@ -1270,7 +1354,7 @@ function runUpdate(dt, I) {
   if (st && st !== r.prevSteer) { const nl = clamp(r.lane + st, 0, LANES - 1); if (nl !== r.lane) { r.lane = nl; sfx.count(false); } }
   r.prevSteer = st;
   const up = I.up || I.a;
-  if (up && !r.prevUp && r.y <= 0.001) { r.vy = r.veh === "heli" ? 8 : 9.5; sfx.jump(); fxBurst(r.x, 0.2, r.z - 1.5, 8, [0xffffff, 0xd9d9d9], 3, 0.5, 4); }
+  if (up && !r.prevUp && (r.foot ? r.y <= (r.gnd || 0) + 0.01 : r.y <= 0.001)) { r.vy = r.foot ? 11 : r.veh === "heli" ? 8 : 9.5; sfx.jump(); fxBurst(r.x, 0.2, r.z - 1.5, 8, [0xffffff, 0xd9d9d9], 3, 0.5, 4); }
   r.prevUp = up;
   if (I.yHit) G.camFar = !G.camFar;
   if (I.xHit) horn();
@@ -1279,7 +1363,8 @@ function runUpdate(dt, I) {
   r.v = lerp(r.v, target, dt * (r.v < target ? 0.8 : 2));
   r.z += r.v * dt;
   const tx = laneX(r.lane); r.tilt = lerp(r.tilt, clamp((tx - r.x) * 0.12, -0.35, 0.35) * (r.veh === "moto" ? -1.5 : -0.6), dt * 8); r.x = lerp(r.x, tx, 1 - Math.exp(-dt * 12));
-  if (r.y > 0 || r.vy > 0) { r.vy -= (r.veh === "heli" ? 16 : 24) * dt; r.y = Math.max(0, r.y + r.vy * dt); if (r.y === 0) { r.vy = 0; fxBurst(r.x, 0.1, r.z, 6, [0xdddddd], 2.5, 0.4, 3); } }
+  if (r.foot) footStep(dt, W);
+  else if (r.y > 0 || r.vy > 0) { r.vy -= (r.veh === "heli" ? 16 : 24) * dt; r.y = Math.max(0, r.y + r.vy * dt); if (r.y === 0) { r.vy = 0; fxBurst(r.x, 0.1, r.z, 6, [0xdddddd], 2.5, 0.4, 3); } }
   r.shake = Math.max(0, r.shake - dt * 1.5);
   for (const k in r.pw) if (r.pw[k] > 0) { r.pw[k] -= dt; if (r.pw[k] <= 0) r.pw[k] = 0; }
   if (r.rotor) r.rotor.rotation.y += dt * 28; if (r.trotor) r.trotor.rotation.x += dt * 40;
@@ -1287,6 +1372,7 @@ function runUpdate(dt, I) {
   for (const ob of W.runObs) {
     if (ob.fly) { ob.fly.vy -= 20 * dt; ob.o.position.x += ob.fly.vx * dt; ob.o.position.y += ob.fly.vy * dt; ob.o.position.z += ob.fly.vz * dt; ob.o.rotation.x += ob.fly.rx * dt; ob.o.rotation.y += ob.fly.ry * dt; if (ob.o.position.y < -20) ob.o.visible = false; continue; }
     if (ob.mv) { ob.z += ob.mv * dt; ob.o.position.z = ob.z; }
+    if (r.foot) continue;
     if (ob.passed || Math.abs(ob.z - r.z) > ob.len / 2 + 3) { if (!ob.passed && r.z - 2 > ob.z + ob.len / 2) { ob.passed = true; if (ob.low && ob.jumped) { showMsg("قفزة رائعة!", true, 700); } } continue; }
     if (Math.abs(r.x - laneX(ob.lane)) > 1.9) continue;
     if (Math.abs(ob.z - r.z) < ob.len / 2 + 2) {
@@ -1474,7 +1560,7 @@ function makeShowcase() {
   sun.position.set(c.x + SUN.x * 100, SUN.y * 100, c.z + SUN.z * 100); sun.target.position.set(c.x, 0, c.z);
 }
 
-G.snd = snd;
+G.snd = snd; G.cam = camera;
 G.play = (l, leg = 0) => { K.show(playScreen, l); if (leg) startLeg(leg); };
 
 // ===================================================================== البدء

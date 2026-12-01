@@ -6,7 +6,7 @@ from mathutils import Vector, Matrix, Euler, Quaternion
 from mathutils.bvhtree import BVHTree
 
 OUT = sys.argv[-1]
-POSE = sys.argv[-2] if len(sys.argv) > 2 and sys.argv[-2] in ('walk', 'sit') else 'walk'
+POSE = sys.argv[-2] if len(sys.argv) > 2 and sys.argv[-2] in ('walk', 'sit', 'rig') else 'walk'
 reset(); random.seed(5)
 SKIN = mat('skin', 0xf7d0b4, rough=0.5)
 HAIR = mat('hair', 0x5b3a25, rough=0.55)
@@ -189,7 +189,11 @@ limb('collar', (0, 0, 0.615), (0, 0, 0.632), 0.045, SHIRT, bev=0.008)
 for sx, sw in ((1, -1), (-1, 1)):
     sh = Vector((sx * 0.105, 0, 0.585))
     sphere(f'shoulder{sx}', 0.05, sh, SHIRT)
-    if POSE == 'sit':
+    if POSE == 'rig':   # للركض: الذراعان على الجانبين والساعدان إلى الأمام
+        sleeve_end = sh + Vector((sx * 0.03, 0, -0.075))
+        el = sleeve_end + Vector((sx * 0.01, 0.0, -0.065))
+        wr = el + Vector((0, -0.09, 0.01))
+    elif POSE == 'sit':
         sleeve_end = sh + Vector((sx * 0.03, -0.06, -0.05))
         el = sleeve_end + Vector((sx * 0.02, -0.07, -0.04))
         wr = el + Vector((-sx * 0.0, -0.09, 0.0))
@@ -206,7 +210,10 @@ for sx, sw in ((1, -1), (-1, 1)):
 ell('hips', 1, (0, 0, 0.36), SHORTS, (0.13, 0.1, 0.07))
 for sx, sw in ((-1, -1), (1, 1)):
     hip = Vector((sx * 0.06, 0, 0.34))
-    if POSE == 'sit':
+    if POSE == 'rig':
+        knee = hip + Vector((0, 0, -0.15)); ank = knee + Vector((0, 0, -0.15))
+        tilt = Quaternion((1, 0, 0), 0)
+    elif POSE == 'sit':
         knee = hip + Vector((sx * 0.01, -0.16, 0.0)); ank = knee + Vector((0, -0.02, -0.15))
         tilt = Quaternion((1, 0, 0), 0)
     else:
@@ -225,6 +232,18 @@ b = box('bag', -0.1, 0.1, 0.1, 0.19, 0.38, 0.6, BAG, bev=0.04, seg=4)
 box('bagpocket', -0.075, 0.075, 0.18, 0.215, 0.4, 0.5, BAG, bev=0.025, seg=3)
 for sx in (-1, 1):
     taper_tube(f'strap{sx}', [(sx * 0.065, 0.1, 0.6), (sx * 0.07, 0.02, 0.64), (sx * 0.075, -0.1, 0.58), (sx * 0.08, -0.125, 0.48), (sx * 0.085, -0.12, 0.4)], [0.012] * 5, BAG)
+
+# للركض: كل ذراع وساق تحت نقطة دوران (الكتف والورك) يحرّكها three.js
+if POSE == 'rig':
+    def pivot(name, at, parts):
+        e = bpy.data.objects.new(name, None); bpy.context.collection.objects.link(e); e.location = at
+        bpy.context.view_layer.update()
+        for n in parts:
+            o = bpy.data.objects.get(n)
+            if o: o.parent = e; o.matrix_parent_inverse = e.matrix_world.inverted()
+    for sx in (-1, 1):
+        pivot(f'arm{sx}', (sx * 0.105, 0, 0.585), [f'{k}{sx}' for k in ('shoulder', 'sleeve', 'uarm', 'elbow', 'farm', 'hand', 'thumb')])
+        pivot(f'legp{sx}', (sx * 0.06, 0, 0.34), [f'{k}{sx}' for k in ('shortleg', 'leg', 'sock', 'sockcuff', 'shoe', 'sole')])
 
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_apply=True)
