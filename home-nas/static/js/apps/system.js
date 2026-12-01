@@ -1237,6 +1237,7 @@ const CP = {
       });
       p.appendChild(pw);
       p.appendChild(updateCard());
+      p.appendChild(emergencyCard());
     }
   },
 
@@ -1411,6 +1412,57 @@ function aboutCard() {
         <div>البريد: <a dir="ltr" href="mailto:Hussein@sefrani.com" translate="no">Hussein@sefrani.com</a></div>
         <div class="muted small">امسح الرمز بكاميرا الهاتف للتواصل عبر واتساب</div>
       </div></div></div>`);
+}
+
+// البند 3: باب الطوارئ. إن ضاع مفتاحا توقيع التحديثات معاً، يضيف المدير هنا مفتاحاً عاماً جديداً بـ«مفتاح الأمان».
+// مفتاح الأمان يختاره صاحب الجهاز ويُحفظ مشفّراً على الجهاز وحده (ليس في الكود).
+function emergencyCard() {
+  const c = h(`<div class="card" style="max-width:560px;margin-top:14px"><h4>${icon('shield')} مفتاح الأمان للطوارئ</h4><div class="eb muted small">…</div></div>`);
+  const box = $('.eb', c);
+  const fld = (label, name, type = 'password', extra = '') => `<label>${label}<input class="field" type="${type}" name="${name}" autocomplete="off" ${extra}></label>`;
+  const setForm = (isSet) => `<form class="ek-set" style="margin-top:8px">
+      <div class="tv-grid">${fld('كلمة مرور حسابك', 'account_password')}${isSet ? fld('مفتاح الأمان الحالي', 'old') : ''}
+        ${fld(isSet ? 'مفتاح الأمان الجديد' : 'مفتاح الأمان', 'new')}${fld('أعد كتابته', 'new2')}
+        ${fld('تلميح يذكّرك به (اختياري)', 'hint', 'text', 'maxlength="60"')}</div>
+      <p class="muted small">8 أحرف على الأقل، وغير كلمة مرور حسابك. احفظه بعيداً عن الجهاز مع ورقة مفاتيح التوقيع.</p>
+      <button class="btn primary">${isSet ? 'غيّر مفتاح الأمان' : 'احفظ مفتاح الأمان'}</button></form>`;
+  const data = (f) => Object.fromEntries(new FormData(f).entries());
+  const draw = async () => {
+    const r = await api.get('/api/admin/update/emergency').catch(() => null);
+    if (!r || r.available === false) { c.remove(); return; }
+    const keys = (r.keys || []).map((k) => `<li style="margin:4px 0"><code translate="no">${esc(k.key.slice(0, 8))}…${esc(k.key.slice(-8))}</code> · <span translate="no">${esc(k.date || '')}</span> · ${esc(k.by || '')}
+      <button class="btn sm" data-rm="${esc(k.key)}">إزالة</button></li>`).join('');
+    box.classList.remove('muted');
+    box.innerHTML = `<p class="muted small" style="margin:0 0 8px">كل تحديث يجب أن يكون موقّعاً بمفتاح HOME ANAB. إن ضاع المفتاح الأساسي والاحتياطي معاً، تضيف هنا مفتاحاً جديداً بمفتاح الأمان، فيقبله هذا الجهاز.</p>`
+      + (keys ? `<p class="alert warn small">أُضيف على هذا الجهاز مفتاح توقيع للطوارئ. إن لم تضفه أنت فأزله فوراً وغيّر مفتاح الأمان.</p><ul class="small" style="margin:0 0 8px;padding-inline-start:18px">${keys}</ul>` : '')
+      + (r.locked ? `<p class="alert err small">محاولات خاطئة كثيرة لمفتاح الأمان: انتظر ساعة.</p>` : '')
+      + (r.set
+        ? `<p class="small"><span class="badge ok">محفوظ</span>${r.hint ? ` التلميح: <b>${esc(r.hint)}</b>` : ''}</p>
+           <details><summary>إضافة مفتاح توقيع جديد (فقط إن ضاع المفتاحان)</summary>
+             <form class="ek-add" style="margin-top:8px"><div class="tv-grid">
+               <label style="grid-column:1/-1">المفتاح العام الجديد (64 حرفاً من أداة المفاتيح)<input class="field" name="key" dir="ltr" translate="no" maxlength="64" autocomplete="off" spellcheck="false"></label>
+               ${fld('مفتاح الأمان', 'security_key')}${fld('اكتب 123 للتأكيد', 'confirm', 'text', 'inputmode="numeric" maxlength="3"')}</div>
+               <button class="btn primary">أضف المفتاح</button></form></details>
+           <details><summary>تغيير مفتاح الأمان</summary>${setForm(true)}</details>`
+        : `<p class="small"><span class="badge">غير محفوظ</span> احفظه الآن، فلا يمكن إضافة مفتاح طوارئ بدونه.</p>${setForm(false)}`);
+    const sf = $('.ek-set', box);
+    if (sf) sf.onsubmit = async (e) => {
+      e.preventDefault();
+      if (await guard(() => api.post('/api/admin/update/emergency/set', data(sf)))) { toast('حُفظ مفتاح الأمان', 'ok'); draw(); }
+    };
+    const af = $('.ek-add', box);
+    if (af) af.onsubmit = async (e) => {
+      e.preventDefault();
+      if (await guard(() => api.post('/api/admin/update/emergency/key', data(af)))) { toast('أُضيف المفتاح: هذا الجهاز يقبل التحديثات الموقّعة به', 'ok'); draw(); }
+    };
+    box.querySelectorAll('[data-rm]').forEach((b) => b.onclick = async () => {
+      const v = await form('إزالة مفتاح التوقيع المضاف', [{ name: 'security_key', label: 'مفتاح الأمان', type: 'password' }], { ok: 'إزالة' });
+      if (!v || !v.security_key) return;
+      if (await guard(() => api.post('/api/admin/update/emergency/key', { key: b.dataset.rm, security_key: v.security_key, remove: true }))) { toast('أُزيل المفتاح', 'ok'); draw(); }
+    });
+  };
+  draw();
+  return c;
 }
 
 // البند 3: حالة توقيع التحديث (ok/bad/missing؛ nokeys = إصدار بلا مفاتيح بعد، فلا شيء يُعرض)
