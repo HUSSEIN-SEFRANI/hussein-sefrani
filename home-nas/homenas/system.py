@@ -714,6 +714,8 @@ def update_info() -> dict:
         return dict(available=False, appliance=False, current=__version__)
     ok, st = _extras("update-status")
     status = json.loads(st) if ok else {}
+    if status.get("failed") and "update refused" in str(status.get("log") or ""):   # البند 3: سبب الرفض بالعربي
+        status["why"] = _upd_msg(str(status["log"]).split("update refused:", 1)[1].splitlines()[0])
     if status.get("running"):
         return dict(appliance=True, current=__version__, status=status)
     from .sysadmin import is_offline
@@ -833,16 +835,43 @@ def api_update_rollback():
     return jsonify(ok=True)
 
 
+# البند 3 (المرحلة 2): رسائل رفض التحديث بالعربي (من hsef-extras)
+UPD_MSG = {
+    "latest.json (the signature) is missing": "ملف التوقيع latest.json غير موجود. اختره مع ملف التحديث.",
+    "latest.json is not signed by HOME ANAB": "ملف latest.json غير موقّع من HOME ANAB (أو عُدّل)، فرفضه الجهاز حمايةً له.",
+    "this package does not match latest.json": "ملف التحديث لا يطابق ملف latest.json: نزّل الملفين معاً من صفحة التحديثات نفسها.",
+    "the version inside the package is not the signed version": "رقم الإصدار داخل ملف التحديث غير الرقم الموقّع، فرُفض.",
+    "the package is not signed by HOME ANAB": "التحديث غير موقّع من HOME ANAB، فرفضه الجهاز حمايةً له.",
+    "the signed file has no checksum": "ملف التحديث الموقّع ناقص (بلا بصمة)، فرُفض.",
+    "the signed version is older than this one": "الإصدار الموقّع أقدم من إصدار الجهاز، فرُفض.",
+    "latest.json is not valid": "ملف latest.json تالف أو ليس ملف توقيع.",
+}
+
+
+def _upd_msg(out: str) -> str:
+    msg = (out or "").split("hsef-extras:", 1)[-1].strip()
+    for k, v in UPD_MSG.items():
+        if k in msg:
+            return v
+    return msg or "error"
+
+
 @bp.post("/api/admin/update/upload")
 @admin_required
 def api_update_upload():
-    """تحديث من ملف hsef-app-X.Y.tar.gz (من فلاشة على الكمبيوتر): نتحقق منه ونعيد رقم إصداره."""
+    """تحديث من فلاشة: ملف hsef-app-X.Y.tar.gz ومعه latest.json الموقّع (البند 3، المرحلة 2).
+    نتحقق منهما هنا لرسالة واضحة فوراً، ويتحقق الجهاز (root) مرة أخرى من نسخته عند التثبيت."""
+    import hashlib
     import tarfile
-    f = request.files.get("pkg")
+    f, mf = request.files.get("pkg"), request.files.get("meta")
     if not f or not (f.filename or "").endswith(".tar.gz"):
         abort(400, "اختر ملف التحديث hsef-app-….tar.gz")
-    dest = paths().tmp / "hsef-update.tar.gz"
+    if not mf or not (mf.filename or "").lower().endswith(".json"):
+        abort(400, UPD_MSG["latest.json (the signature) is missing"])
+    tmp = paths().tmp
+    dest, mdest = tmp / "hsef-update.tar.gz", tmp / "hsef-update.json"
     f.save(dest)
+    raw = mf.read(100_000)
     try:
         with tarfile.open(dest) as t:
             names = {n.lstrip("./") for n in t.getnames()}
@@ -853,8 +882,41 @@ def api_update_upload():
     except Exception:
         dest.unlink(missing_ok=True)
         abort(400, "هذا ليس ملف تحديث HOME ANAB صالحاً")
+
+    def refuse(key):
+        dest.unlink(missing_ok=True)
+        mdest.unlink(missing_ok=True)
+        abort(400, UPD_MSG[key])
+
+    try:
+        meta = json.loads(raw.decode("utf-8-sig"))
+    except (ValueError, UnicodeDecodeError):
+        meta = None
+    if not isinstance(meta, dict) or not meta.get("version"):
+        refuse("latest.json is not valid")
+    if not meta.get("sig"):
+        refuse("latest.json is not signed by HOME ANAB")
+    h = hashlib.sha256()
+    with open(dest, "rb") as fh:
+        for b in iter(lambda: fh.read(1 << 20), b""):
+            h.update(b)
+    if h.hexdigest() != str(meta.get("sha256") or "").lower():
+        refuse("this package does not match latest.json")
+    if str(meta["version"]) != ver:
+        refuse("the version inside the package is not the signed version")
+    mdest.write_bytes(raw)
+    signature = None
+    if APPLIANCE:
+        os.chmod(mdest, 0o644)
+        ok, out = _extras("update-sig-check", str(mdest))
+        try:
+            signature = json.loads(out).get("signature") if ok else None
+        except ValueError:
+            signature = None
+        if signature != "ok":
+            refuse("latest.json is not signed by HOME ANAB")
     from . import __version__
-    return jsonify(ok=True, version=ver, current=__version__, appliance=APPLIANCE)
+    return jsonify(ok=True, version=ver, current=__version__, appliance=APPLIANCE, signature=signature)
 
 
 @bp.post("/api/admin/update/apply-file")
@@ -862,14 +924,18 @@ def api_update_upload():
 def api_update_apply_file():
     from .activation import require_active
     require_active()
-    dest = paths().tmp / "hsef-update.tar.gz"
+    tmp = paths().tmp
+    dest, mdest = tmp / "hsef-update.tar.gz", tmp / "hsef-update.json"
     if not dest.exists():
         abort(400, "ارفع ملف التحديث أولاً")
+    if not mdest.exists():
+        abort(400, UPD_MSG["latest.json (the signature) is missing"])
     os.chmod(dest, 0o644)
-    ok, out = _extras("update-file", str(dest))
+    os.chmod(mdest, 0o644)
+    ok, out = _extras("update-file", str(dest), str(mdest))
     if not ok:
-        abort(400, out or "error")
-    log_action("تحديث النظام من ملف")
+        abort(400, _upd_msg(out))
+    log_action("تحديث النظام من ملف (موقّع)")
     return jsonify(ok=True)
 
 

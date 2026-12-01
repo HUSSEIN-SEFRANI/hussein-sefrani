@@ -1468,33 +1468,60 @@ function emergencyCard() {
 // البند 3: حالة توقيع التحديث (ok/bad/missing؛ nokeys = إصدار بلا مفاتيح بعد، فلا شيء يُعرض)
 const SIG_NOTE = {
   ok: `<p class="small" style="color:var(--ok, #15803d)">✔ التحديث موقّع من HOME ANAB وتحقق الجهاز من توقيعه.</p>`,
-  missing: `<p class="alert warn small">هذا التحديث غير موقّع. يقبله الجهاز الآن، وسيرفض قريباً كل تحديث غير موقّع.</p>`,
+  missing: `<p class="alert warn small">هذا التحديث غير موقّع من HOME ANAB.</p>`,
   bad: `<p class="alert err small">توقيع هذا التحديث خاطئ: ربما عُدّل الملف. لا تحدّث الآن، وتواصل مع صانع النظام.</p>`,
 };
 function updateCard() {
   const c = h(`<div class="card" style="max-width:560px;margin-top:14px"><h4>${icon('download')} تحديث النظام</h4><div class="ub muted">جارٍ البحث عن تحديث…</div>
     <div class="uf" style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
       <b>تحديث من فلاشة (بدون إنترنت)</b>
-      <p class="muted small" style="margin:4px 0 8px">ضع ملف <span class="code">hsef-app-…tar.gz</span> من صفحة التحديثات على فلاشة، صِلها بهذا الكمبيوتر واختر الملف.<br><a dir="ltr" translate="no" target="_blank" rel="noopener" href="https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/tree/updates">github.com/HUSSEIN-SEFRANI/hussein-sefrani/tree/updates</a></p>
-      <input type="file" accept=".gz,application/gzip" class="hidden"><button class="btn">${icon('upload')} اختيار ملف التحديث</button></div></div>`);
+      <p class="muted small" style="margin:4px 0 8px">من صفحة التحديثات نزّل <b>ملفين</b> وضعهما على فلاشة، ثم صِلها بهذا الكمبيوتر واختر الملفين:<br>
+        ١. ملف التحديث <span class="code" translate="no">hsef-app-…tar.gz</span><br>
+        ٢. ملف التوقيع <span class="code" translate="no">latest.json</span> (بجانبه في الصفحة نفسها). به يتأكد الجهاز أن التحديث من HOME ANAB ولم يُعدَّل، وبدونه يُرفض التحديث.<br>
+        <a dir="ltr" translate="no" target="_blank" rel="noopener" href="https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/tree/updates">github.com/HUSSEIN-SEFRANI/hussein-sefrani/tree/updates</a></p>
+      <input type="file" accept=".gz,.json,application/gzip,application/json" multiple class="hidden">
+      <div class="uf-pick small" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">
+        <div><button class="btn sm" data-k="pkg">${icon('upload')} ١. ملف التحديث</button> <span class="muted" data-n="pkg" translate="no">لم يُختر</span></div>
+        <div><button class="btn sm" data-k="meta">${icon('upload')} ٢. ملف التوقيع latest.json</button> <span class="muted" data-n="meta" translate="no">لم يُختر</span></div>
+      </div>
+      <button class="btn primary" data-a="go" disabled>${icon('download')} تحديث من الملفين</button></div></div>`);
   const box = $('.ub', c);
   if (ME.activation && ME.activation.limited) {
     const al = h(`<p class="alert warn small">انتهى التفعيل، فتحديثات النظام متوقفة. <a href="#">جدّد من صفحة «التفعيل»</a></p>`);
     $('a', al).onclick = (e) => { e.preventDefault(); openApp('control', { section: 'activation' }); };
     box.before(al);
   }
+  // البند 3 (المرحلة 2): ملف التحديث ومعه latest.json الموقّع (يمكن اختيارهما معاً من أي زر)
   const fileIn = $('.uf input', c);
-  $('.uf button', c).onclick = () => fileIn.click();
-  fileIn.onchange = async () => {
-    const f = fileIn.files[0]; fileIn.value = ''; if (!f) return;
-    const fd = new FormData(); fd.append('pkg', f);
-    toast('جارٍ رفع الملف…');
+  const picked = { pkg: null, meta: null };
+  const goBtn = $('.uf [data-a=go]', c);
+  $$('.uf [data-k]', c).forEach(b => b.onclick = () => fileIn.click());
+  fileIn.onchange = () => {
+    for (const f of fileIn.files) {
+      const n = f.name.toLowerCase();
+      if (n.endsWith('.tar.gz')) picked.pkg = f;
+      else if (n.endsWith('.json')) picked.meta = f;
+      else toast(`«${f.name}» ليس ملف تحديث ولا latest.json`, 'err');
+    }
+    fileIn.value = '';
+    for (const k of ['pkg', 'meta']) {
+      const el = $(`.uf [data-n=${k}]`, c);
+      el.textContent = picked[k] ? `✔ ${picked[k].name}` : 'لم يُختر';
+      el.classList.toggle('muted', !picked[k]);
+    }
+    goBtn.disabled = !(picked.pkg && picked.meta);
+  };
+  goBtn.onclick = async () => {
+    if (!picked.pkg || !picked.meta) return;
+    const fd = new FormData(); fd.append('pkg', picked.pkg); fd.append('meta', picked.meta);
+    toast('جارٍ رفع الملفين والتحقق من التوقيع…');
     let r;
     try {
       const res = await fetch('/api/admin/update/upload', { method: 'POST', body: fd, credentials: 'same-origin' });
       r = await res.json(); if (!res.ok) throw new Error(r.error || res.status);
     } catch (e) { toast(e.message, 'err'); return; }
-    const msg = r.version === r.current ? `الملف هو نفس الإصدار الحالي v${r.version}. إعادة تثبيته؟` : `تحديث HOME ANAB من v${r.current} إلى v${r.version}؟ سيتوقف السيرفر لحظات.`;
+    const sigOk = r.signature === 'ok' ? ' ✔ التوقيع صحيح.' : '';
+    const msg = r.version === r.current ? `الملف هو نفس الإصدار الحالي v${r.version}.${sigOk} إعادة تثبيته؟` : `تحديث HOME ANAB من v${r.current} إلى v${r.version}؟${sigOk} سيتوقف السيرفر لحظات.`;
     if (!await confirmBox(msg, { ok: 'تحديث' })) return;
     if (await guard(() => api.post('/api/admin/update/apply-file', {}))) {
       toast('بدأ التحديث', 'ok');
@@ -1552,13 +1579,13 @@ function updateCard() {
       return;
     }
     if (r.sig_blocked) {   // البند 3 (المرحلة 2): الجهاز يرفض تحديثاً غير موقّع
-      box.innerHTML = prevBox() + `<p class="alert err small">يوجد إصدار <b translate="no">v${esc(r.latest)}</b> لكنه <b>غير موقّع من HOME ANAB</b>، فرفضه الجهاز حمايةً له. لا تثبّته من فلاشة، وتواصل مع صانع النظام.</p>`;
+      box.innerHTML = prevBox() + `<p class="alert err small">يوجد إصدار <b translate="no">v${esc(r.latest)}</b> لكن ${r.signature === 'bad' ? '<b>توقيعه خاطئ</b> (ربما عُدّل الملف)' : '<b>بلا توقيع من HOME ANAB</b>'}، فرفضه الجهاز حمايةً له ولم يُنزَّل شيء. جهازك سليم ويعمل كما هو. انتظر إصداراً موقّعاً، أو تواصل مع صانع النظام.</p>`;
       wireRollback();
       return;
     }
     if (!r.available) {
       box.innerHTML = `<p><span class="badge ok">النظام محدّث</span> الإصدار الحالي <b translate="no">v${esc(r.current)}</b></p>`
-        + (st.failed && !rb ? `<p class="alert err small" translate="no">${esc(st.log || '')}</p>` : '') + prevBox();
+        + (st.failed && !rb ? (st.why ? `<p class="alert err small">${esc(st.why)}</p>` : `<p class="alert err small" translate="no">${esc(st.log || '')}</p>`) : '') + prevBox();
       wireRollback();
       return;
     }

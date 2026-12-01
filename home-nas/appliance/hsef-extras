@@ -782,9 +782,10 @@ UPDATE_KEYS: list[str] = [
     "d23e676a532c468389e31d3b8e45d052015213a915e1a96985b239a138a3b364",   # الأساسي (2026-12-01)
     "61fa1b8b9aed922fc888b5bf9bf8fc17935263d207d958b97cfb1d0b3b0173e1",   # الاحتياطي (2026-12-01)
 ]
-# المرحلة 1 (2.0.4): يُتحقق من التوقيع ويُسجَّل فقط. المرحلة 2: True ← يُرفض كل تحديث غير موقّع أو بتوقيع خاطئ.
-SIG_ENFORCE = False
-UPD_SIG = Path("/var/lib/homenas/update-signature")
+# المرحلة 1 (2.0.4): يُتحقق من التوقيع ويُسجَّل فقط. المرحلة 2 (2.0.6): True ← يُرفض كل تحديث غير موقّع أو بتوقيع خاطئ،
+# من الإنترنت ومن فلاشة (مع latest.json). «الرجوع إلى الإصدار السابق» نسخة محلية على الجهاز فلا يحتاج توقيعاً.
+SIG_ENFORCE = True
+UPD_SIG = Path(os.environ["HSEF_UPD_SIG"]) if FAKE and os.environ.get("HSEF_UPD_SIG") else Path("/var/lib/homenas/update-signature")
 SIG_STATES = ("ok", "bad", "missing", "nokeys")
 
 
@@ -1093,6 +1094,10 @@ def update_apply():
         pass
     if SIG_ENFORCE and sig != "ok":
         die(f"update refused: the package is not signed by HOME ANAB ({sig})")
+    if SIG_ENFORCE and not r.get("sha256"):   # البصمة جزء من النص الموقّع: بلاها لا يُعرف أن الملف المنزَّل هو الموقّع
+        die("update refused: the signed file has no checksum")
+    if SIG_ENFORCE and vtuple(r["version"]) < vtuple(current_version()):   # latest.json قديم موقّع لا يُرجع الجهاز إلى الوراء
+        die("update refused: the signed version is older than this one")
     print(f"downloading HOME ANAB {r['version']} ...", flush=True)
     tmp = Path(tempfile.mkdtemp(prefix="hsef-dl-"))
     pkg = tmp / "app.tar.gz"
@@ -1103,30 +1108,93 @@ def update_apply():
         if hashlib.sha256(pkg.read_bytes()).hexdigest() != str(r["sha256"]).lower():
             shutil.rmtree(tmp, ignore_errors=True)
             die("downloaded package is corrupted (checksum mismatch), try again")
+    if SIG_ENFORCE and pkg_version(pkg) != r["version"]:
+        shutil.rmtree(tmp, ignore_errors=True)
+        die("update refused: the version inside the package is not the signed version")
     try:
         install_pkg(pkg)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-UPD_PKG = Path("/var/lib/homenas/update-pkg.tar.gz")
+UPD_PKG = Path(os.environ["HSEF_UPD_PKG"]) if FAKE and os.environ.get("HSEF_UPD_PKG") else Path("/var/lib/homenas/update-pkg.tar.gz")
 
 
-def update_file(src: str):
-    """تحديث من ملف رُفع من المتصفح (من فلاشة): يُنسخ أولاً إلى مكان يملكه root ثم يُثبَّت في الخلفية."""
+def pkg_version(pkg: Path) -> str | None:
+    """رقم الإصدار داخل حزمة التحديث (homenas/__init__.py)."""
+    import re
+    import tarfile
+    try:
+        with tarfile.open(pkg) as t:
+            m = next(x for x in t.getmembers() if x.name.lstrip("./") == "homenas/__init__.py" and x.isfile())
+            return re.search(r'__version__ = "(.+?)"', t.extractfile(m).read().decode()).group(1)
+    except Exception:
+        return None
+
+
+def verify_pkg_file(pkg: Path, meta: dict) -> str:
+    """البند 3 (المرحلة 2): حزمة من فلاشة تُقبل فقط مع latest.json الموقّع الخاص بها:
+    التوقيع صحيح، وبصمة الملف = البصمة الموقّعة، والإصدار داخل الحزمة = الإصدار الموقّع. يرجع حالة التوقيع."""
+    import hashlib
+    sig = sig_state(meta)
+    if sig != "ok":
+        if SIG_ENFORCE:
+            die(f"update refused: latest.json is not signed by HOME ANAB ({sig})")
+        return sig
+    h = hashlib.sha256()
+    with open(pkg, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    if h.hexdigest() != str(meta.get("sha256") or "").lower():
+        die("update refused: this package does not match latest.json (checksum)")
+    if pkg_version(pkg) != str(meta.get("version")):
+        die("update refused: the version inside the package is not the signed version")
+    return sig
+
+
+def update_file(src: str, meta_src: str | None = None):
+    """تحديث من ملف رُفع من المتصفح (من فلاشة): يُنسخ أولاً إلى مكان يملكه root، ثم يُتحقق من النسخة نفسها
+    (فلا يمكن تبديل الملف بعد الفحص)، ثم يُثبَّت في الخلفية."""
     try:
         data = Path(json.loads(Path("/etc/homenas/config.json").read_text()).get("data_dir", "/srv/homenas/data"))
     except Exception:
         data = Path("/srv/homenas/data")
+    if FAKE and os.environ.get("HSEF_DATA_DIR"):
+        data = Path(os.environ["HSEF_DATA_DIR"])
     allowed = (data / "@system" / "tmp").resolve()
     p = Path(src).resolve()
     if p.parent != allowed or not p.name.endswith(".tar.gz") or not p.is_file():
         die("invalid package path")
-    if FAKE:
-        return
+    meta = None
+    if meta_src:
+        m = Path(meta_src).resolve()
+        if m.parent != allowed or not m.name.endswith(".json") or not m.is_file():
+            die("invalid latest.json path")
+        try:
+            meta = json.loads(m.read_text()[:100_000])
+        except (OSError, ValueError):
+            meta = None
+        if not isinstance(meta, dict):
+            die("latest.json is not valid")
+    elif SIG_ENFORCE:
+        die("update refused: latest.json (the signature) is missing")
     UPD_PKG.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(p, UPD_PKG)
     os.chmod(UPD_PKG, 0o600)
+    try:
+        sig = verify_pkg_file(UPD_PKG, meta) if meta is not None else "missing"
+    except SystemExit:
+        UPD_PKG.unlink(missing_ok=True)
+        raise
+    try:
+        UPD_SIG.parent.mkdir(parents=True, exist_ok=True)
+        UPD_SIG.write_text(json.dumps({"version": (meta or {}).get("version") or pkg_version(UPD_PKG), "state": sig,
+                                       "ts": int(_time.time()), "from": "file"}))
+    except OSError:
+        pass
+    print(json.dumps({"ok": True, "signature": sig}), flush=True)
+    if FAKE:
+        return
     background("hsef-update", "update-apply-file", log=UPD_LOG)
 
 
@@ -3078,8 +3146,8 @@ def main():
         background("hsef-update", "update-apply", log=UPD_LOG)
     elif a == ["update-apply"]:
         update_apply()
-    elif len(a) == 2 and a[0] == "update-file":
-        update_file(a[1])
+    elif len(a) in (2, 3) and a[0] == "update-file":   # update-file <الحزمة> [latest.json]
+        update_file(a[1], a[2] if len(a) == 3 else None)
     elif a == ["update-apply-file"]:
         try:
             install_pkg(UPD_PKG)
