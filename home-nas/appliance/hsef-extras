@@ -789,9 +789,10 @@ SIG_STATES = ("ok", "bad", "missing", "nokeys")
 
 
 def update_keys() -> list[bytes]:
-    keys = UPDATE_KEYS
+    keys = list(UPDATE_KEYS)
     if FAKE and os.environ.get("HSEF_UPDATE_KEYS"):   # للاختبار فقط (sudo يمسح متغيرات البيئة على الجهاز)
         keys = [k for k in os.environ["HSEF_UPDATE_KEYS"].split(",") if k]
+    keys += [k.get("key", "") for k in emerg_load().get("keys", [])]   # باب الطوارئ: مفاتيح أضافها المدير على هذا الجهاز
     out = []
     for k in keys:
         try:
@@ -881,6 +882,140 @@ def sig_state(d: dict) -> str:
         return "bad"
     msg = sig_message(d.get("version", ""), d.get("file", ""), d.get("sha256"))
     return "ok" if any(ed25519_verify(k, msg, raw) for k in keys) else "bad"
+
+
+# ---------------------------------------------------------------- البند 3: باب الطوارئ
+# إن ضاع مفتاحا التوقيع معاً، يضيف المدير على هذا الجهاز مفتاحاً عاماً جديداً بـ«مفتاح الأمان» الذي اختاره هو.
+# مفتاح الأمان لا يكون أبداً في المستودع: يكتبه صاحب الجهاز في لوحة التحكم، ويُحفظ هنا مشفّراً (PBKDF2) في ملف لا يقرؤه إلا root.
+EMERG_FILE = Path(os.environ["HSEF_EMERG_FILE"]) if FAKE and os.environ.get("HSEF_EMERG_FILE") else Path("/etc/homenas/update-emergency.json")
+EMERG_ITER = 600_000
+EMERG_MAX_FAILS = 5   # في الساعة
+
+
+def emerg_load() -> dict:
+    try:
+        d = json.loads(EMERG_FILE.read_text())
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def emerg_save(d: dict):
+    EMERG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = EMERG_FILE.with_name(EMERG_FILE.name + ".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(d, f)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, EMERG_FILE)
+
+
+def emerg_hash(pw: str, salt: bytes, it: int) -> str:
+    import hashlib
+    return hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, it).hex()
+
+
+def emerg_stdin() -> dict:
+    try:
+        d = json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        die("bad input")
+    return d if isinstance(d, dict) else {}
+
+
+def emerg_check(d: dict, pw: str):
+    """يتحقق من مفتاح الأمان، مع حد للمحاولات الخاطئة (5 في الساعة) تُحفظ في الملف نفسه."""
+    import hmac
+    if not d.get("hash"):
+        die("no security key is set on this device")
+    now = int(_time.time())
+    fails = [t for t in d.get("fails", []) if now - t < 3600]
+    if len(fails) >= EMERG_MAX_FAILS:
+        die("too many wrong attempts: wait one hour")
+    try:
+        good = hmac.compare_digest(emerg_hash(pw, bytes.fromhex(d["salt"]), int(d["iter"])), d["hash"])
+    except (KeyError, ValueError):
+        good = False
+    if not good:
+        d["fails"] = fails + [now]
+        emerg_save(d)
+        die(f"wrong security key ({EMERG_MAX_FAILS - len(fails) - 1} attempts left this hour)")
+    if d.get("fails"):
+        d["fails"] = []
+        emerg_save(d)
+
+
+def ed25519_pub_ok(pub: bytes) -> bool:
+    """هل المفتاح العام نقطة صحيحة على Ed25519؟ (لا يُقبل نص عشوائي من 64 حرفاً)"""
+    if len(pub) != 32:
+        return False
+    p = 2 ** 255 - 19
+    d = -121665 * pow(121666, p - 2, p) % p
+    y = int.from_bytes(pub, "little")
+    sign, y = y >> 255, y & ((1 << 255) - 1)
+    if y >= p:
+        return False
+    x2 = (y * y - 1) * pow(d * y * y + 1, p - 2, p) % p
+    if x2 == 0:
+        return not sign
+    x = pow(x2, (p + 3) // 8, p)
+    if (x * x - x2) % p:
+        x = x * pow(2, (p - 1) // 4, p) % p
+    return (x * x - x2) % p == 0
+
+
+def emerg_status():
+    d = emerg_load()
+    print(json.dumps({"set": bool(d.get("hash")), "hint": d.get("hint", ""), "keys": d.get("keys", []),
+                      "builtin": len(UPDATE_KEYS), "locked": len([t for t in d.get("fails", []) if _time.time() - t < 3600]) >= EMERG_MAX_FAILS}))
+
+
+def emerg_set():
+    """يحفظ مفتاح الأمان أو يغيّره (يحتاج القديم إن كان محفوظاً). المدخلات من stdin حتى لا تظهر في قائمة البرامج."""
+    import secrets as _secrets
+    a = emerg_stdin()
+    new, hint = str(a.get("new") or ""), str(a.get("hint") or "").strip()[:80]
+    if len(new) < 8:
+        die("the security key must be at least 8 characters")
+    d = emerg_load()
+    if d.get("hash"):
+        emerg_check(d, str(a.get("old") or ""))
+    salt = _secrets.token_bytes(16)
+    d.update({"hash": emerg_hash(new, salt, EMERG_ITER), "salt": salt.hex(), "iter": EMERG_ITER, "hint": hint,
+              "set_at": int(_time.time()), "fails": []})
+    emerg_save(d)
+    print(json.dumps({"ok": True}))
+
+
+def emerg_add_key():
+    a = emerg_stdin()
+    d = emerg_load()
+    emerg_check(d, str(a.get("password") or ""))
+    key = str(a.get("key") or "").strip().lower()
+    try:
+        raw = bytes.fromhex(key)
+    except ValueError:
+        raw = b""
+    if len(key) != 64 or not ed25519_pub_ok(raw):
+        die("this is not a valid public key (64 characters from the key tool)")
+    if raw in update_keys():
+        die("this key is already trusted on this device")
+    d.setdefault("keys", []).append({"key": key, "added": int(_time.time()), "by": str(a.get("by") or "")[:40]})
+    emerg_save(d)
+    print(json.dumps({"ok": True}))
+
+
+def emerg_remove_key():
+    a = emerg_stdin()
+    d = emerg_load()
+    emerg_check(d, str(a.get("password") or ""))
+    key = str(a.get("key") or "").strip().lower()
+    keys = d.get("keys", [])
+    if not any(k.get("key") == key for k in keys):
+        die("this key was not added on this device")
+    d["keys"] = [k for k in keys if k.get("key") != key]
+    emerg_save(d)
+    print(json.dumps({"ok": True}))
 
 
 def latest_release() -> dict:
@@ -2950,6 +3085,14 @@ def main():
             install_pkg(UPD_PKG)
         finally:
             UPD_PKG.unlink(missing_ok=True)
+    elif a == ["update-emergency-status"]:   # البند 3: باب الطوارئ (المدخلات السرية من stdin)
+        emerg_status()
+    elif a == ["update-emergency-set"]:
+        emerg_set()
+    elif a == ["update-key-add"]:
+        emerg_add_key()
+    elif a == ["update-key-remove"]:
+        emerg_remove_key()
     elif a == ["update-status"]:
         if FAKE:
             print(json.dumps({"running": False, "failed": False, "log": "", "current": current_version(), "previous": "1.5", "rolled_back": None}))

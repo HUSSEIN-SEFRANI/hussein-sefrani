@@ -9,6 +9,7 @@ import secrets
 import shutil
 import socket
 import time
+from datetime import datetime
 from pathlib import Path
 
 from flask import (Blueprint, abort, current_app, jsonify, redirect, render_template, request, session,
@@ -693,13 +694,14 @@ def api_status():
 # التحديث من داخل النظام (جهاز HOME ANAB المخصص فقط)
 # ==========================================================================
 
-def _extras(*args, timeout=60) -> tuple[bool, str]:
+def _extras(*args, timeout=60, input=None) -> tuple[bool, str]:
+    """input: نص يُمرَّر عبر stdin (للأسرار، فلا تظهر في قائمة البرامج الجارية)."""
     helper = "/usr/local/sbin/hsef-extras"
     if not (APPLIANCE and os.path.exists(helper)):
         return False, "not available"
     import subprocess
     try:
-        r = subprocess.run(["sudo", "-n", helper, *args], capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(["sudo", "-n", helper, *args], capture_output=True, text=True, timeout=timeout, input=input)
     except subprocess.TimeoutExpired:
         return False, "timeout"
     return r.returncode == 0, (r.stdout if r.returncode == 0 else (r.stderr or r.stdout)).strip()
@@ -742,6 +744,81 @@ def api_update_check():
 def api_update_run():
     update_run()
     log_action("تحديث النظام")
+    return jsonify(ok=True)
+
+
+# ---------------------------------------------------------------- البند 3: باب الطوارئ لمفاتيح توقيع التحديثات
+EMERG_MSG = {
+    "no security key is set on this device": "لم يُحفظ مفتاح أمان على هذا الجهاز بعد",
+    "too many wrong attempts: wait one hour": "محاولات خاطئة كثيرة: انتظر ساعة ثم أعد المحاولة",
+    "this is not a valid public key (64 characters from the key tool)": "هذا ليس مفتاحاً عاماً صحيحاً (السطر من 64 حرفاً من أداة المفاتيح)",
+    "this key is already trusted on this device": "هذا المفتاح مقبول أصلاً على هذا الجهاز",
+    "this key was not added on this device": "هذا المفتاح لم يُضف على هذا الجهاز",
+    "the security key must be at least 8 characters": "مفتاح الأمان 8 أحرف على الأقل",
+}
+
+
+def _emerg(cmd: str, payload=None):
+    ok, out = _extras(cmd, input=json.dumps(payload) if payload is not None else None)
+    if not ok:
+        msg = out.split("hsef-extras:", 1)[-1].strip()
+        if msg.startswith("wrong security key"):
+            left = re.search(r"\((\d+)", msg)
+            abort(403, "مفتاح الأمان خطأ" + (f" (بقي {left.group(1)} محاولات في هذه الساعة)" if left else ""))
+        abort(400, EMERG_MSG.get(msg, msg or "error"))
+    return json.loads(out)
+
+
+@bp.get("/api/admin/update/emergency")
+@admin_required
+def api_emerg_status():
+    if not APPLIANCE:
+        return jsonify(available=False)
+    d = _emerg("update-emergency-status")
+    for k in d.get("keys", []):
+        k["date"] = datetime.fromtimestamp(k.get("added", 0)).strftime("%Y-%m-%d %H:%M")
+    return jsonify(available=True, **d)
+
+
+@bp.post("/api/admin/update/emergency/set")
+@admin_required
+def api_emerg_set():
+    """حفظ «مفتاح الأمان» أو تغييره: كلمة مرور الحساب، والمفتاح مرتين، والتلميح (والمفتاح القديم عند التغيير)."""
+    u, d = current_user(), body()
+    if not check_password_hash(u["password_hash"], str(d.get("account_password") or "")):
+        abort(403, "كلمة مرور حسابك غير صحيحة")
+    new, hint = str(d.get("new") or ""), str(d.get("hint") or "").strip()
+    if len(new) < 8:
+        abort(400, "مفتاح الأمان 8 أحرف على الأقل")
+    if new != str(d.get("new2") or ""):
+        abort(400, "مفتاحا الأمان غير متطابقين")
+    if new == str(d.get("account_password") or ""):
+        abort(400, "اختر مفتاح أمان غير كلمة مرور حسابك")
+    if len(hint) > 60 or (hint and new.lower() in hint.lower()):
+        abort(400, "التلميح يجب أن يذكّرك بالمفتاح لا أن يكشفه (60 حرفاً على الأكثر)")
+    _emerg("update-emergency-set", {"new": new, "hint": hint, "old": str(d.get("old") or "")})
+    log_action("حفظ مفتاح الأمان للطوارئ (توقيع التحديثات)", "", u["username"])
+    return jsonify(ok=True)
+
+
+@bp.post("/api/admin/update/emergency/key")
+@admin_required
+def api_emerg_key():
+    """إضافة مفتاح توقيع عام جديد على هذا الجهاز (إن ضاع المفتاحان)، أو إزالة مفتاح أُضيف هكذا."""
+    from .transfer import confirm_ok
+    u, d = current_user(), body()
+    key = str(d.get("key") or "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", key):
+        abort(400, EMERG_MSG["this is not a valid public key (64 characters from the key tool)"])
+    payload = {"password": str(d.get("security_key") or ""), "key": key, "by": u["username"]}
+    if d.get("remove"):
+        _emerg("update-key-remove", payload)
+        log_action("إزالة مفتاح توقيع أُضيف للطوارئ", key[:8], u["username"])
+        return jsonify(ok=True)
+    if not confirm_ok(d.get("confirm")):
+        abort(400, "اكتب 123 للتأكيد")
+    _emerg("update-key-add", payload)
+    log_action("إضافة مفتاح توقيع جديد للتحديثات (طوارئ)", key[:8], u["username"])
     return jsonify(ok=True)
 
 
