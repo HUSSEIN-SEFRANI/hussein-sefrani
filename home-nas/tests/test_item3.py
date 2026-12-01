@@ -134,6 +134,13 @@ def run_check(keys, secret):
 
 c_ok = run_check([pub2, pub1], pem1.read_text()); c_bad = run_check([pub2], pem1.read_text())
 c_none = run_check([pub1], ""); c_junk = run_check([pub1], "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----")
+c_pub = run_check([pub1], pub1); c_pubs = run_check([pub1], f"الأساسي: {pub1}\nالاحتياطي: {pub2}")
+c_head = run_check([pub1], "Aa-some-password-1"); c_tail = run_check([pub1], pem1.read_text().split("-----END")[0])
+hints = [("PUBLIC key (64" in c_pub[1]), ("two PUBLIC keys" in c_pubs[1]), ("BEGIN PRIVATE KEY----- is missing" in c_head[1]),
+         ("END PRIVATE KEY----- is missing" in c_tail[1]), ("damaged" in c_junk[1])]
+leak = any(s in out for s, out in [(pub1, c_pub[1]), ("Aa-some-password-1", c_head[1]), (pem1.read_text().split("\n")[1], c_tail[1])])
+res.append(ok(all(hints) and not leak and all(c[0] != 0 for c in (c_pub, c_pubs, c_head, c_tail)),
+              f"إن كان السر خاطئاً يقول البناء السبب بالضبط (مفتاح عام، السطران العامّان، بلا أول سطر، بلا آخر سطر، تالف) ولا يكشف شيئاً منه ← {hints}"))
 res.append(ok(c_ok[0] == 0 and "matches" in c_ok[1] and c_ok[2] and c_bad[0] != 0 and "does not match" in c_bad[1]
               and c_none[0] == 0 and "not set" in c_none[1] and c_junk[0] != 0 and "not a valid" in c_junk[1] and c_junk[2],
               "كل بناء يفحص السر: مطابق ← ملاحظة، غير مطابق أو تالف ← البناء يفشل، غير موجود ← تحذير؛ وملف المفتاح يُحذف دائماً"))

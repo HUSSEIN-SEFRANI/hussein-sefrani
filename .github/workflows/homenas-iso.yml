@@ -94,7 +94,18 @@ jobs:
           printf 'HOME-ANAB-UPDATE v1\nversion=0\nfile=key-check\nsha256=00' > "$RUNNER_TEMP/m"
           if ! openssl pkeyutl -sign -inkey "$RUNNER_TEMP/k.pem" -rawin -in "$RUNNER_TEMP/m" -out "$RUNNER_TEMP/s" 2>/dev/null; then
             rm -f "$RUNNER_TEMP/k.pem"
-            echo "::error::UPDATE_SIGNING_KEY is not a valid Ed25519 private key (copy the whole text from -----BEGIN to END PRIVATE KEY-----)"
+            # سبب واضح بلا أي جزء من السر ولا طوله (سجلات البناء علنية في مستودع عام)
+            WHY="the text is damaged: copy the whole content of home-anab-update-key-1-primary.pem"
+            if printf '%s' "$UPDATE_SIGNING_KEY" | grep -Eq '^[[:space:]]*[0-9a-fA-F]{64}[[:space:]]*$'; then
+              WHY="this is a PUBLIC key (64 characters): paste the content of the .pem file instead"
+            elif printf '%s' "$UPDATE_SIGNING_KEY" | grep -q 'الأساسي\|الاحتياطي'; then
+              WHY="these are the two PUBLIC keys: paste the content of home-anab-update-key-1-primary.pem instead"
+            elif ! printf '%s' "$UPDATE_SIGNING_KEY" | grep -q -- '-----BEGIN PRIVATE KEY-----'; then
+              WHY="the first line -----BEGIN PRIVATE KEY----- is missing: this is not the .pem file content"
+            elif ! printf '%s' "$UPDATE_SIGNING_KEY" | grep -q -- '-----END PRIVATE KEY-----'; then
+              WHY="the last line -----END PRIVATE KEY----- is missing: only part of the file was copied"
+            fi
+            echo "::error::UPDATE_SIGNING_KEY is not a valid Ed25519 private key: $WHY"
             exit 1
           fi
           rm -f "$RUNNER_TEMP/k.pem"
