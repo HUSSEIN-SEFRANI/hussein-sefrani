@@ -1,0 +1,156 @@
+"""البند 3: توقيع التحديثات (Ed25519).
+- الجهاز (hsef-extras): تحقق Ed25519 بـ Python وحده (أمثلة RFC 8032 ومفاتيح عشوائية)، وحالات latest.json (ok/bad/missing/nokeys)،
+  وفي المرحلة 2 (SIG_ENFORCE) يُرفض التحديث غير الموقّع قبل التنزيل ويُغلق الطريق الاحتياطي.
+- النشر (homenas-iso.yml): خطوة التوقيع نفسها تُشغَّل هنا بمفتاح تجريبي: تنتج latest.json يقبله الجهاز، وتتوقف إن لم يطابق
+  المفتاحُ السري المفاتيحَ العامة، وتوقّع بلا مفتاح بتحذير (المرحلة 1) وتتوقف بلا مفتاح في المرحلة 2.
+- tools/update-keys.html: يصنع المفتاحين في Chromium بلا أي اتصال، والمفتاح السري الذي يصنعه يوقّع توقيعاً يقبله الجهاز."""
+import base64, importlib.machinery, importlib.util, json, os, re, shutil, subprocess, sys, tempfile
+from pathlib import Path
+APP = Path(sys.argv[1]).resolve(); ROOT = APP.parent
+ok = lambda c, m: print(("✅ " if c else "❌ ") + m) or bool(c)
+res = []
+os.environ["HSEF_EXTRAS_FAKE"] = "1"
+EXTRAS = APP / "appliance/hsef-extras"
+
+
+def load(path=EXTRAS):
+    loader = importlib.machinery.SourceFileLoader("hx_" + str(abs(hash(str(path)))), str(path))
+    spec = importlib.util.spec_from_loader(loader.name, loader); m = importlib.util.module_from_spec(spec); loader.exec_module(m)
+    return m
+
+
+hx = load()
+T = Path(tempfile.mkdtemp())
+
+# 1) RFC 8032 (اختبار 1) + تعديل بايت واحد
+pub = bytes.fromhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")
+sig = bytes.fromhex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b")
+res.append(ok(hx.ed25519_verify(pub, b"", sig) and not hx.ed25519_verify(pub, b"\x00", sig)
+              and not hx.ed25519_verify(pub, b"", sig[:-1] + bytes([sig[-1] ^ 1])), "Ed25519 بـ Python وحده: مثال RFC 8032 يُقبل، وأي تعديل يُرفض"))
+
+
+# مفتاح تجريبي بـ openssl (موجود على GitHub وفي هذه البيئة)
+def genkey(name):
+    pem = T / f"{name}.pem"
+    subprocess.run(["openssl", "genpkey", "-algorithm", "ed25519", "-out", str(pem)], check=True, capture_output=True)
+    der = subprocess.run(["openssl", "pkey", "-in", str(pem), "-pubout", "-outform", "DER"], check=True, capture_output=True).stdout
+    return pem, der[-32:].hex()
+
+
+def sign(pem, msg: bytes) -> str:
+    (T / "m").write_bytes(msg)
+    subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", str(pem), "-rawin", "-in", str(T / "m"), "-out", str(T / "s")], check=True, capture_output=True)
+    return base64.b64encode((T / "s").read_bytes()).decode()
+
+
+pem1, pub1 = genkey("k1"); pem2, pub2 = genkey("k2"); pem3, pub3 = genkey("other")
+d = {"version": "2.0.4", "file": "hsef-app-2.0.4.tar.gz", "sha256": "ab" * 32}
+signed = d | {"sig": sign(pem1, hx.sig_message(d["version"], d["file"], d["sha256"]))}
+signed2 = d | {"sig": sign(pem2, hx.sig_message(d["version"], d["file"], d["sha256"]))}
+os.environ["HSEF_UPDATE_KEYS"] = f"{pub1},{pub2}"
+states = [hx.sig_state(signed), hx.sig_state(signed2), hx.sig_state(d),
+          hx.sig_state(signed | {"version": "9.9"}), hx.sig_state(signed | {"sha256": "cd" * 32}), hx.sig_state(signed | {"file": "evil.tar.gz"}),
+          hx.sig_state(d | {"sig": sign(pem3, hx.sig_message(d["version"], d["file"], d["sha256"]))}), hx.sig_state(signed | {"sig": "@@"})]
+res.append(ok(states == ["ok", "ok", "missing", "bad", "bad", "bad", "bad", "bad"],
+              f"latest.json: الموقّع بالأساسي أو الاحتياطي يُقبل، وغير الموقّع «missing»، وتعديل الإصدار أو البصمة أو الملف أو مفتاح غريب «bad» ← {states}"))
+del os.environ["HSEF_UPDATE_KEYS"]
+res.append(ok(hx.UPDATE_KEYS == [] or all(re.fullmatch(r"[0-9a-f]{64}", k) for k in hx.UPDATE_KEYS),
+              f"المفاتيح العامة في hsef-extras صحيحة الشكل ({len(hx.UPDATE_KEYS)})، ولا مفتاح سري في المستودع"))
+secret_hits = [str(p.relative_to(ROOT)) for p in ROOT.rglob("*") if p.is_file() and ".git" not in p.parts and p.suffix in ("", ".pem", ".py", ".yml", ".txt", ".json", ".md")
+               and p.stat().st_size < 3_000_000 and "BEGIN PRIVATE KEY-----\nMC4" in p.read_text(errors="ignore")]
+res.append(ok(not secret_hits, f"لا مفتاح Ed25519 سري في أي ملف من المستودع ← {secret_hits or 'لا شيء'}"))
+
+# 2) الجهاز: المرحلة 1 تسجّل فقط، والمرحلة 2 ترفض قبل التنزيل، والطريق الاحتياطي يُغلق
+hx.UPD_SIG = T / "update-signature"
+calls = []
+hx.latest_release = lambda: {"version": "2.0.4", "url": "http://x/pkg", "sha256": None, "signature": "missing"}
+import urllib.request as _u
+_u.urlopen = lambda *a, **k: calls.append(a) or (_ for _ in ()).throw(OSError("no network in test"))
+hx.SIG_ENFORCE = True
+try:
+    hx.update_apply(); refused = False
+except SystemExit:
+    refused = True
+rec = json.loads(hx.UPD_SIG.read_text())
+res.append(ok(refused and not calls and rec["state"] == "missing", f"المرحلة 2: تحديث غير موقّع يُرفض قبل أي تنزيل، وتُسجَّل الحالة ← {rec}"))
+hx.SIG_ENFORCE = False; calls.clear()
+try:
+    hx.update_apply()
+except (SystemExit, OSError):
+    pass
+res.append(ok(len(calls) == 1, "المرحلة 1 (هذا الإصدار): غير الموقّع يُسجَّل فقط ويكمل التحديث كما كان"))
+src = EXTRAS.read_text(encoding="utf-8")
+res.append(ok("SIG_ENFORCE = False" in src and "if SIG_ENFORCE:   # الطريق الاحتياطي" in src and '"sig_blocked"' in src,
+              "هذا الإصدار في المرحلة 1، والطريق الاحتياطي (صفحة الإصدار بلا بصمة) يُغلق في المرحلة 2، وsig_blocked للواجهة"))
+
+# 3) النشر: خطوة التوقيع من homenas-iso.yml تُشغَّل كما هي حتى `cd "$D"`
+wf = (ROOT / ".github/workflows/homenas-iso.yml").read_text(encoding="utf-8")
+step = wf.split('- name: Publish the update package (branch "updates", read by the devices)')[1]
+script = step.split("run: |\n", 1)[1].split('\n          cd "$D"')[0]
+script = "\n".join(l[10:] for l in script.splitlines()).replace("${{ steps.meta.outputs.version }}", "2.0.4")
+
+
+def run_ci(keys, secret, enforce=False):
+    w = Path(tempfile.mkdtemp()); (w / "home-nas/appliance").mkdir(parents=True)
+    s = src.replace("UPDATE_KEYS: list[str] = []", f"UPDATE_KEYS: list[str] = {keys!r}")
+    if enforce:
+        s = s.replace("SIG_ENFORCE = False", "SIG_ENFORCE = True")
+    (w / "home-nas/appliance/hsef-extras").write_text(s, encoding="utf-8")
+    (w / "home-nas/hsef-app-2.0.4.tar.gz").write_bytes(b"package")
+    env = {k: v for k, v in os.environ.items() if k not in ("HSEF_EXTRAS_FAKE", "HSEF_UPDATE_KEYS")}
+    env |= {"RUNNER_TEMP": str(w / "tmp"), "UPDATE_SIGNING_KEY": secret}
+    (w / "tmp").mkdir()
+    r = subprocess.run(["bash", "-e", "-c", script], cwd=w, env=env, capture_output=True, text=True)
+    lj = w / "tmp/updates/latest.json"
+    return r.returncode, (json.loads(lj.read_text()) if lj.exists() else None), r.stdout + r.stderr, w
+
+
+rc, lj, out, w = run_ci([pub1, pub2], pem1.read_text())
+hx2 = load(w / "home-nas/appliance/hsef-extras")
+res.append(ok(rc == 0 and lj and lj.get("sig") and hx2.sig_state(lj) == "ok" and lj["sha256"] == __import__("hashlib").sha256(b"package").hexdigest()
+              and not (w / "tmp/k.pem").exists(), f"النشر بالمفتاح الأساسي: latest.json موقّع ويقبله الجهاز، وملف المفتاح يُحذف فوراً ← rc={rc} {out.strip()[-80:]}"))
+rc, lj, out, _ = run_ci([pub2], pem1.read_text())
+res.append(ok(rc != 0 and "does not match" in out, "النشر بمفتاح سري لا يطابق المفاتيح العامة في الجهاز يتوقف (فلا تصل الأجهزة تحديثاً سترفضه)"))
+rc, lj, out, _ = run_ci([pub1], "")
+res.append(ok(rc == 0 and lj and "sig" not in lj and "NOT signed" in out, "المرحلة 1 بلا مفتاح في GitHub Secrets: ينشر بلا توقيع مع تحذير (كما قبل البند 3)"))
+rc, lj, out, _ = run_ci([pub1], "", enforce=True)
+res.append(ok(rc != 0 and "missing" in out, "المرحلة 2 بلا مفتاح: النشر يتوقف"))
+
+# 4) tools/update-keys.html في Chromium: بلا اتصال، والمفتاح الذي يصنعه يقبله الجهاز
+node = shutil.which("node")
+tool = ROOT / "tools/update-keys.html"
+if not (node and subprocess.run([node, "-e", "require('playwright')"], capture_output=True).returncode == 0):
+    res.append(ok(tool.exists(), "(لا يوجد Playwright هنا: فُحص وجود الأداة فقط)"))
+else:
+    js = r"""
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage(); const net = [];
+  p.on('request', (r) => { if (!r.url().startsWith('file:')) net.push(r.url()); });
+  await p.goto('file://' + process.env.T_TOOL); await p.click('#gen'); await p.waitForFunction(() => window.hsefKeys);
+  const k = await p.evaluate(() => ({ ...window.hsefKeys, shown: document.querySelector('#pubs').textContent, priv: document.querySelector('#priv1').value,
+    unsupported: !document.querySelector('#unsupported').classList.contains('hidden') }));
+  console.log(JSON.stringify({ k, net })); await b.close();
+})();
+"""
+    r = subprocess.run([node, "-e", js], capture_output=True, text=True, timeout=120, env={**os.environ, "T_TOOL": str(tool)})
+    try:
+        o = json.loads(r.stdout.strip().splitlines()[-1]); k = o["k"]
+    except Exception:
+        o, k = {"net": ["?"]}, {}
+        print(r.stderr[-400:])
+    good = False
+    if k.get("k1"):
+        p = T / "tool.pem"; p.write_text(k["k1"]["priv"])
+        os.environ["HSEF_UPDATE_KEYS"] = f'{k["k1"]["pub"]},{k["k2"]["pub"]}'
+        good = hx.sig_state(d | {"sig": sign(p, hx.sig_message(d["version"], d["file"], d["sha256"]))}) == "ok"
+        del os.environ["HSEF_UPDATE_KEYS"]
+    res.append(ok(good and k["k1"]["ok"] and k["k2"]["ok"] and k["k1"]["pub"] != k["k2"]["pub"] and not o["net"] and not k["unsupported"]
+                  and k["k1"]["pub"] in k["shown"] and k["k2"]["pub"] in k["shown"] and k["priv"].startswith("-----BEGIN PRIVATE KEY-----"),
+                  f"أداة المفتاحين: مفتاحان مختلفان بلا أي اتصال، وopenssl يوقّع بالمفتاح السري الذي صنعته فيقبله الجهاز ← اتصالات {o['net']}"))
+
+# 5) الواجهة
+sysjs = (APP / "static/js/apps/system.js").read_text(encoding="utf-8"); tvjs = (APP / "static/js/tv.js").read_text(encoding="utf-8")
+res.append(ok("SIG_NOTE[r.signature]" in sysjs and "r.sig_blocked" in sysjs and "r.sig_blocked" in tvjs and 'r.signature === "ok"' in tvjs,
+              "لوحة التحكم و«عن الجهاز» في التلفاز تعرضان حالة التوقيع (موقّع ✔، غير موقّع، خاطئ، مرفوض)"))
+print(f"\n{sum(res)}/{len(res)} نجح"); sys.exit(0 if all(res) else 1)
