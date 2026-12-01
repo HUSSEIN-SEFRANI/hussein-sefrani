@@ -755,6 +755,8 @@ EMERG_MSG = {
     "too many wrong attempts: wait one hour": "محاولات خاطئة كثيرة: انتظر ساعة ثم أعد المحاولة",
     "this is not a valid public key (64 characters from the key tool)": "هذا ليس مفتاحاً عاماً صحيحاً (السطر من 64 حرفاً من أداة المفاتيح)",
     "this key is already trusted on this device": "هذا المفتاح مقبول أصلاً على هذا الجهاز",
+    "this key is not signed by HOME ANAB": "هذا المفتاح غير موقّع من HOME ANAB، فلا يقبله الجهاز. الصق السطر كاملاً من أداة المفاتيح (يبدأ بـ ANABKEY1)",
+    "the signature of this key is wrong": "توقيع هذا المفتاح خاطئ: لم يوقّعه مفتاح HOME ANAB، فلا يقبله الجهاز",
     "this key was not added on this device": "هذا المفتاح لم يُضف على هذا الجهاز",
     "the security key must be at least 8 characters": "مفتاح الأمان 8 أحرف على الأقل",
 }
@@ -806,17 +808,22 @@ def api_emerg_set():
 @bp.post("/api/admin/update/emergency/key")
 @admin_required
 def api_emerg_key():
-    """إضافة مفتاح توقيع عام جديد على هذا الجهاز (إن ضاع المفتاحان)، أو إزالة مفتاح أُضيف هكذا."""
+    """إضافة مفتاح توقيع عام جديد على هذا الجهاز، أو إزالة مفتاح أُضيف هكذا.
+    البند 77: المفتاح الجديد لا يُقبل إلا موقّعاً بمفتاح HOME ANAB (السطر ANABKEY1:<المفتاح>:<التوقيع> من أداة المفاتيح)."""
     from .transfer import confirm_ok
     u, d = current_user(), body()
-    key = str(d.get("key") or "").strip().lower()
+    line = "".join(str(d.get("key") or "").split())
+    parts = line.split(":")
+    key, sig = (parts[1].lower(), parts[2]) if len(parts) == 3 and parts[0].upper() == "ANABKEY1" else (line.lower(), "")
     if not re.fullmatch(r"[0-9a-f]{64}", key):
         abort(400, EMERG_MSG["this is not a valid public key (64 characters from the key tool)"])
-    payload = {"password": str(d.get("security_key") or ""), "key": key, "by": u["username"]}
+    payload = {"password": str(d.get("security_key") or ""), "key": key, "sig": sig, "by": u["username"]}
     if d.get("remove"):
         _emerg("update-key-remove", payload)
         log_action("إزالة مفتاح توقيع أُضيف للطوارئ", key[:8], u["username"])
         return jsonify(ok=True)
+    if not sig:
+        abort(400, EMERG_MSG["this key is not signed by HOME ANAB"])
     if not confirm_ok(d.get("confirm")):
         abort(400, "اكتب 123 للتأكيد")
     _emerg("update-key-add", payload)

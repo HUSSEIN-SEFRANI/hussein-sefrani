@@ -1414,37 +1414,40 @@ function aboutCard() {
       </div></div></div>`);
 }
 
-// البند 3: باب الطوارئ. إن ضاع مفتاحا توقيع التحديثات معاً، يضيف المدير هنا مفتاحاً عاماً جديداً بـ«مفتاح الأمان».
-// مفتاح الأمان يختاره صاحب الجهاز ويُحفظ مشفّراً على الجهاز وحده (ليس في الكود).
+// البند 3: باب الطوارئ، والبند 77: لا يقبل الجهاز مفتاحاً جديداً إلا موقّعاً بمفتاح HOME ANAB (فالتحديثات من صاحب النظام وحده).
+// البند 76: البطاقة مطوية تحت «متقدم»، اختيارية، ولا تلزم للتحديث. مفتاح الأمان يختاره مدير الجهاز ويُحفظ مشفّراً على الجهاز وحده.
 function emergencyCard() {
-  const c = h(`<div class="card" style="max-width:560px;margin-top:14px"><h4>${icon('shield')} مفتاح الأمان للطوارئ</h4><div class="eb muted small">…</div></div>`);
+  const c = h(`<details class="card ek" style="max-width:560px;margin-top:14px"><summary style="cursor:pointer"><b>${icon('shield')} متقدم: مفتاح الأمان للطوارئ</b>
+      <span class="muted small">(اختياري)</span></summary><div class="eb muted small" style="margin-top:8px">…</div></details>`);
   const box = $('.eb', c);
   const fld = (label, name, type = 'password', extra = '') => `<label>${label}<input class="field" type="${type}" name="${name}" autocomplete="off" ${extra}></label>`;
   const setForm = (isSet) => `<form class="ek-set" style="margin-top:8px">
-      <div class="tv-grid">${fld('كلمة مرور حسابك', 'account_password')}${isSet ? fld('مفتاح الأمان الحالي', 'old') : ''}
-        ${fld(isSet ? 'مفتاح الأمان الجديد' : 'مفتاح الأمان', 'new')}${fld('أعد كتابته', 'new2')}
+      <div class="tv-grid">${fld('كلمة مرور حسابك', 'account_password')}${isSet ? fld('مفتاح الأمان الحالي', 'old') : '<span></span>'}
+        ${fld(isSet ? 'مفتاح الأمان الجديد' : 'مفتاح الأمان', 'new')}${fld(isSet ? 'أعد كتابة مفتاح الأمان الجديد' : 'أعد كتابة مفتاح الأمان', 'new2')}
         ${fld('تلميح يذكّرك به (اختياري)', 'hint', 'text', 'maxlength="60"')}</div>
-      <p class="muted small">8 أحرف على الأقل، وغير كلمة مرور حسابك. احفظه بعيداً عن الجهاز مع ورقة مفاتيح التوقيع.</p>
+      <p class="muted small">8 أحرف على الأقل، وغير كلمة مرور حسابك. ليس ملف التوقيع، ولا يُطلب عند التحديث.</p>
       <button class="btn primary">${isSet ? 'غيّر مفتاح الأمان' : 'احفظ مفتاح الأمان'}</button></form>`;
   const data = (f) => Object.fromEntries(new FormData(f).entries());
   const draw = async () => {
     const r = await api.get('/api/admin/update/emergency').catch(() => null);
     if (!r || r.available === false) { c.remove(); return; }
     const keys = (r.keys || []).map((k) => `<li style="margin:4px 0"><code translate="no">${esc(k.key.slice(0, 8))}…${esc(k.key.slice(-8))}</code> · <span translate="no">${esc(k.date || '')}</span> · ${esc(k.by || '')}
+      ${k.signed ? '<span class="badge ok">موقّع من HOME ANAB</span>' : '<span class="badge">غير موقّع: لا يُستعمل</span>'}
       <button class="btn sm" data-rm="${esc(k.key)}">إزالة</button></li>`).join('');
     box.classList.remove('muted');
-    box.innerHTML = `<p class="muted small" style="margin:0 0 8px">كل تحديث يجب أن يكون موقّعاً بمفتاح HOME ANAB. إن ضاع المفتاح الأساسي والاحتياطي معاً، تضيف هنا مفتاحاً جديداً بمفتاح الأمان، فيقبله هذا الجهاز.</p>`
-      + (keys ? `<p class="alert warn small">أُضيف على هذا الجهاز مفتاح توقيع للطوارئ. إن لم تضفه أنت فأزله فوراً وغيّر مفتاح الأمان.</p><ul class="small" style="margin:0 0 8px;padding-inline-start:18px">${keys}</ul>` : '')
+    box.innerHTML = `<p class="small" style="margin:0 0 8px"><b>التحديث العادي لا يحتاج شيئاً هنا.</b> هذه البطاقة اختيارية، لمدير هذا الجهاز فقط.</p>
+      <p class="muted small" style="margin:0 0 8px">يقبل الجهاز التحديثات الموقّعة من HOME ANAB وحدها. هذا لصاحب النظام فقط عند تبديل مفاتيح التوقيع: يعطيك سطراً موقّعاً منه فتلصقه هنا. أي مفتاح غير موقّع من HOME ANAB يُرفض.</p>`
+      + (keys ? `<p class="alert warn small">أُضيف على هذا الجهاز مفتاح توقيع. إن لم تضفه أنت فأزله وغيّر مفتاح الأمان.</p><ul class="small" style="margin:0 0 8px;padding-inline-start:18px">${keys}</ul>` : '')
       + (r.locked ? `<p class="alert err small">محاولات خاطئة كثيرة لمفتاح الأمان: انتظر ساعة.</p>` : '')
       + (r.set
         ? `<p class="small"><span class="badge ok">محفوظ</span>${r.hint ? ` التلميح: <b>${esc(r.hint)}</b>` : ''}</p>
-           <details><summary>إضافة مفتاح توقيع جديد (فقط إن ضاع المفتاحان)</summary>
+           <details><summary>إضافة مفتاح توقيع جديد من HOME ANAB</summary>
              <form class="ek-add" style="margin-top:8px"><div class="tv-grid">
-               <label style="grid-column:1/-1">المفتاح العام الجديد (64 حرفاً من أداة المفاتيح)<input class="field" name="key" dir="ltr" translate="no" maxlength="64" autocomplete="off" spellcheck="false"></label>
+               <label style="grid-column:1/-1">السطر الموقّع من صاحب النظام (يبدأ بـ ANABKEY1)<input class="field" name="key" dir="ltr" translate="no" maxlength="200" autocomplete="off" spellcheck="false"></label>
                ${fld('مفتاح الأمان', 'security_key')}${fld('اكتب 123 للتأكيد', 'confirm', 'text', 'inputmode="numeric" maxlength="3"')}</div>
                <button class="btn primary">أضف المفتاح</button></form></details>
            <details><summary>تغيير مفتاح الأمان</summary>${setForm(true)}</details>`
-        : `<p class="small"><span class="badge">غير محفوظ</span> احفظه الآن، فلا يمكن إضافة مفتاح طوارئ بدونه.</p>${setForm(false)}`);
+        : `<p class="small"><span class="badge">غير محفوظ</span> لا يلزم للتحديث. احفظه فقط إن أعطاك صاحب النظام سطر مفتاح جديد.</p>${setForm(false)}`);
     const sf = $('.ek-set', box);
     if (sf) sf.onsubmit = async (e) => {
       e.preventDefault();
