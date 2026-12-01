@@ -54,7 +54,8 @@ res.append(ok(baba.post("/api/tv/admin/power", json={"action": "reboot"}).status
 res.append(ok(app.test_client().get("/api/admin/update").status_code in (401, 403), "لوحة التحكم: البحث عن تحديث كما كان (للمدير)"))
 
 # ------------------------------------------------------------------ في المتصفح: الأسهم، والتأكيد، ومؤقّت النوم
-baba.post("/api/tv/admin/settings", json={"zoom": 100, "margin": 0, "lang": "ar", "lite": "auto", "night_off": ""})
+# saver_min = 0: شاشة التوقف العادية (رسم متحرك) ليست موضوع هذا الفحص، وتجعل 14 دقيقة بالساعة المُسرَّعة بطيئة جداً (تجاوزت 180 ث)
+baba.post("/api/tv/admin/settings", json={"zoom": 100, "margin": 0, "lang": "ar", "lite": "auto", "night_off": "", "saver_min": 0})
 node = shutil.which("node")
 if not (node and subprocess.run([node, "-e", "require('playwright')"], capture_output=True).returncode == 0):
     res.append(ok(True, "(لا يوجد Playwright هنا: فُحص السيرفر فقط)"))
