@@ -1,0 +1,289 @@
+<!doctype html>
+<!-- البند 89: موقع HOME ANAB (GitHub Pages من مجلد docs/ على main).
+     بلا تتبّع ولا تحليلات ولا مكتبات أو خطوط خارجية. الصور من نظام تجريبي فقط. -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HOME ANAB · منزل العنب</title>
+<meta name="description" content="HOME ANAB: سيرفر العائلة في بيتك. الصور والملفات والتلفاز والألعاب التعليمية، بلا إنترنت وبلا اشتراك وبلا سحابة.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<style>
+@font-face { font-family: "Cairo"; src: url("fonts/cairo-ar.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; font-weight: 200 1000; font-display: swap; }
+@font-face { font-family: "Cairo"; src: url("fonts/cairo-lat.woff2") format("woff2"); unicode-range: U+0000-024F, U+2000-206F, U+2190-21FF; font-weight: 200 1000; font-display: swap; }
+:root {
+  --bg: #faf7fd; --card: #ffffff; --ink: #1f1630; --muted: #5b5170; --line: #e7def3;
+  --grape: #7e22ce; --grape-d: #581c87; --grape-l: #f3e8ff; --leaf: #15803d; --leaf-l: #ecfdf3;
+  --no: #b91c1c; --no-l: #fef2f2; --shadow: 0 6px 24px rgba(88, 28, 135, .08);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #130d1c; --card: #1d1529; --ink: #f2ecfa; --muted: #b6a9c9; --line: #33274a;
+    --grape: #c084fc; --grape-d: #e9d5ff; --grape-l: #2a1b40; --leaf: #4ade80; --leaf-l: #12261a;
+    --no: #f87171; --no-l: #2a1414; --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Cairo", system-ui, sans-serif; font-size: 17px; line-height: 1.7; }
+a { color: var(--grape); }
+img { max-width: 100%; height: auto; display: block; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+.ltr { direction: ltr; unicode-bidi: isolate; }
+
+/* الشريط العلوي */
+nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+nav .wrap { display: flex; align-items: center; gap: 16px; height: 60px; }
+nav .brand img { height: 34px; width: auto; }
+nav .links { display: flex; gap: 18px; margin-inline-start: auto; font-size: 15px; }
+nav .links a { color: var(--muted); text-decoration: none; font-weight: 600; }
+nav .links a:hover { color: var(--grape); }
+nav .lang { font-size: 14px; color: var(--muted); white-space: nowrap; }
+nav .lang a { text-decoration: none; margin-inline-start: 6px; }
+@media (max-width: 760px) { nav .links { display: none; } nav .lang { margin-inline-start: auto; } }
+
+/* الواجهة */
+.hero { padding: 56px 0 40px; text-align: center; }
+.hero .logo { width: min(440px, 88%); margin: 0 auto 10px; }
+.hero h1 { font-size: clamp(26px, 5vw, 42px); line-height: 1.3; margin: 0 0 10px; color: var(--grape-d); }
+.hero p.lead { font-size: clamp(17px, 2.4vw, 21px); color: var(--muted); max-width: 720px; margin: 0 auto 26px; }
+.btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 14px; font-weight: 800; text-decoration: none; font-size: 17px; border: 2px solid var(--grape); }
+.btn.main { background: var(--grape); color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.main { color: #1d1529; } }
+.btn.alt { color: var(--grape); background: transparent; }
+.pills { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
+.pills span { background: var(--leaf-l); color: var(--leaf); border-radius: 999px; padding: 3px 14px; font-weight: 700; font-size: 15px; }
+.shot { margin: 34px auto 0; max-width: 920px; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); box-shadow: var(--shadow); }
+
+/* الأقسام */
+section { padding: 46px 0; }
+section.alt { background: var(--card); border-block: 1px solid var(--line); }
+h2 { font-size: clamp(24px, 3.6vw, 32px); margin: 0 0 6px; color: var(--grape-d); }
+.sub { color: var(--muted); margin: 0 0 24px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; box-shadow: var(--shadow); }
+section.alt .card { background: var(--bg); box-shadow: none; }
+.card .ic { font-size: 30px; line-height: 1; }
+.card h3 { margin: 8px 0 4px; font-size: 19px; }
+.card p { margin: 0; color: var(--muted); font-size: 16px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.gallery figure { margin: 0; }
+.gallery img { border-radius: 14px; border: 1px solid var(--line); aspect-ratio: 16 / 9; object-fit: cover; width: 100%; }
+.gallery figcaption { text-align: center; color: var(--muted); font-size: 15px; margin-top: 6px; }
+.note { color: var(--muted); font-size: 14px; text-align: center; margin-top: 12px; }
+
+/* الخطوات */
+ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+ol.steps li { counter-increment: s; position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 18px; padding-inline-start: 62px; }
+section.alt ol.steps li { background: var(--bg); }
+ol.steps li::before { content: counter(s); position: absolute; inset-inline-start: 14px; top: 12px; width: 34px; height: 34px; border-radius: 50%; background: var(--grape); color: #fff; display: grid; place-items: center; font-weight: 800; }
+.path { background: var(--grape-l); color: var(--grape-d); border-radius: 6px; padding: 0 6px; font-weight: 700; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.warn { background: #fef3c7; color: #78350f; border: 2px solid #f59e0b; border-radius: 12px; padding: 10px 16px; font-weight: 700; margin: 16px 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+@media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+ul.need { margin: 0; padding-inline-start: 22px; }
+
+/* القطع */
+.hw { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 640px) { .hw { grid-template-columns: 1fr; } }
+.yes, .no { border-radius: 16px; padding: 14px 18px; }
+.yes { background: var(--leaf-l); border: 2px solid var(--leaf); }
+.no { background: var(--no-l); border: 2px solid var(--no); }
+.yes h3 { color: var(--leaf); margin: 0 0 6px; } .no h3 { color: var(--no); margin: 0 0 6px; }
+.yes ul, .no ul { margin: 0; padding-inline-start: 20px; }
+.hwh { margin: 22px 0 10px; font-size: 20px; }
+
+/* التحميل */
+.dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.dl .card { display: flex; flex-direction: column; gap: 8px; }
+.dl .card .btn { align-self: flex-start; margin-top: auto; }
+
+/* الأسئلة */
+details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 18px; margin-bottom: 10px; }
+section.alt details { background: var(--bg); }
+summary { cursor: pointer; font-weight: 800; }
+details p { margin: 8px 0 0; color: var(--muted); }
+
+/* اللغات */
+.langs { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.langs .card { direction: ltr; text-align: left; font-family: "Cairo", system-ui, sans-serif; }
+.langs h3 { margin-top: 0; }
+
+/* التواصل والتذييل */
+.contact { text-align: center; }
+.contact .card { max-width: 620px; margin: 0 auto; border: 2px dashed var(--grape); }
+footer { padding: 28px 0 40px; color: var(--muted); font-size: 14px; text-align: center; border-top: 1px solid var(--line); }
+footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="HOME ANAB"><img src="img/logo.svg" alt="HOME ANAB" width="180" height="34"></a>
+    <div class="links">
+      <a href="#features">المميزات</a>
+      <a href="#hardware">القطع</a>
+      <a href="#install">التنصيب</a>
+      <a href="#download">التحميل</a>
+      <a href="#faq">أسئلة</a>
+      <a href="#contact">تواصل</a>
+    </div>
+    <div class="lang"><a href="#fr" lang="fr">FR</a><a href="#nl" lang="nl">NL</a><a href="#en" lang="en">EN</a></div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <img class="logo" src="img/logo.svg" alt="HOME ANAB" width="440" height="85">
+    <h1>سيرفر العائلة في بيتك</h1>
+    <p class="lead">جهاز صغير يحفظ صور العائلة وملفاتها، ويحوّل التلفاز إلى شاشة للعائلة كلها: صور وأفلام وقرآن ومواقيت صلاة، وألعاب وتطبيقات تعليمية للأطفال. <b>يعمل بلا إنترنت، ولا يرسل شيئاً خارج البيت.</b></p>
+    <div class="btns">
+      <a class="btn main" href="https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases/latest">⬇️ تحميل آخر إصدار</a>
+      <a class="btn alt" href="guide-ar.pdf">📘 دليل الاستخدام (PDF)</a>
+    </div>
+    <div class="pills"><span>بلا اشتراك</span><span>بلا إعلانات</span><span>بلا سحابة</span><span>تحديثات موقّعة</span><span>بالعربية أولاً</span></div>
+    <div class="shot"><img src="img/tv-home.jpg" alt="الصفحة الرئيسية في التلفاز" width="1280" height="720"></div>
+  </div>
+</header>
+
+<section class="alt" id="features">
+  <div class="wrap">
+    <h2>ماذا يفعل؟</h2>
+    <p class="sub">كل ما تحتاجه العائلة في جهاز واحد داخل البيت.</p>
+    <div class="grid">
+      <div class="card"><div class="ic">📷</div><h3>الصور والفيديو</h3><p>ترفع صور الهاتف وحدها (آيفون وأندرويد)، مع صور HEIC وDNG، والتعرّف على الوجوه، و«في مثل هذا اليوم».</p></div>
+      <div class="card"><div class="ic">📁</div><h3>الملفات</h3><p>مجلد لكل فرد ومجلدات مشتركة، تظهر كقرص في ويندوز والآيفون، وروابط مشاركة.</p></div>
+      <div class="card"><div class="ic">📺</div><h3>التلفاز</h3><p>صفحة لكل فرد، وصور وأفلام وصوتيات، وشاشات توقف. بالريموت أو بقبضة بلايستيشن وإكس بوكس.</p></div>
+      <div class="card"><div class="ic">🧒</div><h3>الأطفال</h3><p>عشرات الألعاب والتطبيقات التعليمية (العربية، القرآن، الرياضيات، العلوم، اللغات)، ونجوم، ووقت شاشة.</p></div>
+      <div class="card"><div class="ic">🕌</div><h3>الصلاة والأذان</h3><p>مواقيت الصلاة على التلفاز، والأذان بصوت جميل، وأذان خاص للفجر، والقرآن الكريم.</p></div>
+      <div class="card"><div class="ic">💾</div><h3>النسخ الاحتياطي</h3><p>إلى قرص USB يومياً أو أسبوعياً، وسلة محذوفات، والنقل الكامل إلى جهاز جديد.</p></div>
+      <div class="card"><div class="ic">🔒</div><h3>الخصوصية</h3><p>كل البيانات في بيتك. لا حسابات سحابية ولا تتبّع. لا يتصل بالإنترنت إلا عندما تطلب.</p></div>
+      <div class="card"><div class="ic">✔️</div><h3>تحديثات موقّعة</h3><p>كل تحديث موقّع رقمياً، والجهاز يرفض أي تحديث غير موقّع ويرجع وحده إن فشل التحديث.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="screens">
+  <div class="wrap">
+    <h2>كيف يبدو؟</h2>
+    <p class="sub">التلفاز للعائلة، ولوحة التحكم من الهاتف أو الكمبيوتر.</p>
+    <div class="gallery">
+      <figure><img src="img/tv-who.jpg" alt="من يشاهد الآن؟" loading="lazy" width="1280" height="720"><figcaption>من يشاهد الآن؟</figcaption></figure>
+      <figure><img src="img/tv-kid.jpg" alt="صفحة الطفل" loading="lazy" width="1280" height="720"><figcaption>صفحة الطفل: ألعاب وتعليم ونجوم</figcaption></figure>
+      <figure><img src="img/control.jpg" alt="لوحة التحكم" loading="lazy" width="1280" height="720"><figcaption>لوحة التحكم من المتصفح</figcaption></figure>
+      <figure><img src="img/desktop.jpg" alt="سطح المكتب في المتصفح" loading="lazy" width="1280" height="720"><figcaption>الملفات والصور من المتصفح</figcaption></figure>
+    </div>
+    <p class="note">الصور من نظام تجريبي بأسماء تجريبية.</p>
+  </div>
+</section>
+
+<section class="alt" id="hardware">
+  <div class="wrap">
+    <h2>ماذا تحتاج؟</h2>
+    <div class="two">
+      <ul class="need">
+        <li>كمبيوتر صغير أو قديم بمعالج 64-بت. جُرِّب على <span class="ltr">Lenovo ThinkCentre M720q</span> و<span class="ltr">HP ProDesk 405 G6 Mini</span>.</li>
+        <li>ذاكرة 8 جيغا إن أردت الكاميرات أو مركز التطبيقات.</li>
+        <li>فلاشة USB بحجم 8 جيغا أو أكثر.</li>
+        <li>كابل شبكة إلى الراوتر (أفضل من الوايفاي).</li>
+        <li>كابل HDMI إلى التلفاز.</li>
+      </ul>
+      <figure style="margin:0"><img src="img/tv-settings.jpg" alt="إعدادات التلفاز" loading="lazy" width="1280" height="720" style="border-radius:14px;border:1px solid var(--line)"></figure>
+    </div>
+
+    <h3 class="hwh">🎮 القبضات</h3>
+    <div class="hw">
+      <div class="yes"><h3>✔ تعمل</h3><ul><li>بلايستيشن 4 و5 <b>الأصلية</b></li><li>إكس بوكس</li><li class="ltr" style="direction:rtl">8BitDo</li></ul></div>
+      <div class="no"><h3>✘ لا تعمل</h3><ul><li>نسخ سويتش <b>غير الأصلية</b> (مثل <span class="ltr">Battletron</span>)</li></ul></div>
+    </div>
+
+    <h3 class="hwh">📶 الوايفاي والبلوتوث بقطعة USB</h3>
+    <div class="hw">
+      <div class="yes"><h3>✔ تعمل</h3><ul>
+        <li><b class="ltr">RTL8821CU</b> (تُباع باسم <span class="ltr">AC600 + Bluetooth</span>): وايفاي وبلوتوث معاً</li>
+        <li><b class="ltr">MT7601U</b> و<b class="ltr">MT7610U</b> (وايفاي)</li>
+        <li><b class="ltr">TP-Link UB500</b> (بلوتوث)</li></ul></div>
+      <div class="no"><h3>✘ لا تعمل</h3><ul>
+        <li>قطع <b class="ltr">AX300</b> و<b class="ltr">AX900</b> و«<span class="ltr">Wi-Fi 6</span>» الرخيصة (شريحة <span class="ltr">AIC8800</span>)</li>
+        <li><b class="ltr">TP-Link Archer T2U</b></li></ul></div>
+    </div>
+    <p class="note">في الجهاز فحص «هل تعمل هذه القطعة؟» يخبرك عند تركيب أي قطعة.</p>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>التنصيب</h2>
+    <p class="sub">مرة واحدة، من 5 إلى 15 دقيقة.</p>
+    <div class="warn">⚠️ التنصيب يمسح القرص الداخلي للكمبيوتر كاملاً.</div>
+    <ol class="steps">
+      <li>حمّل ملف <b class="ltr">.iso</b> من <a href="https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases/latest">صفحة آخر إصدار</a> (نحو 1.3 جيغا).</li>
+      <li>اكتبه على الفلاشة ببرنامج <b class="ltr">balenaEtcher</b> أو <b class="ltr">Rufus</b> (اختر <b class="ltr">DD Image</b> إن سُئلت).</li>
+      <li>شغّل الكمبيوتر من الفلاشة (غالباً زر <b class="ltr">F12</b> أو <b class="ltr">F9</b>).</li>
+      <li>اتبع الشاشات: <span class="path">اللغة ← الشبكة ← القرص ← اسم الجهاز</span> ثم «ابدأ التثبيت».</li>
+      <li>من هاتفك افتح <b class="ltr">http://اسم-الجهاز.local</b> أو العنوان الرقمي الظاهر على الشاشة (أو صوّر رمز QR في التلفاز)، وأنشئ حساب المدير.</li>
+      <li>صِل الجهاز بالتلفاز فتظهر واجهته وحدها. أضف أفراد العائلة من <span class="path">لوحة التحكم ← المستخدمون</span>.</li>
+    </ol>
+    <p class="note">التفاصيل كاملة في <a href="guide-ar.pdf">دليل الاستخدام</a> (صفحتان، للطباعة).</p>
+  </div>
+</section>
+
+<section class="alt" id="download">
+  <div class="wrap">
+    <h2>التحميل</h2>
+    <div class="dl">
+      <div class="card"><div class="ic">💿</div><h3>ملف التنصيب (ISO)</h3><p>آخر إصدار، لجهاز جديد.</p><a class="btn main" href="https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases/latest">⬇️ تحميل</a></div>
+      <div class="card"><div class="ic">📘</div><h3>دليل الاستخدام</h3><p>صفحتان A4 بالعربية، للطباعة.</p><a class="btn alt" href="guide-ar.pdf">فتح PDF</a></div>
+      <div class="card"><div class="ic">🔄</div><h3>التحديث</h3><p>من الجهاز نفسه: <span class="path">لوحة التحكم ← عام ← تحديث النظام</span>. بلا إنترنت؟ من فلاشة بملفين من صفحة الإصدار.</p></div>
+    </div>
+    <p class="note">تجربة مجانية 14 يوماً، ثم كود تفعيل من صاحب المشروع.</p>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <h2>أسئلة شائعة</h2>
+    <details><summary>هل يحتاج إنترنت؟</summary><p>لا. يعمل كاملاً بلا إنترنت؛ الإنترنت فقط للتحديث إن أردته.</p></details>
+    <details><summary>هل تذهب صوري إلى أي شركة؟</summary><p>لا. كل البيانات على الجهاز في بيتك. لا حسابات سحابية ولا إعلانات ولا تتبّع، وهذا الموقع نفسه بلا تتبّع.</p></details>
+    <details><summary>لا يفتح العنوان الذي ينتهي بـ .local؟</summary><p>استعمل العنوان الرقمي الظاهر على شاشة الجهاز (مثل <span class="ltr">http://192.168.1.50</span>)، أو صوّر رمز QR في التلفاز: <span class="path">الإعدادات ← عن الجهاز</span>.</p></details>
+    <details><summary>القبضة لا تتصل؟</summary><p><span class="path">الإعدادات ← يد التحكم ← إضافة قبضة</span>، ثم اضغط زر الاقتران في القبضة حتى يومض ضوؤها. تأكد أنها من القائمة التي تعمل.</p></details>
+    <details><summary>الصوت يخرج من الجهاز لا من التلفاز؟</summary><p>إعدادات التلفاز ← الصوت، واختر مخرج HDMI.</p></details>
+    <details><summary>عندي مشكلة، ماذا أرسل؟</summary><p><span class="path">لوحة التحكم ← سجل النشاط ← تصدير تقرير للدعم</span>. ينزل ملف ZIP صغير بلا كلمات سر ولا صور ولا ملفات للعائلة.</p></details>
+    <details><summary>أريد نقل كل شيء إلى جهاز جديد؟</summary><p><span class="path">لوحة التحكم ← التصدير والاستيراد وإعادة الضبط</span>.</p></details>
+  </div>
+</section>
+
+<section class="alt" id="langs">
+  <div class="wrap">
+    <h2>بلغات أخرى</h2>
+    <p class="sub">الواجهة بالعربية والفرنسية والإنجليزية والتركية والهولندية.</p>
+    <div class="langs">
+      <div class="card" id="fr" lang="fr"><h3>Français</h3><p><b>HOME ANAB</b> est un serveur familial qui reste chez vous&nbsp;: photos et vidéos, fichiers partagés, sauvegardes, et une interface TV pour toute la famille (jeux éducatifs, films, musique et, si vous le souhaitez, le Coran et les horaires de prière). Il fonctionne sans internet et n'envoie aucune donnée à l'extérieur. Mises à jour signées. Essai gratuit de 14 jours.</p></div>
+      <div class="card" id="nl" lang="nl"><h3>Nederlands</h3><p><b>HOME ANAB</b> is een gezinsserver die bij jou thuis blijft: foto's en video's, gedeelde bestanden, back-ups en een tv-scherm voor het hele gezin (leerspellen, films, muziek en, als je wilt, de Koran en gebedstijden). Hij werkt zonder internet en stuurt geen gegevens naar buiten. Ondertekende updates. 14 dagen gratis proberen.</p></div>
+      <div class="card" id="en" lang="en"><h3>English</h3><p><b>HOME ANAB</b> is a family server that stays in your home: photos and videos, shared files, backups, and a TV interface for the whole family (learning games, films, music and, if you wish, the Quran and prayer times). It works without internet and sends no data outside your home. Signed updates. 14-day free trial.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="contact" id="contact">
+  <div class="wrap">
+    <h2>تواصل</h2>
+    <div class="card">
+      <p>للأسئلة وكود التفعيل والدعم:</p>
+      <p><a class="btn main ltr" href="mailto:info@homeanab.com">✉️ info@homeanab.com</a></p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>صنعه حسين صفراني · <a href="https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases">سجل الإصدارات</a> · <a href="https://github.com/HUSSEIN-SEFRANI/hussein-sefrani">GitHub</a></p>
+    <p>© 2026 حسين صفراني. جميع الحقوق محفوظة. هذا الموقع بلا تتبّع ولا ملفات تعريف (cookies).</p>
+  </div>
+</footer>
+
+</body>
+</html>
