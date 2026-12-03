@@ -493,6 +493,18 @@ def api_logs():
     return jsonify([dict(r) for r in rows])
 
 
+@bp.get("/api/admin/support-report")
+@admin_required
+def api_support_report():
+    """البند 79: «تصدير تقرير للدعم» (ZIP بلا أسرار ولا ملفات العائلة)."""
+    from flask import Response
+    from .support import build
+    name, data = build()
+    log_action("تصدير تقرير للدعم", name)
+    return Response(data, mimetype="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
+
+
 # ==========================================================================
 # مراقب النظام
 # ==========================================================================
