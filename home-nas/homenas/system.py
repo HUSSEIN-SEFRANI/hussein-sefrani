@@ -110,16 +110,20 @@ def setup():
     # كود التفعيل اختياري هنا: يأتي من رابط البائع (‎/activate?c=…) أو يُلصق في الصفحة.
     act_code = (request.values.get("act_code") or request.values.get("c") or "").strip()
     act = {"st": activation.status(), "act_code": activation.clean_code(act_code) if act_code else ""}
+    # البند 85: الاسم الذي اختير في المثبّت (hostname) هو اسم الجهاز الافتراضي هنا، فاسم واحد للاثنين
+    host0 = socket.gethostname().split(".")[0].lower()
+    act["default_name"] = host0 if APPLIANCE and HOST_RE.match(host0) and host0 not in DEFAULT_HOSTS else "HOME ANAB"
+    act["server_name"] = "HOME ANAB"
     if request.method == "POST":
         ip = request.remote_addr or "?"
         attempts = [t for t in _failed.get(ip, []) if time.time() - t < 600]
         if act_code:
             if len(attempts) >= 10:
-                return render_template("setup.html", error="محاولات خاطئة كثيرة. انتظر 10 دقائق.", server_name="HOME ANAB", **act), 429
+                return render_template("setup.html", error="محاولات خاطئة كثيرة. انتظر 10 دقائق.", **act), 429
             ok, msg = activation.activate(act_code)
             if not ok:
                 _failed[ip] = attempts + [time.time()]
-                return render_template("setup.html", error=msg, server_name="HOME ANAB", **act), 400
+                return render_template("setup.html", error=msg, **act), 400
         username = (request.form.get("username") or "").strip()
         pw = request.form.get("password", "")
         if not USERNAME_RE.match(username) or username.lower() in RESERVED_NAMES:
@@ -133,9 +137,13 @@ def setup():
             db.execute("INSERT INTO users(username, password_hash, is_admin, api_token, created_at)"
                        " VALUES (?,?,1,?,?)",
                        (username, generate_password_hash(pw), secrets.token_urlsafe(24), now_iso()))
-            name = (request.form.get("server_name") or "").strip()[:40]
+            name = clean_display(request.form.get("server_name"))
             if name:
                 set_setting("server_name", name)
+                host = suggest_hostname(name)
+                if APPLIANCE and name != act["default_name"] and host != host0 and not host_taken(host):
+                    if _extras("host-set", host, timeout=60)[0]:   # البند 85: اسم الشبكة يتبع الاسم الجديد
+                        _mdns_cache.update(t=0, name=None)
             db.commit()
             home_dir(username)
             user = db.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
@@ -148,7 +156,7 @@ def setup():
             if tz and APPLIANCE:
                 set_timezone(tz)
             return redirect("/")
-    return render_template("setup.html", error=error, server_name="HOME ANAB", **act)
+    return render_template("setup.html", error=error, **act)
 
 
 @bp.get("/logout")
@@ -559,34 +567,129 @@ def server_urls(port) -> list[str]:
 
 
 HOST_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+LATIN_RE = re.compile(r"^[A-Za-z0-9 ._-]+$")
+DEFAULT_HOSTS = ("home-anab", "hsef", "localhost", "debian")
+
+# البند 85: تحويل حرفي بسيط من العربية (اقتراح يعدّله المدير)
+_AR = {"ا": "a", "أ": "a", "إ": "i", "آ": "a", "ب": "b", "ت": "t", "ث": "th", "ج": "j", "ح": "h", "خ": "kh", "د": "d",
+       "ذ": "dh", "ر": "r", "ز": "z", "س": "s", "ش": "sh", "ص": "s", "ض": "d", "ط": "t", "ظ": "z", "ع": "a", "غ": "gh",
+       "ف": "f", "ق": "q", "ك": "k", "ل": "l", "م": "m", "ن": "n", "ه": "h", "و": "w", "ي": "y", "ى": "a", "ة": "a",
+       "ء": "", "ؤ": "o", "ئ": "e", "پ": "p", "چ": "ch", "گ": "g", "ڤ": "v", "ک": "k", "ی": "y"}
+_KNOWN = {"منزل العنب": "home-anab", "home anab": "home-anab"}
+
+
+def translit(text: str) -> str:
+    import unicodedata
+    out = []
+    for ch in unicodedata.normalize("NFKD", text or ""):
+        if unicodedata.combining(ch) or ch in "ـ":   # تشكيل وتطويل
+            continue
+        if "٠" <= ch <= "٩" or "۰" <= ch <= "۹":
+            out.append(str(unicodedata.digit(ch)))
+        else:
+            out.append(_AR.get(ch, ch))
+    return "".join(out)
 
 
 def suggest_hostname(text: str) -> str:
-    """اسم شبكة صالح من اسم العرض (العربي يُترك، والباقي حروف صغيرة وشرطات)."""
-    s = re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")[:40].strip("-")
+    """اسم شبكة صالح من اسم العرض: حروف لاتينية صغيرة وأرقام و«-»، والعربي بتحويل حرفي بسيط."""
+    t = re.sub(r"\s+", " ", (text or "").strip())
+    if t.lower() in _KNOWN:
+        return _KNOWN[t.lower()]
+    s = re.sub(r"[^a-z0-9]+", "-", translit(t).lower()).strip("-")[:40].strip("-")
     return s if HOST_RE.match(s or "") else "home-anab"
+
+
+def clean_display(text) -> str:
+    """اسم العرض كما كُتب (أي أحرف)، بلا أسطر أو رموز تحكم، 40 حرفاً."""
+    t = re.sub(r"[\x00-\x1f\x7f]", " ", str(text or ""))
+    t = re.sub(r"[<>\"\\]", "", t)
+    return re.sub(r"\s+", " ", t).strip()[:40]
+
+
+def net_names(display: str | None = None, host: str | None = None) -> dict:
+    """البند 85: كل الأسماء من اسم واحد. hostname للمتصفح (name.local)، والنسخة اللاتينية لسامبا وDLNA،
+    وNetBIOS (ويندوز) = hostname بحروف كبيرة، 15 حرفاً."""
+    display = display if display is not None else server_name()
+    host = host or socket.gethostname().split(".")[0].lower()
+    latin = display.strip() if display and LATIN_RE.match(display.strip()) else host
+    netbios = re.sub(r"[^A-Z0-9-]", "", host.upper())[:15].strip("-") or "HOMEANAB"
+    return {"display": display, "host": host, "latin": latin[:40], "netbios": netbios}
+
+
+def host_taken(name: str) -> bool:
+    """هل في الشبكة جهاز آخر بهذا الاسم؟ (name.local عبر mDNS، كما في المثبّت)"""
+    if name == socket.gethostname() or not shutil.which("getent"):
+        return False
+    import subprocess
+    try:
+        r = subprocess.run(["getent", "hosts", f"{name}.local"], capture_output=True, text=True, timeout=4)
+    except Exception:
+        return False
+    if r.returncode != 0 or not r.stdout.strip():
+        return False
+    ips = set(local_ips()) | {"127.0.0.1", "127.0.1.1", "::1"}
+    return not any(line.split()[0] in ips for line in r.stdout.splitlines() if line.split())
+
+
+def _hostname_info():
+    host, mdns = socket.gethostname(), mdns_name()
+    disp = server_name()
+    return dict(hostname=host, mdns=mdns, conflict=mdns != host, appliance=APPLIANCE,
+                urls=server_urls(current_app.config["NAS_CFG"].get("port", 80)), suggest=suggest_hostname(disp),
+                names=net_names(disp, host), display=disp)
 
 
 @bp.get("/api/admin/hostname")
 @admin_required
 def api_hostname():
-    host, mdns = socket.gethostname(), mdns_name()
-    return jsonify(hostname=host, mdns=mdns, conflict=mdns != host, appliance=APPLIANCE,
-                   urls=server_urls(current_app.config["NAS_CFG"].get("port", 80)), suggest=suggest_hostname(server_name()))
+    return jsonify(**_hostname_info())
+
+
+@bp.get("/api/admin/hostname/check")
+@admin_required
+def api_hostname_check():
+    name = str(request.args.get("name") or "").strip().lower()
+    disp = request.args.get("display")
+    host = name if HOST_RE.match(name) else suggest_hostname(disp or "")
+    return jsonify(host=host, taken=host_taken(host), names=net_names(clean_display(disp) if disp is not None else None, host))
+
+
+def _set_host(name: str):
+    ok, out = _extras("host-set", name, timeout=60)
+    if not ok:
+        abort(500, out[-200:] or "فشل")
+    _mdns_cache.update(t=0, name=None)
 
 
 @bp.post("/api/admin/hostname")
 @admin_required
 def api_hostname_set():
-    name = str(body().get("name") or "").strip().lower()
+    d = body()
+    if "display" in d:   # البند 85: اسم واحد ← اسم العرض + اسم الشبكة + سامبا وDLNA
+        disp = clean_display(d.get("display"))
+        if not disp:
+            abort(400, "اكتب اسم الجهاز")
+        name = str(d.get("name") or "").strip().lower() or suggest_hostname(disp)
+        if not HOST_RE.match(name):
+            abort(400, "اسم الشبكة بحروف إنجليزية صغيرة وأرقام وشرطة (-) فقط، مثل beit-ahmad")
+        changed = APPLIANCE and name != socket.gethostname()
+        if changed:
+            _set_host(name)
+        set_setting("server_name", disp)
+        on_change()
+        log_action("اسم الجهاز", f"{disp} ({name}.local)" if APPLIANCE else disp)
+        if changed:
+            time.sleep(2)   # حتى تعيد avahi نشر الاسم
+        return jsonify(**_hostname_info(), saved=True)
+    # الطلب القديم (البند 10): اسم الشبكة وحده
+    name = str(d.get("name") or "").strip().lower()
     if not HOST_RE.match(name):
         abort(400, "اسم الشبكة بحروف إنجليزية صغيرة وأرقام وشرطة (-) فقط، مثل beit-ahmad")
     if not APPLIANCE:
         abort(400, "تغيير اسم الجهاز على الشبكة متاح على جهاز HOME ANAB المثبّت من ملف ISO")
-    ok, out = _extras("host-set", name, timeout=60)
-    if not ok:
-        abort(500, out[-200:] or "فشل")
-    _mdns_cache.update(t=0, name=None)
+    _set_host(name)
+    on_change()
     log_action("اسم الجهاز على الشبكة", name)
     time.sleep(2)   # حتى تعيد avahi نشر الاسم
     return api_hostname()
