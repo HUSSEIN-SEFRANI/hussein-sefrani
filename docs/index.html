@@ -55,7 +55,6 @@ nav .lang a { text-decoration: none; margin-inline-start: 6px; }
 .btn.alt { color: var(--grape); background: transparent; }
 .pills { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
 .pills span { background: var(--leaf-l); color: var(--leaf); border-radius: 999px; padding: 3px 14px; font-weight: 700; font-size: 15px; }
-.shot { margin: 34px auto 0; max-width: 920px; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); box-shadow: var(--shadow); }
 
 /* الأقسام */
 section { padding: 46px 0; }
@@ -68,10 +67,6 @@ section.alt .card { background: var(--bg); box-shadow: none; }
 .card .ic { font-size: 30px; line-height: 1; }
 .card h3 { margin: 8px 0 4px; font-size: 19px; }
 .card p { margin: 0; color: var(--muted); font-size: 16px; }
-.gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
-.gallery figure { margin: 0; }
-.gallery img { border-radius: 14px; border: 1px solid var(--line); aspect-ratio: 16 / 9; object-fit: cover; width: 100%; }
-.gallery figcaption { text-align: center; color: var(--muted); font-size: 15px; margin-top: 6px; }
 .note { color: var(--muted); font-size: 14px; text-align: center; margin-top: 12px; }
 
 /* الخطوات */
@@ -86,7 +81,7 @@ ol.steps li::before { content: counter(s); position: absolute; inset-inline-star
 ul.need { margin: 0; padding-inline-start: 22px; }
 
 /* القطع */
-.hw { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.hw { display: grid; gap: 16px; }
 @media (max-width: 640px) { .hw { grid-template-columns: 1fr; } }
 .yes, .no { border-radius: 16px; padding: 14px 18px; }
 .yes { background: var(--leaf-l); border: 2px solid var(--leaf); }
@@ -116,6 +111,21 @@ details p { margin: 8px 0 0; color: var(--muted); }
 .contact .card { max-width: 620px; margin: 0 auto; border: 2px dashed var(--grape); }
 footer { padding: 28px 0 40px; color: var(--muted); font-size: 14px; text-align: center; border-top: 1px solid var(--line); }
 footer a { color: var(--muted); }
+
+/* الحركة: الصور تكبر عند وسط الشاشة ثم تصغر ويظهر شرحها (البند 89) */
+.show { display: grid; gap: 28px; }
+.zoom { margin: 0 auto; max-width: 980px; }
+.zoom .frame { border-radius: 18px; overflow: hidden; border: 1px solid var(--line); box-shadow: var(--shadow); transform: scale(var(--s, 1)); transform-origin: center top; will-change: transform; }
+.zoom figcaption { text-align: center; opacity: var(--t, 1); transform: translateY(calc((1 - var(--t, 1)) * 24px)); margin-top: 12px; }
+.zoom figcaption h3 { margin: 0; font-size: clamp(19px, 2.6vw, 24px); color: var(--grape-d); }
+.zoom figcaption p { margin: 2px 0 0; color: var(--muted); }
+.hero-zoom { margin-top: 34px; }
+.reveal { opacity: 0; transform: translateY(28px); transition: opacity .7s ease, transform .7s ease; }
+.reveal.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .zoom .frame, .zoom figcaption { transform: none !important; opacity: 1 !important; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+}
 </style>
 </head>
 <body>
@@ -145,7 +155,7 @@ footer a { color: var(--muted); }
       <a class="btn alt" href="guide-ar.pdf">📘 دليل الاستخدام (PDF)</a>
     </div>
     <div class="pills"><span>بلا اشتراك</span><span>بلا إعلانات</span><span>بلا سحابة</span><span>تحديثات موقّعة</span><span>بالعربية أولاً</span></div>
-    <div class="shot"><img src="img/tv-home.jpg" alt="الصفحة الرئيسية في التلفاز" width="1280" height="720"></div>
+    <figure class="zoom hero-zoom"><div class="frame"><img src="img/tv-home.jpg" alt="الصفحة الرئيسية في التلفاز" width="1280" height="720"></div><figcaption><h3>الصفحة الرئيسية</h3><p>الساعة ومواقيت الصلاة ونص اليوم، وكل التطبيقات في صف واحد.</p></figcaption></figure>
   </div>
 </header>
 
@@ -170,11 +180,12 @@ footer a { color: var(--muted); }
   <div class="wrap">
     <h2>كيف يبدو؟</h2>
     <p class="sub">التلفاز للعائلة، ولوحة التحكم من الهاتف أو الكمبيوتر.</p>
-    <div class="gallery">
-      <figure><img src="img/tv-who.jpg" alt="من يشاهد الآن؟" loading="lazy" width="1280" height="720"><figcaption>من يشاهد الآن؟</figcaption></figure>
-      <figure><img src="img/tv-kid.jpg" alt="صفحة الطفل" loading="lazy" width="1280" height="720"><figcaption>صفحة الطفل: ألعاب وتعليم ونجوم</figcaption></figure>
-      <figure><img src="img/control.jpg" alt="لوحة التحكم" loading="lazy" width="1280" height="720"><figcaption>لوحة التحكم من المتصفح</figcaption></figure>
-      <figure><img src="img/desktop.jpg" alt="سطح المكتب في المتصفح" loading="lazy" width="1280" height="720"><figcaption>الملفات والصور من المتصفح</figcaption></figure>
+    <div class="show">
+      <figure class="zoom"><div class="frame"><img src="img/tv-who.jpg" alt="من يشاهد الآن؟" loading="lazy" width="1280" height="720"></div><figcaption><h3>من يشاهد الآن؟</h3><p>كل فرد يختار صورته، فتظهر صفحته الخاصة على التلفاز.</p></figcaption></figure>
+      <figure class="zoom"><div class="frame"><img src="img/tv-kid.jpg" alt="صفحة الطفل" loading="lazy" width="1280" height="720"></div><figcaption><h3>صفحة الطفل</h3><p>ألعاب ودروس ونجوم، ووقت شاشة يحدده الأهل.</p></figcaption></figure>
+      <figure class="zoom"><div class="frame"><img src="img/tv-settings.jpg" alt="إعدادات التلفاز" loading="lazy" width="1280" height="720"></div><figcaption><h3>إعدادات التلفاز</h3><p>كل شيء بالريموت أو بالقبضة: الشاشة والصوت والصلاة والقبضات.</p></figcaption></figure>
+      <figure class="zoom"><div class="frame"><img src="img/control.jpg" alt="لوحة التحكم" loading="lazy" width="1280" height="720"></div><figcaption><h3>لوحة التحكم</h3><p>من الهاتف أو الكمبيوتر: العائلة والتخزين والنسخ الاحتياطي والتحديث.</p></figcaption></figure>
+      <figure class="zoom"><div class="frame"><img src="img/desktop.jpg" alt="الملفات والصور" loading="lazy" width="1280" height="720"></div><figcaption><h3>الملفات والصور</h3><p>سطح مكتب في المتصفح لصور العائلة وملفاتها.</p></figcaption></figure>
     </div>
     <p class="note">الصور من نظام تجريبي بأسماء تجريبية.</p>
   </div>
@@ -183,21 +194,17 @@ footer a { color: var(--muted); }
 <section class="alt" id="hardware">
   <div class="wrap">
     <h2>ماذا تحتاج؟</h2>
-    <div class="two">
-      <ul class="need">
+    <ul class="need">
         <li>كمبيوتر صغير أو قديم بمعالج 64-بت. جُرِّب على <span class="ltr">Lenovo ThinkCentre M720q</span> و<span class="ltr">HP ProDesk 405 G6 Mini</span>.</li>
         <li>ذاكرة 8 جيغا إن أردت الكاميرات أو مركز التطبيقات.</li>
         <li>فلاشة USB بحجم 8 جيغا أو أكثر.</li>
         <li>كابل شبكة إلى الراوتر (أفضل من الوايفاي).</li>
         <li>كابل HDMI إلى التلفاز.</li>
-      </ul>
-      <figure style="margin:0"><img src="img/tv-settings.jpg" alt="إعدادات التلفاز" loading="lazy" width="1280" height="720" style="border-radius:14px;border:1px solid var(--line)"></figure>
-    </div>
+    </ul>
 
     <h3 class="hwh">🎮 القبضات</h3>
     <div class="hw">
       <div class="yes"><h3>✔ تعمل</h3><ul><li>بلايستيشن 4 و5 <b>الأصلية</b></li><li>إكس بوكس</li><li class="ltr" style="direction:rtl">8BitDo</li></ul></div>
-      <div class="no"><h3>✘ لا تعمل</h3><ul><li>نسخ سويتش <b>غير الأصلية</b> (مثل <span class="ltr">Battletron</span>)</li></ul></div>
     </div>
 
     <h3 class="hwh">📶 الوايفاي والبلوتوث بقطعة USB</h3>
@@ -206,9 +213,6 @@ footer a { color: var(--muted); }
         <li><b class="ltr">RTL8821CU</b> (تُباع باسم <span class="ltr">AC600 + Bluetooth</span>): وايفاي وبلوتوث معاً</li>
         <li><b class="ltr">MT7601U</b> و<b class="ltr">MT7610U</b> (وايفاي)</li>
         <li><b class="ltr">TP-Link UB500</b> (بلوتوث)</li></ul></div>
-      <div class="no"><h3>✘ لا تعمل</h3><ul>
-        <li>قطع <b class="ltr">AX300</b> و<b class="ltr">AX900</b> و«<span class="ltr">Wi-Fi 6</span>» الرخيصة (شريحة <span class="ltr">AIC8800</span>)</li>
-        <li><b class="ltr">TP-Link Archer T2U</b></li></ul></div>
     </div>
     <p class="note">في الجهاز فحص «هل تعمل هذه القطعة؟» يخبرك عند تركيب أي قطعة.</p>
   </div>
@@ -285,5 +289,43 @@ footer a { color: var(--muted); }
   </div>
 </footer>
 
+<script>
+(function () {
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // ظهور تدريجي للبطاقات والأقسام
+  var items = document.querySelectorAll('.card, ol.steps li, details, .yes, .need, .zoom');
+  if (!reduce && 'IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+    }, { rootMargin: '0px 0px -8% 0px' });
+    items.forEach(function (el, i) {
+      if (el.classList.contains('zoom')) return;
+      el.classList.add('reveal'); el.style.transitionDelay = (i % 4) * 70 + 'ms'; io.observe(el);
+    });
+  }
+  // الصور: صغيرة ← كبيرة في وسط الشاشة ← تصغر ويظهر الشرح تحتها
+  var zooms = Array.prototype.slice.call(document.querySelectorAll('.zoom'));
+  if (reduce || !zooms.length) return;
+  var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  var ticking = false;
+  function update() {
+    ticking = false;
+    var vh = window.innerHeight;
+    zooms.forEach(function (z) {
+      var r = z.querySelector('.frame').getBoundingClientRect();
+      var p = ((r.top + r.height / 2) - vh / 2) / vh;          // 0 = في الوسط، موجب = تحت، سالب = فوق
+      var s = p > 0 ? 1 - clamp(p, 0, 0.6) / 0.6 * 0.25       // يأتي من تحت: 0.75 ← 1
+                    : 1 - clamp(-p, 0, 0.35) / 0.35 * 0.14;   // يصعد: 1 ← 0.86
+      var t = p > 0.05 ? 0 : clamp((-p + 0.05) / 0.25, 0, 1);  // الشرح بعد الوسط
+      z.style.setProperty('--s', s.toFixed(3));
+      z.style.setProperty('--t', t.toFixed(3));
+    });
+  }
+  function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(update); } }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  update();
+})();
+</script>
 </body>
 </html>
