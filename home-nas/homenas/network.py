@@ -106,7 +106,10 @@ class Network:
             shares.append({"name": f["name"], "path": f["path"], "comment": f["description"],
                            "read": [] if admin_only else [p["user_id"] for p in perms if p["perm"] == "ro"],
                            "write": [] if admin_only else [p["user_id"] for p in perms if p["perm"] == "rw"]})
-        return {"server_name": s["server_name"], "data_dir": str(self.paths.data),
+        from .system import net_names   # البند 85: الأسماء كلها من اسم واحد
+        names = net_names(s["server_name"])
+        return {"server_name": s["server_name"], "latin_name": names["latin"], "netbios_name": names["netbios"],
+                "data_dir": str(self.paths.data),
                 "smb": {"enabled": s["smb_enabled"], "users": users, "shares": shares,
                         # البند 31: كل الحسابات (ومنها الموقوفة) حتى لا تُحذف كلمة سر حساب موقوف مؤقتاً
                         "known_ids": [r["id"] for r in db.execute("SELECT id FROM users")]},
