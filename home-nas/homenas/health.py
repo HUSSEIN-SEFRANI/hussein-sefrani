@@ -124,6 +124,8 @@ def build_alerts(db, arrays, disks) -> list[dict]:
     alerts += cpu_alerts()
     from .recycle import alerts as recycle_alerts
     alerts += recycle_alerts(paths())
+    from .hwdb import alerts as hw_alerts   # البند 83: قطعة USB موصولة لا تعمل (أو تحتاج خطوة)
+    alerts += hw_alerts()
     try:
         du = shutil.disk_usage(paths().data)
         if du.used / du.total > 0.92:

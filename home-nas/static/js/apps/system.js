@@ -307,10 +307,55 @@ function ioHtml(d, n = 8) {
       : '<div class="muted small" style="margin-top:8px">لا يوجد برنامج يستعمل القرص الآن.</div>'}`;
 }
 
+// ------------------------------------------------------------------ البند 82: فحص الجاهزية
+// لا اتصال خارجي إلا عند ضغط «افحص الآن». بعد التنصيب الأول (لم يُفحص بعد) تظهر دعوة واحدة.
+const READY_ICON = { ok: '✅', warn: '⚠️', bad: '❌', none: '▫️' };
+const READY_GO = { net: 'device', dns: 'device', internet: 'device', clock: 'device', offline: 'device', wifi: 'device', bt: 'device',
+  hw: 'device', pads: 'device', audio: 'tv', update: 'general', disks: 'storage', backup: 'backup', activation: 'activation' };
+const readyText = (d) => `فحص الجاهزية · HOME ANAB · ${d.t.replace('T', ' ')}\n`
+  + d.rows.map((r) => `${READY_ICON[r.state]} ${r.label}: ${r.text}${r.fix ? ` ← ${r.fix}` : ''}`).join('\n');
+function readyCard(go) {
+  const c = h(`<div class="card ready-card"><div class="rd-head"><h4 style="margin:0">${icon('check')} فحص الجاهزية</h4>
+    <span class="rd-sum muted small"></span><span style="flex:1"></span>
+    <button class="btn ghost sm hidden" data-x="copy">${icon('copy')} نسخ النتيجة</button>
+    <button class="btn primary sm" data-x="run">${icon('search')} افحص الآن</button></div><div class="rd-body"></div></div>`);
+  const body = $('.rd-body', c), sum = $('.rd-sum', c), cp = $('[data-x=copy]', c);
+  let last = null;
+  const draw = (d) => {
+    last = d;
+    if (!d) {
+      c.classList.add('invite');
+      sum.textContent = '';
+      body.innerHTML = `<p style="margin:8px 0 0"><b>افحص جاهزية الجهاز</b>: الشبكة والإنترنت والساعة والتحديث والوايفاي والبلوتوث والقبضات وصوت التلفاز والأقراص والنسخ الاحتياطي والتفعيل، بضغطة واحدة.
+        <span class="muted small">لا يتصل الجهاز بالإنترنت إلا عند الضغط.</span></p>`;
+      return;
+    }
+    c.classList.remove('invite');
+    cp.classList.remove('hidden');
+    sum.textContent = `${d.bad ? `${d.bad} ❌ · ` : ''}${d.warn ? `${d.warn} ⚠️ · ` : ''}${!d.bad && !d.warn ? 'كل شيء جاهز ✓ · ' : ''}آخر فحص ${d.t.replace('T', ' ').slice(0, 16)}`;
+    body.innerHTML = `<div class="rd-rows">${d.rows.map((r) => `<div class="rd-row ${r.state}" data-k="${esc(r.key)}">
+      <span class="rd-i">${READY_ICON[r.state] || ''}</span><b class="rd-l">${esc(r.label)}</b>
+      <span class="rd-t">${esc(r.text)}${r.fix ? `<span class="rd-fix">${esc(r.fix)}</span>` : ''}</span>
+      ${r.fix && READY_GO[r.key] ? `<button class="btn ghost sm" data-go="${READY_GO[r.key]}">فتح</button>` : '<span></span>'}</div>`).join('')}</div>`;
+    $$('[data-go]', body).forEach((b) => { b.onclick = () => go(b.dataset.go); });
+  };
+  $('[data-x=run]', c).onclick = async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    body.innerHTML = '<p class="muted" style="margin:8px 0 0">جارٍ الفحص… (حتى دقيقة)</p>';
+    const d = await guard(() => api.post('/api/admin/readiness', {}));
+    b.disabled = false;
+    draw(d || last);
+  };
+  cp.onclick = async () => { if (last) toast(await copyText(readyText(last)) ? 'نُسخت النتيجة' : 'تعذّر النسخ، صوّر الشاشة بدلاً منه', 'ok'); };
+  api.get('/api/admin/readiness').then((r) => draw(r.last)).catch(() => draw(null));
+  return c;
+}
+
 const CP = {
   // نظرة عامة: حالة كل شيء بنظرة واحدة، وكل بطاقة تفتح قسمها
   async overview(sc, go) {
     const p = section(sc, 'نظرة عامة', 'حالة الجهاز بنظرة واحدة. اضغط أي بطاقة لتفتح قسمها.');
+    p.appendChild(readyCard(go));   // البند 82
     const box = h('<div class="ov-grid"><div class="muted">جارٍ القراءة…</div></div>');
     p.appendChild(box);
     const [st, he, ac] = await Promise.all([api.get('/api/system/status').catch(() => null),
