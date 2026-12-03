@@ -7,6 +7,9 @@
     hsef-extras ts-status                Tailscale state as JSON
     hsef-extras ts-https on|off          serve HOME ANAB over HTTPS inside your tailnet
     hsef-extras ts-logout                disconnect this server from Tailscale
+    hsef-extras support-start [SECONDS]  البند 81: جلسة مساعدة عن بعد (مفتاح الدعوة من stdin، tailscaled ثانٍ في /run)
+    hsef-extras support-stop             إنهاء جلسة المساعدة (logout فتُحذف العقدة المؤقتة، وحذف /run/hsef-support)
+    hsef-extras support-status           حالة جلسة المساعدة كـ JSON
     hsef-extras tv-setup                 install the TV screen (cage + chromium kiosk) in the background
     hsef-extras tv-status                TV screen state as JSON
     hsef-extras tv-enable|tv-disable|tv-restart
@@ -135,6 +138,7 @@ def ts_login():
         return
     if not shutil.which("tailscale"):
         die("tailscale is not installed")
+    run(["systemctl", "enable", "--now", "tailscaled"], check=False)   # البند 81: قد يكون مطفأً إن ثُبّت لجلسة مساعدة فقط
     # 'tailscale up' waits until the user signs in; run it detached and read the link from ts-status
     LOG.parent.mkdir(parents=True, exist_ok=True)
     with open(LOG, "a") as log:
@@ -155,6 +159,121 @@ def ts_https(on: bool):
             die(msg[-300:])
     else:
         run(["tailscale", "serve", "reset"], check=False, timeout=60)
+
+
+# ----------------------------------------------------------------------------- البند 81: المساعدة عن بعد
+# نسخة ثانية من tailscaled للدعم فقط: حالتها في الذاكرة (mem:) ومقبسها في /run (tmpfs)، بلا جهاز شبكة (userspace)،
+# فلا تمس اتصال العائلة بـ Tailscale («من خارج المنزل»). مفتاح الدعوة يصل من stdin، ويُكتب لحظة في /run ثم يُحذف.
+SUP_DIR = Path("/run/hsef-support")
+SUP_SOCK = SUP_DIR / "tailscaled.sock"
+SUP_UNIT = "hsef-support-ts"
+SUP_STOP = "hsef-support-stop"
+SUP_FAKE = Path("/tmp/hsef-support-fake.json")
+SUP_MAX = 4 * 3600
+
+
+def sup_key_ok(key: str) -> bool:
+    import re
+    return bool(re.fullmatch(r"tskey-[A-Za-z0-9_-]{8,200}", key or ""))
+
+
+def sup_scrub(msg: str) -> str:
+    import re
+    return re.sub(r"tskey-[A-Za-z0-9_-]+", "tskey-***", msg or "")[-300:]
+
+
+def sup_ts(*args, timeout=60):
+    return subprocess.run(["tailscale", f"--socket={SUP_SOCK}", *args], capture_output=True, text=True, timeout=timeout)
+
+
+def support_status():
+    if FAKE:
+        print(SUP_FAKE.read_text() if SUP_FAKE.exists() else json.dumps({"running": False}))
+        return
+    if not (SUP_SOCK.exists() and shutil.which("tailscale")):
+        print(json.dumps({"running": False}))
+        return
+    try:
+        d = json.loads(sup_ts("status", "--json", timeout=20).stdout or "{}")
+    except (ValueError, subprocess.TimeoutExpired):
+        d = {}
+    me = d.get("Self") or {}
+    peers = [p for p in (d.get("Peer") or {}).values() if p.get("Online")]
+    print(json.dumps({"running": True, "state": d.get("BackendState", "Unknown"), "ips": me.get("TailscaleIPs") or [],
+                      "dns_name": (me.get("DNSName") or "").rstrip(".") or None, "peers_online": len(peers)}))
+
+
+def support_stop(quiet=False):
+    if FAKE:
+        SUP_FAKE.unlink(missing_ok=True)
+    else:
+        if SUP_SOCK.exists() and shutil.which("tailscale"):
+            try:
+                sup_ts("logout", timeout=30)   # العقدة ephemeral: تُحذف من حساب صاحب المشروع فوراً
+            except subprocess.TimeoutExpired:
+                pass
+        run(["systemctl", "stop", f"{SUP_STOP}.timer"], check=False, timeout=30)
+        run(["systemctl", "stop", SUP_UNIT], check=False, timeout=60)
+        run(["systemctl", "reset-failed", SUP_UNIT], check=False, timeout=30)
+        shutil.rmtree(SUP_DIR, ignore_errors=True)
+    if not quiet:
+        print(json.dumps({"running": False}))
+
+
+def support_start(secs: int):
+    key = sys.stdin.read().strip()
+    if not sup_key_ok(key):
+        die("bad key")
+    secs = max(300, min(int(secs), SUP_MAX))
+    if FAKE:
+        SUP_FAKE.write_text(json.dumps({"running": True, "state": "Running", "ips": ["100.90.1.2"],
+                                        "dns_name": "homeanab-support-hsef.tail1234.ts.net", "peers_online": 0}))
+        support_status()
+        return
+    support_stop(quiet=True)   # بقايا جلسة سابقة
+    if not shutil.which("tailscale"):
+        ts_setup()   # يثبّت ويشغّل tailscaled الأساسي؛ لم تطلبه العائلة فنطفئه (لا اتصال خارجي بلا داعٍ، البند 57)
+        run(["systemctl", "disable", "--now", "tailscaled"], check=False, timeout=60)
+    tsd = shutil.which("tailscaled") or "/usr/sbin/tailscaled"
+    SUP_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(SUP_DIR, 0o700)
+    keyf = SUP_DIR / "authkey"
+    fd = os.open(keyf, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, key.encode())
+    finally:
+        os.close(fd)
+    import socket as _socket
+    import time as _t
+    host = "".join(c for c in (_socket.gethostname() or HOSTNAME).lower() if c.isalnum() or c == "-")[:40] or "hsef"
+    try:
+        run(["systemd-run", f"--unit={SUP_UNIT}", "--collect", f"--property=RuntimeMaxSec={secs + 300}",
+             tsd, "--state=mem:", f"--statedir={SUP_DIR}", f"--socket={SUP_SOCK}", "--tun=userspace-networking",
+             "--port=0", "--no-logs-no-support"], timeout=60)
+        for _ in range(40):
+            if SUP_SOCK.exists():
+                break
+            _t.sleep(0.5)
+        r = sup_ts("up", f"--auth-key=file:{keyf}", f"--hostname=homeanab-support-{host}", "--accept-dns=false",
+                   "--accept-routes=false", "--timeout=60s", timeout=120)
+    except subprocess.TimeoutExpired:
+        r = subprocess.CompletedProcess([], 1, "", "timeout")
+    finally:
+        keyf.unlink(missing_ok=True)
+    if r.returncode != 0:
+        msg = sup_scrub((r.stderr or r.stdout).strip())
+        support_stop(quiet=True)
+        die("up failed: " + msg)
+    # الطلبات تصل إلى السيرفر من الوكيل المحلي مع X-Forwarded-For = عنوان صاحب المشروع (لا 127.0.0.1 فلا يُعامل كالتلفاز)
+    r = sup_ts("serve", "--bg", "--http=80", f"http://127.0.0.1:{hsef_port()}", timeout=60)
+    if r.returncode != 0:
+        msg = sup_scrub((r.stderr or r.stdout).strip())
+        support_stop(quiet=True)
+        die("serve failed: " + msg)
+    # احتياط: تُغلق وحدها ولو توقف السيرفر (والسيرفر يغلقها أيضاً عند انتهاء المدة)
+    run(["systemd-run", f"--unit={SUP_STOP}", "--collect", f"--on-active={secs}", "/usr/local/sbin/hsef-extras", "support-stop"],
+        check=False, timeout=30)
+    support_status()
 
 
 # ----------------------------------------------------------------------------- شاشة التلفاز (kiosk)
@@ -3342,6 +3461,12 @@ def main():
         else:
             run(["tailscale", "serve", "reset"], check=False, timeout=60)
             run(["tailscale", "logout"], check=False, timeout=60)
+    elif a[:1] == ["support-start"] and len(a) <= 2 and (len(a) == 1 or a[1].isdigit()):   # البند 81
+        support_start(int(a[1]) if len(a) == 2 else 7200)
+    elif a == ["support-stop"]:
+        support_stop()
+    elif a == ["support-status"]:
+        support_status()
     elif a == ["tv-status"]:
         tv_status()
     elif len(a) == 1 and a[0] in ("tv-setup", "tv-enable", "tv-disable", "tv-restart"):
