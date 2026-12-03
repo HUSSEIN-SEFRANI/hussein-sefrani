@@ -10,4 +10,5 @@
   <input class="field" type="password" name="password" autocomplete="current-password" required>
   <button class="btn primary" type="submit">دخول</button>
 </form>
+{% if support_open %}<p class="sub" style="margin-top:14px"><a href="/support">دخول بدعم عن بعد (رمز من 6 أرقام)</a></p>{% endif %}
 {% endblock %}

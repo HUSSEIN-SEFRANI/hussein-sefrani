@@ -12,7 +12,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from flask import (Blueprint, abort, current_app, jsonify, redirect, render_template, request, session,
+from flask import (Blueprint, abort, current_app, g, jsonify, redirect, render_template, request, session,
                    url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -96,7 +96,9 @@ def login():
             _failed[ip] = attempts
             error = "اسم المستخدم أو كلمة المرور غير صحيحة"
             log_action("فشل تسجيل الدخول", username, username or "?")
-    return render_template("login.html", error=error, server_name=server_name())
+    from .remote_support import active as support_active
+    st = support_active()
+    return render_template("login.html", error=error, server_name=server_name(), support_open=bool(st and st.get("state") == "on"))
 
 
 @bp.route("/setup", methods=["GET", "POST"])
@@ -189,6 +191,7 @@ def desktop():
                            me={"id": user["id"], "username": user["username"], "is_admin": bool(user["is_admin"]),
                                "cameras": user["id"] in viewers(), **look(user),
                                "parent": bool(user["is_admin"] or (user["tv_role"] or "") == "adult"),
+                               "support": bool(g.get("support")),   # البند 81: جلسة مساعدة عن بعد
                                **({"activation": activation_summary()} if user["is_admin"] else {})})
 
 
@@ -200,8 +203,9 @@ def desktop():
 @login_required
 def api_me():
     u = current_user()
+    # البند 81: رمز API يبقى بعد انتهاء الجلسة، فلا تراه جلسة الدعم
     return jsonify(id=u["id"], username=u["username"], is_admin=bool(u["is_admin"]),
-                   api_token=u["api_token"], server_name=server_name())
+                   api_token=None if g.get("support") else u["api_token"], server_name=server_name())
 
 
 @bp.post("/api/me/password")
@@ -225,6 +229,8 @@ def api_me_password():
 @bp.post("/api/me/token")
 @login_required
 def api_me_token():
+    if g.get("support"):
+        abort(403, "غير متاح في جلسة المساعدة عن بعد")
     token = secrets.token_urlsafe(24)
     db = get_db()
     db.execute("UPDATE users SET api_token=? WHERE id=?", (token, current_user()["id"]))

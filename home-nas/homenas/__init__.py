@@ -93,10 +93,12 @@ def create_app(cfg: dict, start_indexer: bool = True) -> Flask:
         start_auto(data_paths)      # تفريغ سلة المحذوفات تلقائياً مرة كل يوم
 
     from . import (activation, addons, appstore, backup, cameras, cpuinfo, faces, files, health, iphone, letters, links, pads, saves, media_cards, network, photos, profile, remote,
-                   kids, recycle, stars, storage, sysadmin, system, transfer, tv, welcome)
+                   kids, recycle, remote_support, stars, storage, sysadmin, system, transfer, tv, welcome)
     for mod in (system, files, photos, links, backup, health, network, appstore, faces, remote, tv, profile, sysadmin, iphone, stars, welcome,
-                cameras, media_cards, activation, kids, transfer, storage, cpuinfo, recycle, letters, saves, pads, addons):
+                cameras, media_cards, activation, kids, transfer, storage, cpuinfo, recycle, letters, saves, pads, addons, remote_support):
         app.register_blueprint(mod.bp)
+    if start_indexer:
+        remote_support.resume(app)   # البند 81: جلسة مساعدة بقيت من قبل إعادة التشغيل
 
     @app.teardown_appcontext
     def close_db(_exc):
