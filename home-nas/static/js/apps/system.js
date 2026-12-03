@@ -186,7 +186,7 @@ const SECTIONS = [
   { id: 'cpu', label: 'المعالج', icon: 'cpu', admin: true, keys: 'معالج حرارة ساخن مروحة بطء استهلاك intel amd' },
   { id: 'device', label: 'الشبكة والأجهزة', icon: 'server', admin: true, keys: 'وايفاي wifi بلوتوث قبضة يد تحكم سماعة تعريفات عتاد صوت IP كابل' },
   { id: 'addons', label: 'الإضافات', icon: 'store', admin: true, keys: 'إضافة اضافة تطبيق جانبي zip واتساب واتس' },
-  { id: 'logs', label: 'سجل النشاط', icon: 'clock', admin: true, keys: 'سجل من فعل ماذا' },
+  { id: 'logs', label: 'سجل النشاط', icon: 'clock', admin: true, keys: 'سجل من فعل ماذا تقرير للدعم تصدير مشكلة' },
 ];
 // القسم الأب لكل تبويب (لفتح الروابط القديمة على التبويب الصحيح)
 const TAB_PARENT = Object.fromEntries(SECTIONS.flatMap((s) => (s.tabs || []).map((t) => [t.id, s.id])));
@@ -1287,7 +1287,24 @@ const CP = {
   async logs(sc) {
     const p = section(sc, 'سجل النشاط', '', `<input class="field q" placeholder="بحث…" style="width:200px">`);
     let offset = 0; const box = h('<div></div>'); const more = h('<button class="btn" style="margin-top:10px">تحميل المزيد</button>');
-    p.appendChild(box); p.appendChild(more);
+    // البند 79: تقرير للدعم يُرسل عند مشكلة
+    const rep = h(`<div class="card support-report" style="margin-bottom:12px"><h4>${icon('download')} تقرير للدعم</h4>
+      <div class="muted small">عند مشكلة في النظام: نزّل هذا الملف وأرسله لمن يساعدك. يحتوي أسماء الحسابات وأسماء الأجهزة، ولا يحتوي كلمات سر أو ملفات.</div>
+      <button class="btn primary" data-x="report" style="margin-top:8px">${icon('download')} تصدير تقرير للدعم</button></div>`);
+    $('[data-x=report]', rep).onclick = async (e) => {
+      const b = e.currentTarget, txt = b.innerHTML; b.disabled = true; b.textContent = 'جارٍ تحضير التقرير… (حتى دقيقتين)';
+      try {
+        const r = await fetch('/api/admin/support-report', { credentials: 'same-origin' });
+        if (!r.ok) throw new Error(r.status);
+        const name = (/filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '') || [])[1] || 'HOME-ANAB-report.zip';
+        const url = URL.createObjectURL(await r.blob());
+        const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        toast('نُزّل التقرير: ' + name, 'ok'); load(true);
+      } catch (err) { toast('لم يُصنع التقرير (' + err.message + ')', 'err'); }
+      b.disabled = false; b.innerHTML = txt;
+    };
+    p.appendChild(rep); p.appendChild(box); p.appendChild(more);
     const load = async (reset) => {
       if (reset) { offset = 0; box.innerHTML = ''; }
       const rows = await guard(() => api.get(`/api/admin/logs?offset=${offset}&q=${encodeURIComponent($('.q', sc).value)}`)); if (!rows) return;

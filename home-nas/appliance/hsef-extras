@@ -14,6 +14,7 @@
     hsef-extras update-check             latest HOME ANAB release as JSON
     hsef-extras update-run               download and install the latest release in the background
     hsef-extras update-status            progress of update-run as JSON
+    hsef-extras support-report           البند 79: أقسام «تقرير للدعم» كـ JSON (بلا أسرار)
     hsef-extras update-rollback          go back to the previous version (kept in /opt/homenas/app.prev)
     hsef-extras update-verify            after an update: go back automatically if the app does not start
     hsef-extras device-id                this device's number for activation (from board UUID + network card) as JSON
@@ -3031,6 +3032,46 @@ def io_top():
     print(json.dumps(rows[:30]))
 
 
+def support_report():
+    """البند 79: ما يحتاج root من «تقرير للدعم» (JSON: اسم القسم ← نص). فشل قسم لا يوقف الباقي.
+    لا يقرأ ملفات الإعدادات أو الأسرار (config.json، network.json، wpa_supplicant، مفتاح الطوارئ)."""
+    out = {}
+
+    def cmd(name, argv, timeout=40):
+        if FAKE:
+            out[name] = f"(fake) {' '.join(argv)}"
+            return
+        try:
+            r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+            out[name] = (r.stdout + (("\n[stderr] " + r.stderr) if r.stderr.strip() else "")).strip()[-400000:]
+        except Exception as e:   # noqa: BLE001
+            out[name] = f"(failed: {e})"
+
+    def me(name, sub, timeout=60):
+        try:
+            r = subprocess.run([sys.executable, os.path.abspath(sys.argv[0]), sub], capture_output=True, text=True, timeout=timeout)
+            out[name] = (r.stdout or r.stderr).strip()
+        except Exception as e:   # noqa: BLE001
+            out[name] = f"(failed: {e})"
+
+    me("update-status", "update-status")
+    out["update-log"] = "(fake)" if FAKE else tail(UPD_LOG, 120)
+    out["extras-log"] = "(fake)" if FAKE else tail(LOG, 150)
+    cmd("failed-units", ["systemctl", "--failed", "--no-pager", "--plain"])
+    cmd("journal-warnings", ["journalctl", "-b", "-p", "warning", "--no-pager", "-n", "600", "-o", "short-iso"])
+    cmd("journal-services", ["journalctl", "-b", "--no-pager", "-n", "400", "-o", "short-iso", "-u", "homenas", "-u", "hsef-tv",
+                             "-u", "bluetooth", "-u", "networking", "-u", "dhcpcd", "-u", "smbd", "-u", "hsef-update"])
+    cmd("kernel", ["journalctl", "-k", "-b", "--no-pager", "-n", "300", "-o", "short-iso"])
+    cmd("disks", ["lsblk", "-o", "NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL,TRAN"])
+    cmd("df", ["df", "-hT", "-x", "tmpfs", "-x", "devtmpfs", "-x", "squashfs"])
+    cmd("mdstat", ["cat", "/proc/mdstat"])
+    me("net-diag", "net-diag")
+    me("pad-diag", "pad-diag")
+    me("hw-diag", "hw-diag", timeout=90)
+    me("audio", "tv-audio-status")
+    print(json.dumps(out, ensure_ascii=False))
+
+
 def main():
     if sys.argv[1:2] == ["tv-session"]:  # يعمل بصلاحية مستخدم الشاشة
         tv_session(sys.argv[2] if len(sys.argv) > 2 else "")
@@ -3210,6 +3251,8 @@ def main():
         emerg_add_key()
     elif a == ["update-key-remove"]:
         emerg_remove_key()
+    elif a == ["support-report"]:   # البند 79
+        support_report()
     elif a == ["update-status"]:
         if FAKE:
             print(json.dumps({"running": False, "failed": False, "log": "", "current": current_version(), "previous": "1.5", "rolled_back": None}))
