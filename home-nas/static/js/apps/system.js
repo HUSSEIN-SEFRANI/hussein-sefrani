@@ -167,7 +167,7 @@ function logTable(rows) {
 // keys: كلمات إضافية للبحث
 const SECTIONS = [
   { id: 'overview', label: 'نظرة عامة', icon: 'grid', admin: true, keys: 'الحالة ملخص تنبيهات' },
-  { id: 'general', label: 'عام', icon: 'sliders', admin: true, keys: 'اسم السيرفر المنطقة الزمنية تحديث إصدار بدون إنترنت' },
+  { id: 'general', label: 'عام', icon: 'sliders', admin: true, keys: 'اسم السيرفر المنطقة الزمنية تحديث إصدار بدون إنترنت دليل الاستخدام' },
   { id: 'account', label: 'حسابي', icon: 'user', keys: 'كلمة المرور الخلفية الصورة اللغة خروج' },
   { id: 'users', label: 'المستخدمون', icon: 'users', admin: true, keys: 'حساب مستخدم جديد صلاحيات أطفال' },
   { id: 'files', label: 'الملفات والصور', icon: 'image', tabs: [
@@ -1421,6 +1421,8 @@ function aboutCard() {
   return h(`<div class="card about-card" style="max-width:560px;margin-top:14px"><h4>${icon('info')} حول النظام</h4>
     <div style="background:#fff;border-radius:12px;padding:12px 16px;margin-bottom:12px;text-align:center"><img src="/static/img/logo.svg" alt="HOME ANAB" style="height:56px;max-width:100%">
       <div style="color:#15803d;font-weight:700">منزل العنب — نظام النسخ الاحتياطي المنزلي</div></div>
+    <p style="margin:0 0 12px"><a class="btn primary guide-link" href="/static/docs/guide-ar.pdf" target="_blank" rel="noopener">📘 دليل الاستخدام</a>
+      <span class="muted small">صفحتان للطباعة (PDF)، يعمل بلا إنترنت</span></p>
     <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
       <img src="/static/img/whatsapp-qr.png" alt="رمز QR للتواصل عبر واتساب" style="width:132px;height:132px;border-radius:10px;background:#fff;padding:4px">
       <div style="line-height:1.9">
