@@ -95,9 +95,9 @@
 
 ---
 
-[سجل الإصدارات](https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases) · [سجل التغييرات](https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/blob/claude/eager-wright-ytkzo1/home-nas/CHANGELOG.md) · صنعه حسين صفراني ([عنّي](about/HUSSEIN-SEFRANI.md))
+[سجل الإصدارات](https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases) · [سجل التغييرات](https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/blob/claude/eager-wright-ytkzo1/home-nas/CHANGELOG.md) · صنعه SEFRANI HUSSEIN ([عنّي](about/HUSSEIN-SEFRANI.md))
 
-© 2026 حسين صفراني. جميع الحقوق محفوظة ([الترخيص](LICENSE)). الكود معروض للعلن حتى تصل التحديثات إلى الأجهزة، ولا يمنح ذلك أي حق في نسخه أو توزيعه.
+© 2026 SEFRANI HUSSEIN. جميع الحقوق محفوظة ([الترخيص](LICENSE)). الكود معروض للعلن حتى تصل التحديثات إلى الأجهزة، ولا يمنح ذلك أي حق في نسخه أو توزيعه.
 
 </div>
 
