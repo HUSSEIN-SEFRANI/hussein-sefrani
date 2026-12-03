@@ -3036,7 +3036,7 @@ async function aboutScreen() {
     body.querySelector(".js-info").innerHTML = `<div>الإصدار: <b class="ltr">HOME ANAB ${esc(a.version)}</b> · يعمل منذ: <b>${up}</b></div>
       <div>العنوان في الشبكة: <b class="ltr">${esc(a.name)}.local${a.addresses?.length ? " · " + a.addresses.map(esc).join(" · ") : ""}</b></div>
       ${a.disk ? `<div>المساحة الفارغة: <b class="ltr">${GB(a.disk.free)}</b> من <b class="ltr">${GB(a.disk.total)}</b></div>` : ""}`;
-    // البند 82: رمز QR يصوّره الهاتف فتُفتح لوحة التحكم فوراً (بلا معرفة العنوان)
+    // البند 87: رمز QR يصوّره الهاتف فتُفتح لوحة التحكم فوراً (بلا معرفة العنوان)
     const url = (a.urls || [])[0];
     if (url) {
       body.querySelector(".js-info").insertAdjacentHTML("afterend", `<div class="about-qr"><span class="tv-qr js-qr"></span>

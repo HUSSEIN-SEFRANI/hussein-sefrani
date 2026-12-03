@@ -874,7 +874,7 @@ svg.face { vertical-align: middle; display: inline-block; }
 .tv-modal .tm-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px; }
 .tv-modal .tm-row .btn { padding: 15px; font-size: 22px; }
 
-/* البند 82: رمز QR للوحة التحكم في «عن الجهاز» */
+/* البند 87: رمز QR للوحة التحكم في «عن الجهاز» */
 .about-qr { display: flex; gap: 22px; align-items: center; margin: 14px 0; padding: 14px 18px; border-radius: 16px; background: rgba(255,255,255,.07); }
 .about-qr .tv-qr { width: 150px; height: 150px; flex: none; background: #fff; border-radius: 12px; padding: 6px; }
 .about-qr b { font-size: 1.15em; }

@@ -2013,7 +2013,7 @@ def api_tv_admin_about():
             out["addresses"] = [ln.split()[3].split("/")[0] for ln in r.stdout.splitlines() if len(ln.split()) > 3][:4]
         except (OSError, subprocess.SubprocessError):
             pass
-    try:   # البند 82: رابط لوحة التحكم ورمز QR يصوّره الهاتف (العنوان الرقمي أولاً: «.local» لا يعمل في بعض أجهزة أندرويد)
+    try:   # البند 87: رابط لوحة التحكم ورمز QR يصوّره الهاتف (العنوان الرقمي أولاً: «.local» لا يعمل في بعض أجهزة أندرويد)
         from flask import current_app
         from .system import server_urls
         out["urls"] = server_urls(current_app.config["NAS_CFG"].get("port", 80))

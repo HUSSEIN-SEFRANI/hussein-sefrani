@@ -1,4 +1,4 @@
-"""البند 82: «عن الجهاز» في التلفاز: رمز QR يصوّره الهاتف فتُفتح لوحة التحكم فوراً (بلا معرفة العنوان)."""
+"""البند 87: «عن الجهاز» في التلفاز: رمز QR يصوّره الهاتف فتُفتح لوحة التحكم فوراً (بلا معرفة العنوان)."""
 import json, os, shutil, subprocess, sys, tempfile, threading
 from pathlib import Path
 APP = Path(sys.argv[1]).resolve(); sys.path.insert(0, str(APP)); os.chdir(APP)
