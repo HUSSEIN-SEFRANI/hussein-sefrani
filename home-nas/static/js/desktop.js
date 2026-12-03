@@ -230,6 +230,37 @@ async function checkHealth() {
 checkHealth(); setInterval(checkHealth, 120000);
 addEventListener('nas-health', checkHealth);
 
+// البند 81: شريط «جلسة مساعدة مفتوحة الآن» في أعلى لوحة التحكم، مع الرمز و«إنهاء»
+if (ME.is_admin) {
+  let timer = 0;
+  const drawSupport = (r) => {
+    let bar = $('#support-bar');
+    if (!r || !r.active || r.state !== 'on') { bar && bar.remove(); return; }
+    if (!bar) {
+      bar = h(`<div id="support-bar" role="status">${icon('phone')}<b>جلسة مساعدة مفتوحة الآن</b><span class="sb-info"></span>
+        <button class="btn sm" data-x="open">التفاصيل</button><button class="btn sm danger" data-x="stop">إنهاء</button></div>`);
+      $('[data-x=open]', bar).onclick = () => openApp('control', { section: 'support' });
+      $('[data-x=stop]', bar).onclick = async () => {
+        if (!confirm('إنهاء جلسة المساعدة الآن؟')) return;
+        await api.post('/api/support/stop').catch(() => null);
+        if (ME.support) { location.href = '/login'; return; }
+        pollSupport();
+      };
+      document.body.appendChild(bar);
+    }
+    const m = Math.ceil((r.remaining || 0) / 60);
+    $('.sb-info', bar).textContent = (ME.support ? 'أنت تساعد عن بعد' : `الرمز ${r.code || ''}`) + ` · باقي ${m >= 60 ? Math.floor(m / 60) + ' س ' + (m % 60) + ' د' : m + ' د'}`;
+  };
+  const pollSupport = async () => {
+    clearTimeout(timer);
+    const r = await api.get('/api/support').catch(() => null);
+    drawSupport(r);
+    timer = setTimeout(pollSupport, r && r.active ? 20000 : 60000);
+  };
+  pollSupport();
+  addEventListener('nas-support', (e) => drawSupport(e.detail));
+}
+
 // التفعيل (للمدير): زر في شريط المهام أثناء التجربة، وقبل الانتهاء بـ30 يوماً، وبعد الانتهاء
 function drawActivation(a) {
   let btn = $('#tb-act');

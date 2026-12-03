@@ -7,6 +7,9 @@
     hsef-extras ts-status                Tailscale state as JSON
     hsef-extras ts-https on|off          serve HOME ANAB over HTTPS inside your tailnet
     hsef-extras ts-logout                disconnect this server from Tailscale
+    hsef-extras support-start [SECONDS]  البند 81: جلسة مساعدة عن بعد (مفتاح الدعوة من stdin، tailscaled ثانٍ في /run)
+    hsef-extras support-stop             إنهاء جلسة المساعدة (logout فتُحذف العقدة المؤقتة، وحذف /run/hsef-support)
+    hsef-extras support-status           حالة جلسة المساعدة كـ JSON
     hsef-extras tv-setup                 install the TV screen (cage + chromium kiosk) in the background
     hsef-extras tv-status                TV screen state as JSON
     hsef-extras tv-enable|tv-disable|tv-restart
@@ -135,6 +138,7 @@ def ts_login():
         return
     if not shutil.which("tailscale"):
         die("tailscale is not installed")
+    run(["systemctl", "enable", "--now", "tailscaled"], check=False)   # البند 81: قد يكون مطفأً إن ثُبّت لجلسة مساعدة فقط
     # 'tailscale up' waits until the user signs in; run it detached and read the link from ts-status
     LOG.parent.mkdir(parents=True, exist_ok=True)
     with open(LOG, "a") as log:
@@ -155,6 +159,121 @@ def ts_https(on: bool):
             die(msg[-300:])
     else:
         run(["tailscale", "serve", "reset"], check=False, timeout=60)
+
+
+# ----------------------------------------------------------------------------- البند 81: المساعدة عن بعد
+# نسخة ثانية من tailscaled للدعم فقط: حالتها في الذاكرة (mem:) ومقبسها في /run (tmpfs)، بلا جهاز شبكة (userspace)،
+# فلا تمس اتصال العائلة بـ Tailscale («من خارج المنزل»). مفتاح الدعوة يصل من stdin، ويُكتب لحظة في /run ثم يُحذف.
+SUP_DIR = Path("/run/hsef-support")
+SUP_SOCK = SUP_DIR / "tailscaled.sock"
+SUP_UNIT = "hsef-support-ts"
+SUP_STOP = "hsef-support-stop"
+SUP_FAKE = Path("/tmp/hsef-support-fake.json")
+SUP_MAX = 4 * 3600
+
+
+def sup_key_ok(key: str) -> bool:
+    import re
+    return bool(re.fullmatch(r"tskey-[A-Za-z0-9_-]{8,200}", key or ""))
+
+
+def sup_scrub(msg: str) -> str:
+    import re
+    return re.sub(r"tskey-[A-Za-z0-9_-]+", "tskey-***", msg or "")[-300:]
+
+
+def sup_ts(*args, timeout=60):
+    return subprocess.run(["tailscale", f"--socket={SUP_SOCK}", *args], capture_output=True, text=True, timeout=timeout)
+
+
+def support_status():
+    if FAKE:
+        print(SUP_FAKE.read_text() if SUP_FAKE.exists() else json.dumps({"running": False}))
+        return
+    if not (SUP_SOCK.exists() and shutil.which("tailscale")):
+        print(json.dumps({"running": False}))
+        return
+    try:
+        d = json.loads(sup_ts("status", "--json", timeout=20).stdout or "{}")
+    except (ValueError, subprocess.TimeoutExpired):
+        d = {}
+    me = d.get("Self") or {}
+    peers = [p for p in (d.get("Peer") or {}).values() if p.get("Online")]
+    print(json.dumps({"running": True, "state": d.get("BackendState", "Unknown"), "ips": me.get("TailscaleIPs") or [],
+                      "dns_name": (me.get("DNSName") or "").rstrip(".") or None, "peers_online": len(peers)}))
+
+
+def support_stop(quiet=False):
+    if FAKE:
+        SUP_FAKE.unlink(missing_ok=True)
+    else:
+        if SUP_SOCK.exists() and shutil.which("tailscale"):
+            try:
+                sup_ts("logout", timeout=30)   # العقدة ephemeral: تُحذف من حساب صاحب المشروع فوراً
+            except subprocess.TimeoutExpired:
+                pass
+        run(["systemctl", "stop", f"{SUP_STOP}.timer"], check=False, timeout=30)
+        run(["systemctl", "stop", SUP_UNIT], check=False, timeout=60)
+        run(["systemctl", "reset-failed", SUP_UNIT], check=False, timeout=30)
+        shutil.rmtree(SUP_DIR, ignore_errors=True)
+    if not quiet:
+        print(json.dumps({"running": False}))
+
+
+def support_start(secs: int):
+    key = sys.stdin.read().strip()
+    if not sup_key_ok(key):
+        die("bad key")
+    secs = max(300, min(int(secs), SUP_MAX))
+    if FAKE:
+        SUP_FAKE.write_text(json.dumps({"running": True, "state": "Running", "ips": ["100.90.1.2"],
+                                        "dns_name": "homeanab-support-hsef.tail1234.ts.net", "peers_online": 0}))
+        support_status()
+        return
+    support_stop(quiet=True)   # بقايا جلسة سابقة
+    if not shutil.which("tailscale"):
+        ts_setup()   # يثبّت ويشغّل tailscaled الأساسي؛ لم تطلبه العائلة فنطفئه (لا اتصال خارجي بلا داعٍ، البند 57)
+        run(["systemctl", "disable", "--now", "tailscaled"], check=False, timeout=60)
+    tsd = shutil.which("tailscaled") or "/usr/sbin/tailscaled"
+    SUP_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(SUP_DIR, 0o700)
+    keyf = SUP_DIR / "authkey"
+    fd = os.open(keyf, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, key.encode())
+    finally:
+        os.close(fd)
+    import socket as _socket
+    import time as _t
+    host = "".join(c for c in (_socket.gethostname() or HOSTNAME).lower() if c.isalnum() or c == "-")[:40] or "hsef"
+    try:
+        run(["systemd-run", f"--unit={SUP_UNIT}", "--collect", f"--property=RuntimeMaxSec={secs + 300}",
+             tsd, "--state=mem:", f"--statedir={SUP_DIR}", f"--socket={SUP_SOCK}", "--tun=userspace-networking",
+             "--port=0", "--no-logs-no-support"], timeout=60)
+        for _ in range(40):
+            if SUP_SOCK.exists():
+                break
+            _t.sleep(0.5)
+        r = sup_ts("up", f"--auth-key=file:{keyf}", f"--hostname=homeanab-support-{host}", "--accept-dns=false",
+                   "--accept-routes=false", "--timeout=60s", timeout=120)
+    except subprocess.TimeoutExpired:
+        r = subprocess.CompletedProcess([], 1, "", "timeout")
+    finally:
+        keyf.unlink(missing_ok=True)
+    if r.returncode != 0:
+        msg = sup_scrub((r.stderr or r.stdout).strip())
+        support_stop(quiet=True)
+        die("up failed: " + msg)
+    # الطلبات تصل إلى السيرفر من الوكيل المحلي مع X-Forwarded-For = عنوان صاحب المشروع (لا 127.0.0.1 فلا يُعامل كالتلفاز)
+    r = sup_ts("serve", "--bg", "--http=80", f"http://127.0.0.1:{hsef_port()}", timeout=60)
+    if r.returncode != 0:
+        msg = sup_scrub((r.stderr or r.stdout).strip())
+        support_stop(quiet=True)
+        die("serve failed: " + msg)
+    # احتياط: تُغلق وحدها ولو توقف السيرفر (والسيرفر يغلقها أيضاً عند انتهاء المدة)
+    run(["systemd-run", f"--unit={SUP_STOP}", "--collect", f"--on-active={secs}", "/usr/local/sbin/hsef-extras", "support-stop"],
+        check=False, timeout=30)
+    support_status()
 
 
 # ----------------------------------------------------------------------------- شاشة التلفاز (kiosk)
@@ -448,16 +567,7 @@ def hw_diag():
         return
     out = {"usb": [], "net": [], "bt": [], "rfkill": [], "sound": "", "monitors": [], "audio": None, "firmware": [],
            "modeswitch": bool(shutil.which("usb_modeswitch"))}
-    for d in sorted(Path("/sys/bus/usb/devices").glob("*")):
-        try:
-            vid, pid = (d / "idVendor").read_text().strip(), (d / "idProduct").read_text().strip()
-        except OSError:
-            continue
-        if vid == "1d6b":   # موزّعات USB داخلية
-            continue
-        rd = lambda n: (d / n).read_text().strip() if (d / n).exists() else ""
-        drivers = sorted({(i / "driver").resolve().name for i in d.glob(d.name + ":*") if (i / "driver").exists()})
-        out["usb"].append({"id": f"{vid}:{pid}", "name": " ".join(x for x in (rd("manufacturer"), rd("product")) if x), "drivers": drivers})
+    out["usb"] = usb_list()
     out["net"] = [{"name": l.get("ifname"), "state": l.get("operstate"), "wireless": str(l.get("ifname", "")).startswith("wl")}
                   for l in jrun(["ip", "-j", "link"]) if l.get("ifname") != "lo" and not str(l.get("ifname", "")).startswith(("docker", "veth", "br-"))]
     try:
@@ -474,19 +584,7 @@ def hw_diag():
         out["sound"] = Path("/proc/asound/cards").read_text().strip()
     except OSError:
         pass
-    for eld in sorted(Path("/proc/asound").glob("card*/eld#*")):   # أي منفذ HDMI/DP عليه شاشة فعلاً
-        try:
-            txt = eld.read_text()
-        except OSError:
-            continue
-        if _re.search(r"monitor_present\s+1", txt):
-            name = (_re.search(r"monitor_name\s+(.*)", txt) or [None, ""])[1].strip()
-            out["monitors"].append({"card": eld.parent.name, "pin": eld.name, "name": name})
-    try:
-        r = subprocess.run([sys.argv[0], "tv-audio-status"], capture_output=True, text=True, timeout=20)
-        out["audio"] = json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
-    except Exception:
-        pass
+    out["monitors"], out["audio"] = monitors_list(), audio_outputs()
     try:
         log = subprocess.run(["journalctl", "-k", "-b", "--no-pager", "-o", "cat"], capture_output=True, text=True, timeout=20).stdout
         out["firmware"] = [l for l in log.splitlines() if _re.search(r"firmware|bluetooth: hci|rtw|mt7|iwlwifi|ath|brcm", l, _re.I)
@@ -497,7 +595,46 @@ def hw_diag():
     out["sof_missing"] = any("sof" in l.lower() for l in out["firmware"]) and "no soundcards" in out["sound"]
     out["missing"] = fw_missing()
     out.update(gpu=pci_list("03"), vaapi=vaapi_info(), nodriver=[x for x in pci_list("02", "03") if not x["driver"]], cameras=cameras())
+    out["pads"] = pads_state()   # البند 83: حكم القبضات (التعريف العام وفشل تعريف نينتندو)
     print(json.dumps(out, ensure_ascii=False))
+
+
+def usb_list() -> list:
+    """أجهزة USB: المعرّف vid:pid والاسم والتعريفات التي أخذتها (بلا الموزّعات الداخلية)."""
+    out = []
+    for d in sorted(Path("/sys/bus/usb/devices").glob("*")):
+        try:
+            vid, pid = (d / "idVendor").read_text().strip(), (d / "idProduct").read_text().strip()
+        except OSError:
+            continue
+        if vid == "1d6b":   # موزّعات USB داخلية
+            continue
+        rd = lambda n: (d / n).read_text().strip() if (d / n).exists() else ""
+        drivers = sorted({(i / "driver").resolve().name for i in d.glob(d.name + ":*") if (i / "driver").exists()})
+        out.append({"id": f"{vid}:{pid}", "name": " ".join(x for x in (rd("manufacturer"), rd("product")) if x), "drivers": drivers})
+    return out
+
+
+def monitors_list() -> list:
+    """أي منفذ HDMI/DP عليه شاشة فعلاً (ELD)."""
+    out = []
+    for eld in sorted(Path("/proc/asound").glob("card*/eld#*")):
+        try:
+            txt = eld.read_text()
+        except OSError:
+            continue
+        if _re.search(r"monitor_present\s+1", txt):
+            name = (_re.search(r"monitor_name\s+(.*)", txt) or [None, ""])[1].strip()
+            out.append({"card": eld.parent.name, "pin": eld.name, "name": name})
+    return out
+
+
+def audio_outputs():
+    try:
+        r = subprocess.run([sys.argv[0], "tv-audio-status"], capture_output=True, text=True, timeout=20)
+        return json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
+    except Exception:
+        return None
 
 
 # البند 8: كرت الشاشة وتسريع الفيديو (VA-API)، وأجهزة PCI بلا تعريف (وايفاي 6/7 الحديث، كروت الشبكة)، والكاميرات
@@ -1599,7 +1736,7 @@ def net_set(mode: str, ip="", prefix="24", gateway="", dns=""):
     subprocess.run(["systemctl", "stop", "hsef-net-revert.timer"], capture_output=True)
     run(["systemd-run", "--unit=hsef-net-revert", "--on-active=180", "--collect", "/usr/local/sbin/hsef-extras", "net-revert"])
     # إعادة تشغيل الواجهة في الخلفية (الاتصال الحالي سينقطع)
-    run(["systemd-run", "--unit=hsef-net-apply", "--collect", "/bin/sh", "-c", f"sleep 2; ifdown --force {ifc}; ifup {ifc}; systemctl restart avahi-daemon"])
+    run(["systemd-run", "--unit=hsef-net-apply", "--collect", "/bin/sh", "-c", f"sleep 2; ifdown --force {ifc}; ifup {ifc}; /usr/local/sbin/hsef-extras wired-base {ifc}; systemctl restart avahi-daemon"])
 
 
 def net_revert():
@@ -1612,6 +1749,7 @@ def net_revert():
         RESOLV_BAK.unlink()
     if ifc:
         subprocess.run(["sh", "-c", f"ifdown --force {ifc}; ifup {ifc}; systemctl restart avahi-daemon"], capture_output=True)
+        wired_base(ifc)   # البند 78
 
 
 def net_confirm():
@@ -1719,6 +1857,9 @@ def wifi_connect(ssid: str):
 # ----------------------------------------------------------------------------- البند 33: ثبات الكابل وفحصه
 WIRED_RULES = Path("/etc/udev/rules.d/80-hsef-wired.rules")
 EEE_HOOK = Path("/etc/network/if-up.d/hsef-wired")
+# البند 78: خط أساس الانقطاعات لكل منفذ (عدد الانقطاعات بعد التشغيل وبعد حفظ إعدادات الشبكة لا يُحسب)
+NET_SYS = Path(os.environ["HSEF_NET_SYS"]) if FAKE and os.environ.get("HSEF_NET_SYS") else Path("/sys/class/net")
+WIRED_RUN = Path(os.environ["HSEF_WIRED_RUN"]) if FAKE and os.environ.get("HSEF_WIRED_RUN") else Path("/run/hsef-wired")
 SKIP_IFACES = ("lo", "wl", "docker", "br-", "veth", "tailscale", "virbr", "tun", "tap")
 
 
@@ -1731,10 +1872,7 @@ def wired_hardening():
         'ACTION=="add", SUBSYSTEM=="net", SUBSYSTEMS=="usb", KERNEL!="wl*", '
         'RUN+="/bin/sh -c \'p=/sys$devpath/../../../power/control; [ -w $$p ] && echo on > $$p\'"\n')
     EEE_HOOK.parent.mkdir(parents=True, exist_ok=True)
-    EEE_HOOK.write_text("#!/bin/sh\n# HOME ANAB (البند 33): إيقاف EEE على منافذ الكابل عند كل اتصال\n"
-                        'case "$IFACE" in lo|wl*|docker*|br-*|veth*|tailscale*|virbr*|tun*|tap*) exit 0 ;; esac\n'
-                        'command -v ethtool >/dev/null 2>&1 && ethtool --set-eee "$IFACE" eee off >/dev/null 2>&1\n'
-                        "exit 0\n")
+    EEE_HOOK.write_text(EEE_HOOK_SH)
     os.chmod(EEE_HOOK, 0o755)
     if shutil.which("udevadm"):
         subprocess.run(["udevadm", "control", "--reload"], capture_output=True)
@@ -1749,8 +1887,85 @@ def wired_hardening():
                     pc.write_text("on")
         except OSError:
             pass
-        if shutil.which("ethtool"):
+        if shutil.which("ethtool") and eee_enabled(d.name):   # البند 78: لا نلمس EEE المطفأ (يعيد التفاوض فينقطع الرابط)
             subprocess.run(["ethtool", "--set-eee", d.name, "eee", "off"], capture_output=True, timeout=10)
+            wait_link(d.name)
+    wired_base()
+
+
+# البند 33 + 78: يعمل بعد كل ifup. يطفئ EEE فقط إن كان مفعّلاً (في كروت Intel يعيد تغييره التفاوض فينقطع الرابط مرة)،
+# وينتظر رجوع الرابط، ثم يحفظ خط الأساس (عدد الانقطاعات حتى الآن) فلا تُحسب انقطاعات التشغيل وحفظ الإعدادات.
+EEE_HOOK_SH = r"""#!/bin/sh
+# HOME ANAB (البند 33 و78): إيقاف EEE على منافذ الكابل (إن كان مفعّلاً فقط)، ثم خط أساس الانقطاعات
+case "$IFACE" in lo|wl*|docker*|br-*|veth*|tailscale*|virbr*|tun*|tap*|--all|"") exit 0 ;; esac
+SYS="${HSEF_NET_SYS:-/sys/class/net}/$IFACE"
+RUN="${HSEF_WIRED_RUN:-/run/hsef-wired}"
+[ -d "$SYS" ] || exit 0
+downs() { cat "$SYS/carrier_down_count" 2>/dev/null || echo 0; }
+if command -v ethtool >/dev/null 2>&1; then
+  st=$(ethtool --show-eee "$IFACE" 2>/dev/null | sed -n 's/^.*EEE status:[[:space:]]*//p' | head -n 1)
+  case "$st" in
+    enabled*)
+      before=$(downs)
+      ethtool --set-eee "$IFACE" eee off >/dev/null 2>&1
+      i=0
+      while [ $i -lt "${HSEF_WIRED_WAIT:-12}" ]; do
+        i=$((i + 1)); sleep 1
+        [ "$(downs)" != "$before" ] && [ "$(cat "$SYS/carrier" 2>/dev/null)" = 1 ] && break
+      done ;;
+  esac
+fi
+mkdir -p "$RUN" 2>/dev/null
+echo "$(downs) $(cat "$SYS/carrier_changes" 2>/dev/null || echo 0)" > "$RUN/$IFACE.base" 2>/dev/null
+exit 0
+"""
+
+
+def eee_enabled(n: str) -> bool:
+    r = subprocess.run(["ethtool", "--show-eee", n], capture_output=True, text=True, timeout=10)
+    m = _re.search(r"EEE status:\s*(\S+)", r.stdout)
+    return bool(m and m.group(1).startswith("enabled"))
+
+
+def wait_link(n: str, secs: int = 12):
+    """بعد تغيير EEE: ينتظر انقطاع الرابط ورجوعه (حتى 12 ث) قبل حفظ خط الأساس."""
+    d = NET_SYS / n
+    b = _rd(d / "carrier_down_count")
+    for _ in range(secs):
+        _time.sleep(1)
+        if _rd(d / "carrier_down_count") != b and _rd(d / "carrier") == "1":
+            return
+
+
+def wired_ports() -> list[str]:
+    try:
+        return sorted(d.name for d in NET_SYS.iterdir() if not d.name.startswith(SKIP_IFACES)
+                      and _rd(d / "type") == "1" and (d / "device").exists())
+    except OSError:
+        return []
+
+
+def wired_base(iface: str | None = None):
+    """البند 78: يحفظ عدد الانقطاعات الحالي لكل منفذ كابل (خط الأساس). «فحص الكابل» يعدّ ما بعده فقط."""
+    for n in [iface] if iface else wired_ports():
+        if not n or "/" in n or n.startswith(".") or not (NET_SYS / n).is_dir():
+            continue
+        try:
+            WIRED_RUN.mkdir(parents=True, exist_ok=True)
+            (WIRED_RUN / f"{n}.base").write_text(f"{int(_rd(NET_SYS / n / 'carrier_down_count') or 0)} "
+                                                 f"{int(_rd(NET_SYS / n / 'carrier_changes') or 0)}\n")
+        except (OSError, ValueError):
+            pass
+
+
+def read_base(n: str):
+    """(الانقطاعات، التغيّرات، وقت الحفظ) أو None إن لم يُحفظ خط أساس منذ التشغيل."""
+    f = WIRED_RUN / f"{n}.base"
+    try:
+        a = f.read_text().split()
+        return int(a[0]), int(a[1]) if len(a) > 1 else 0, f.stat().st_mtime
+    except (OSError, ValueError, IndexError):
+        return None
 
 
 def _rd(p: Path) -> str | None:
@@ -1760,19 +1975,43 @@ def _rd(p: Path) -> str | None:
         return None
 
 
+def _journal(args: list[str], n: int) -> list[dict]:
+    """سطور journalctl بأوقاتها: t (الساعة)، up (ثوانٍ منذ التشغيل)، ts (unix)، msg."""
+    if FAKE and os.environ.get("HSEF_JOURNAL"):   # للاختبار فقط: ملف JSON بسطر لكل رسالة
+        raw = Path(os.environ["HSEF_JOURNAL"]).read_text().splitlines()
+    elif shutil.which("journalctl"):
+        raw = subprocess.run(["journalctl", "-b", "--no-pager", "-o", "json", "-n", str(n), *args],
+                             capture_output=True, text=True, timeout=30).stdout.splitlines()
+    else:
+        return []
+    out = []
+    for l in raw:
+        try:
+            j = json.loads(l)
+            msg = j.get("MESSAGE")
+            if not isinstance(msg, str):
+                continue
+            ts = int(j.get("__REALTIME_TIMESTAMP") or 0) / 1e6
+            up = int(j.get("__MONOTONIC_TIMESTAMP") or 0) / 1e6
+            out.append({"t": _time.strftime("%H:%M:%S", _time.localtime(ts)) if ts else "", "ts": ts, "up": round(up, 1),
+                        "src": j.get("SYSLOG_IDENTIFIER") or "", "msg": msg})
+        except (ValueError, TypeError):
+            pass
+    return out
+
+
 def net_diag():
-    """فحص الكابل: كم مرة انقطع منذ التشغيل، ونوع الكرت، وآخر رسائل النظام عنه."""
-    if FAKE:
+    """فحص الكابل: كم مرة انقطع بعد التشغيل (بعد خط الأساس، البند 78)، ونوع الكرت، وآخر رسائل النظام عنه بأوقاتها."""
+    if FAKE and not os.environ.get("HSEF_NET_SYS"):
         print(json.dumps({"ports": [{"iface": "enp1s0", "driver": "r8169", "bus": "pci", "carrier": True, "speed": 1000, "duplex": "full",
-                                     "changes": 6, "downs": 3, "eee": "off", "mac": "00:11:22:33:44:55", "ip": "192.168.1.25"}],
-                          "uptime_min": 125, "log": ["enp1s0: Link is Down", "enp1s0: Link is Up - 1Gbps/Full"],
+                                     "changes": 6, "downs": 3, "downs_raw": 3, "based": True, "eee": "off", "mac": "00:11:22:33:44:55", "ip": "192.168.1.25"}],
+                          "uptime_min": 125, "log": [{"t": "08:01:02", "up": 4.2, "boot": True, "counted": False, "msg": "enp1s0: Link is Down"},
+                                                     {"t": "09:12:40", "up": 4300.0, "boot": False, "counted": True, "msg": "enp1s0: Link is Up - 1Gbps/Full"}],
                           "dhcp_log": [], "same_ip": False, "hardening": True}))
         return
     ports = []
-    for d in sorted(Path("/sys/class/net").iterdir()):
-        n = d.name
-        if n.startswith(SKIP_IFACES) or _rd(d / "type") != "1" or not (d / "device").exists():
-            continue
+    for n in wired_ports():
+        d = NET_SYS / n
         drv = (d / "device/driver")
         bus = None
         try:
@@ -1785,22 +2024,30 @@ def net_diag():
             r = subprocess.run(["ethtool", "--show-eee", n], capture_output=True, text=True, timeout=10)
             m = _re.search(r"EEE status:\s*(\S+)", r.stdout)
             eee = m.group(1) if m else None
+        raw_d, raw_c = int(_rd(d / "carrier_down_count") or 0), int(_rd(d / "carrier_changes") or 0)
+        base = read_base(n)
+        bd, bc, bt = base if base else (0, 0, None)
+        if raw_d < bd:   # الكرت أُعيد تحميله (العدّاد بدأ من الصفر)
+            bd, bc = 0, 0
         ports.append({"iface": n, "driver": drv.resolve().name if drv.exists() else None, "bus": bus,
                       "carrier": _rd(d / "carrier") == "1", "speed": int(speed) if speed and speed.lstrip("-").isdigit() and int(speed) > 0 else None,
-                      "duplex": _rd(d / "duplex"), "changes": int(_rd(d / "carrier_changes") or 0),
-                      "downs": int(_rd(d / "carrier_down_count") or 0), "eee": eee, "mac": _rd(d / "address"),
-                      "ip": iface_ipv4(n)})
+                      "duplex": _rd(d / "duplex"), "changes": max(0, raw_c - bc), "downs": max(0, raw_d - bd), "downs_raw": raw_d,
+                      "based": base is not None, "base_at": int(bt) if bt else None, "eee": eee, "mac": _rd(d / "address"),
+                      "ip": None if FAKE else iface_ipv4(n)})
     up = _rd(Path("/proc/uptime"))
     names = [p["iface"] for p in ports]
+    # آخر وقت حُفظ فيه خط أساس: ما قبله لا يُحسب (التشغيل، أو حفظ إعدادات الشبكة)
+    based_at = max([p["base_at"] for p in ports if p["base_at"]] or [0])
+    def mark(e):
+        return {"t": e["t"], "up": e["up"], "boot": e["up"] < 60, "counted": bool(e["ts"]) and e["ts"] > based_at + 1 and e["up"] >= 60,
+                "msg": e["msg"][:160]}
     log, dhcp = [], []
-    if names and shutil.which("journalctl"):
-        r = subprocess.run(["journalctl", "-k", "-b", "--no-pager", "-o", "short", "-n", "4000"], capture_output=True, text=True, timeout=30)
+    if names:
         pat = _re.compile(r"(%s).*(Link is (Down|Up)|link becomes ready|NETDEV WATCHDOG|transmit queue|reset|timed out|renamed)" % "|".join(map(_re.escape, names)), _re.I)
-        log = [l.split(": ", 1)[-1][:160] for l in r.stdout.splitlines() if pat.search(l)][-15:]
-        r = subprocess.run(["journalctl", "-b", "--no-pager", "-o", "short", "-n", "3000", "-t", "dhcpcd"], capture_output=True, text=True, timeout=30)
+        log = [mark(e) for e in _journal(["-k"], 4000) if pat.search(e["msg"])][-15:]
         dpat = _re.compile(r"(%s).*(carrier lost|leased|rebinding|expired|NAK|duplicate|DAD|conflict|offered)" % "|".join(map(_re.escape, names)), _re.I)
-        dhcp = [l.split(": ", 1)[-1][:160] for l in r.stdout.splitlines() if dpat.search(l)][-10:]
-    same_ip = any(_re.search(r"duplicate|DAD|conflict", l, _re.I) for l in dhcp)
+        dhcp = [mark(e) for e in _journal(["-t", "dhcpcd"], 3000) if dpat.search(e["msg"])][-10:]
+    same_ip = any(_re.search(r"duplicate|DAD|conflict", e["msg"], _re.I) for e in dhcp)
     # البند 37: هل يرد جهاز آخر على عنوان هذا الجهاز؟ (السبب الأشهر لتقطع الكابل بعد تثبيت العنوان)
     conflicts = {}
     for p in ports:
@@ -1812,7 +2059,7 @@ def net_diag():
     same_ip = same_ip or bool(conflicts)
     print(json.dumps({"ports": ports, "uptime_min": int(float(up.split()[0]) // 60) if up else None, "log": log, "dhcp_log": dhcp,
                       "same_ip": same_ip, "hardening": WIRED_RULES.exists() and EEE_HOOK.exists(),
-                      "ethtool": bool(shutil.which("ethtool"))}))
+                      "ethtool": bool(shutil.which("ethtool"))}, ensure_ascii=False))
 
 
 def net_fixups():
@@ -2235,6 +2482,122 @@ def pad_diag():
         pass
     print(json.dumps({"kernel": kernel, "js": js, "tv_groups": groups, "modules": modules, "bt": bt, "log": log,
                       "generic": PAD_GENERIC.exists(), "nintendo_failed": nintendo_failed()}))
+
+
+def pads_state() -> dict:
+    """البند 83: القبضات المقترنة والمتصلة، وكم مرة اتصلت كل واحدة منذ التشغيل (إعادة اتصال متكررة = يد لا تعمل)،
+    والتعريف العام لأيادي سويتش، وفشل تعريف نينتندو."""
+    if FAKE:
+        return {"bt": [{"mac": "AA:BB:CC:DD:EE:FF", "name": "DualSense Wireless Controller", "paired": True, "connected": True}],
+                "inputs": {"DualSense Wireless Controller": 1}, "generic": False, "nintendo_failed": False}
+    out = {"bt": [], "inputs": {}, "generic": PAD_GENERIC.exists(), "nintendo_failed": nintendo_failed()}
+    if shutil.which("bluetoothctl") and any(Path("/sys/class/bluetooth").glob("hci*")):
+        try:
+            for d in bt_devices():
+                if d.get("paired") and is_pad(d):
+                    out["bt"].append({"mac": d["mac"], "name": d.get("name") or "", "paired": True, "connected": bool(d.get("connected"))})
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    try:   # كل اتصال بلوتوث ليد = سطر «input: <الاسم> as …/uhid/…» في سجل النواة
+        k = subprocess.run(["journalctl", "-k", "-b", "--no-pager", "-o", "cat"], capture_output=True, text=True, timeout=20).stdout
+        for m in _re.finditer(r"^input: (.+?) as \S*uhid", k, _re.M):
+            if PAD_NAME.search(m.group(1)):
+                out["inputs"][m.group(1)] = out["inputs"].get(m.group(1), 0) + 1
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return out
+
+
+# ----------------------------------------------------------------------------- البند 82: فحص الجاهزية
+READY_HOST = "raw.githubusercontent.com"
+FAKE_READY = {"offline": False, "net": {"iface": "enp1s0", "wifi": False, "ip": "192.168.1.25", "gateway": "192.168.1.1", "gw_ok": True,
+                                        "dns": ["192.168.1.1"]},
+              "dns": {"ok": True, "host": READY_HOST, "ms": 12}, "https": {"ok": True, "status": 200, "date": None, "ms": 180},
+              "ntp": {"on": True, "synced": True}, "now": None,
+              "wifi": [], "rfkill": [], "bt": {"adapters": ["hci0"], "powered": True},
+              "usb": [{"id": "2357:0604", "name": "Realtek Bluetooth Radio", "drivers": ["btusb"]}],
+              "pads": None, "monitors": [{"card": "card0", "pin": "eld#2.0", "name": "TV"}],
+              "audio": {"outputs": [{"name": "HDMI (التلفاز)", "active": True, "plugged": True}]}}
+
+
+def readiness():
+    """البند 82: كل ما يحتاجه «فحص الجاهزية» في لوحة التحكم. يعمل فقط عند ضغط «افحص الآن».
+    الاتصال الخارجي الوحيد: ترجمة اسم واحد (DNS) وطلب HTTPS واحد إلى GitHub، ولا شيء منهما في وضع «بدون إنترنت»."""
+    if FAKE:
+        f = os.environ.get("HSEF_READY_FAKE")   # للاختبار: حالة جهاز من ملف
+        d = json.loads(Path(f).read_text()) if f else dict(FAKE_READY)
+        d["now"] = d.get("now") or _time.time()
+        if d.get("pads") is None:
+            d["pads"] = pads_state()
+        print(json.dumps(d, ensure_ascii=False))
+        return
+    import socket
+    import threading
+    out = {"offline": OFFLINE_FLAG.exists(), "now": _time.time()}
+    r0 = next(iter(jrun(["ip", "-j", "-4", "route", "show", "default"])), {})
+    dev, gw = r0.get("dev"), r0.get("gateway")
+    try:
+        dns = [l.split()[1] for l in Path("/etc/resolv.conf").read_text().splitlines() if l.startswith("nameserver")]
+    except OSError:
+        dns = []
+    gw_ok = None
+    if dev and gw:   # الراوتر يجيب؟ (ARP: يعمل حتى لو منع الراوتر ping، وبلا حزمة إضافية)
+        gw_ok = bool(arp_probe(dev, gw)) if not dev.startswith(("tailscale", "docker")) else None
+    out["net"] = {"iface": dev, "wifi": bool(dev and dev.startswith("wl")), "ip": iface_ipv4(dev) if dev else None,
+                  "gateway": gw, "gw_ok": gw_ok, "dns": dns}
+    if not out["offline"] and dev:
+        res = {}
+
+        def look():
+            t0 = _time.time()
+            try:
+                socket.getaddrinfo(READY_HOST, 443, proto=socket.IPPROTO_TCP)
+                res.update(ok=True, ms=int((_time.time() - t0) * 1000))
+            except OSError as e:
+                res.update(ok=False, error=str(e)[:120])
+        th = threading.Thread(target=look, daemon=True)
+        th.start()
+        th.join(8)
+        out["dns"] = {"host": READY_HOST, **(res or {"ok": False, "error": "timeout"})}
+        if out["dns"]["ok"]:
+            import urllib.request
+            t0 = _time.time()
+            try:
+                req = urllib.request.Request("https://github.com/", method="HEAD", headers={"User-Agent": "hsef-update"})
+                with urllib.request.urlopen(req, timeout=12) as r:
+                    out["https"] = {"ok": True, "status": r.status, "date": r.headers.get("Date"), "ms": int((_time.time() - t0) * 1000)}
+            except Exception as e:   # noqa: BLE001
+                hd = getattr(e, "headers", None)
+                code = getattr(e, "code", None)
+                out["https"] = {"ok": bool(code), "status": code, "date": hd.get("Date") if hd else None, "error": str(e)[:160],
+                                "cert": "CERTIFICATE_VERIFY_FAILED" in str(e) or "certificate" in str(e).lower()}
+    try:
+        show = subprocess.run(["timedatectl", "show", "-p", "NTP", "-p", "NTPSynchronized"], capture_output=True, text=True, timeout=10).stdout
+        out["ntp"] = {"on": "NTP=yes" in show, "synced": "NTPSynchronized=yes" in show}
+    except (OSError, subprocess.TimeoutExpired):
+        out["ntp"] = {"on": None, "synced": None}
+    links = {l.get("ifname"): l for l in jrun(["ip", "-j", "link"])}
+    out["wifi"] = [{"name": n, "state": (links.get(n) or {}).get("operstate"), "usb": is_usb_iface(n),
+                    "connected": n == dev or bool(iface_ipv4(n))} for n in wifi_ifaces()]
+    out["rfkill"] = []
+    for r in sorted(Path("/sys/class/rfkill").glob("rfkill*")):
+        try:
+            out["rfkill"].append({"type": (r / "type").read_text().strip(), "soft": (r / "soft").read_text().strip() == "1",
+                                  "hard": (r / "hard").read_text().strip() == "1"})
+        except OSError:
+            pass
+    hci = sorted(x.name for x in Path("/sys/class/bluetooth").glob("hci*")) if Path("/sys/class/bluetooth").exists() else []
+    powered = None
+    if hci and shutil.which("bluetoothctl"):
+        try:
+            powered = "Powered: yes" in subprocess.run(["bluetoothctl", "show"], capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    out["bt"] = {"adapters": hci, "powered": powered}
+    out["usb"] = usb_list()
+    out["pads"] = pads_state()
+    out["monitors"], out["audio"] = monitors_list(), audio_outputs()
+    print(json.dumps(out, ensure_ascii=False))
 
 
 def bt_disconnect(mac: str):
@@ -3098,6 +3461,12 @@ def main():
         else:
             run(["tailscale", "serve", "reset"], check=False, timeout=60)
             run(["tailscale", "logout"], check=False, timeout=60)
+    elif a[:1] == ["support-start"] and len(a) <= 2 and (len(a) == 1 or a[1].isdigit()):   # البند 81
+        support_start(int(a[1]) if len(a) == 2 else 7200)
+    elif a == ["support-stop"]:
+        support_stop()
+    elif a == ["support-status"]:
+        support_status()
     elif a == ["tv-status"]:
         tv_status()
     elif len(a) == 1 and a[0] in ("tv-setup", "tv-enable", "tv-disable", "tv-restart"):
@@ -3158,6 +3527,8 @@ def main():
         pad_diag()
     elif a == ["hw-diag"]:
         hw_diag()
+    elif a == ["readiness"]:
+        readiness()
     elif len(a) == 2 and a[0] == "cec-set" and a[1] in ("on", "off"):
         cec_set(a[1] == "on")
     elif len(a) == 2 and a[0] == "host-set":
@@ -3202,6 +3573,8 @@ def main():
         net_fixups()
     elif a == ["net-diag"]:
         net_diag()
+    elif a[:1] == ["wired-base"] and len(a) <= 2:   # البند 78
+        wired_base(a[1] if len(a) == 2 else None)
     elif a == ["iphone-rules"]:
         write_iphone_rules()
     elif a == ["tv-wait"]:

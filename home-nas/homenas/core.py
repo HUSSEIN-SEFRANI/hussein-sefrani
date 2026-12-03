@@ -591,6 +591,13 @@ def current_user():
         user = db.execute("SELECT * FROM users WHERE id=? AND disabled=0", (uid,)).fetchone()
         if user and session.get("pwv") != user["password_hash"][-12:]:
             user = None  # تغيّرت كلمة المرور: إنهاء الجلسات القديمة
+        if user and session.get("support"):   # البند 81: جلسة الدعم تنتهي فور «إنهاء» أو انتهاء المدة
+            from .remote_support import session_valid
+            if session_valid(session["support"]):
+                g.support = True
+            else:
+                user = None
+                session.clear()
     if user is None:
         token = request.headers.get("X-Token") or request.args.get("token")
         auth = request.headers.get("Authorization", "")
@@ -634,6 +641,8 @@ def log_action(action: str, detail: str = "", username: str | None = None) -> No
         if username is None:
             u = g.get("user")
             username = u["username"] if u else None
+        if g.get("support"):   # البند 81: كل ما يُفعل في جلسة الدعم
+            action = f"{action} (دعم عن بعد)"
         db = get_db()
         db.execute("INSERT INTO logs(ts, username, ip, action, detail) VALUES (?,?,?,?,?)",
                    (now_iso(), username, request.remote_addr if request else None, action, detail[:500]))

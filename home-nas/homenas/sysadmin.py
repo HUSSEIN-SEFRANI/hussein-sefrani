@@ -128,7 +128,15 @@ def api_audio_fix():
 @bp.get("/api/admin/hwdiag")
 @admin_required
 def api_hwdiag():
-    return jsonify(helper("hw-diag", timeout=60, as_json=True))
+    """البند 83: مع حكم كل قطعة معروفة (known)، وسبب وحل للوايفاي والبلوتوث (advice)."""
+    from .hwdb import judge_pads, judge_usb
+    from .readiness import radio_advice
+    r = helper("hw-diag", timeout=60, as_json=True) or {}
+    known = judge_usb(r.get("usb") or []) + judge_pads(r.get("pads"))
+    wifi = [{"name": n["name"], "connected": n.get("state") == "UP"} for n in r.get("net") or [] if n.get("wireless")]
+    cabled = any(n.get("state") == "UP" and not n.get("wireless") for n in r.get("net") or [])
+    bt = {"adapters": r.get("bt") or [], "powered": None}
+    return jsonify(**r, known=known, advice=radio_advice(wifi, cabled, bt, r.get("rfkill") or [], known))
 
 
 IP = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")

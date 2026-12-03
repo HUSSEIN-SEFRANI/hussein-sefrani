@@ -195,6 +195,21 @@ label.lbl { display: block; font-size: 13px; color: var(--muted); margin: 10px 0
 .side-search { padding: 4px 4px 6px; }
 .side-search .field { height: 34px; font-size: 13px; }
 /* نظرة عامة (لوحة التحكم) */
+/* البند 82: فحص الجاهزية */
+.ready-card { margin-bottom: 14px; }
+.ready-card.invite { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--card, transparent)); }
+.rd-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rd-rows { margin-top: 10px; display: grid; gap: 2px; }
+.rd-row { display: grid; grid-template-columns: 24px minmax(110px, 170px) 1fr auto; gap: 8px; align-items: start; padding: 6px 4px; border-bottom: 1px solid var(--border); font-size: 14px; }
+.rd-row:last-child { border-bottom: 0; }
+.rd-row.bad { background: color-mix(in srgb, #dc2626 7%, transparent); }
+.rd-row.warn { background: color-mix(in srgb, #d97706 7%, transparent); }
+.rd-t { min-width: 0; overflow-wrap: anywhere; }
+.rd-fix { display: block; font-size: 13px; font-weight: 600; margin-top: 2px; }
+@media (max-width: 560px) { .rd-row { grid-template-columns: 24px 1fr auto; } .rd-t { grid-column: 2 / -1; } }
+.hw-known { margin: 4px 0; padding: 4px 8px; border-radius: 8px; }
+.hw-known.bad { background: color-mix(in srgb, #dc2626 8%, transparent); }
+.hw-known.warn { background: color-mix(in srgb, #d97706 8%, transparent); }
 .ov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
 .ov-card { text-align: start; font: inherit; color: inherit; cursor: pointer; display: block; width: 100%; transition: transform .12s, box-shadow .12s; }
 .ov-card:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
@@ -710,3 +725,12 @@ pre.applog.big { max-height: 60vh; font-size: 12px; }
 .us-disk { height: 12px; border-radius: 6px; background: var(--surface-3); overflow: hidden; }
 .us-disk i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #6366f1, #ec4899); border-radius: 6px; transition: width .9s cubic-bezier(.2,.8,.2,1); }
 .grown .us-disk i { width: var(--w); }
+
+/* البند 81: المساعدة عن بعد */
+#support-bar { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 9000; display: flex; align-items: center; gap: 10px;
+  max-width: calc(100vw - 32px); flex-wrap: wrap; justify-content: center; padding: 8px 14px; border-radius: 14px;
+  background: #b45309; color: #fff; box-shadow: var(--shadow); font-size: 14px; }
+#support-bar svg { width: 18px; height: 18px; }
+#support-bar .sb-info { font-variant-numeric: tabular-nums; direction: rtl; }
+.sup-code { font: 700 44px/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 10px; text-align: center; direction: ltr;
+  color: var(--accent); margin: 6px 0 12px; user-select: all; }

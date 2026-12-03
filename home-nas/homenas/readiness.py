@@ -1,0 +1,297 @@
+"""البند 82: «فحص الجاهزية» — بطاقة واحدة في أعلى «نظرة عامة»: هل الجهاز جاهز؟ ولكل مشكلة جملة حل واحدة.
+
+لا اتصال خارجي إلا عند ضغط «افحص الآن» (قاعدة البند 57)، ولا شيء في وضع «بدون إنترنت».
+يعيد استعمال الموجود: hsef-extras readiness (الشبكة، DNS، HTTPS، الساعة، الوايفاي والبلوتوث، القبضات، الصوت، USB)،
+و`system.update_info` (التحديث والتوقيع)، و`health` (SMART وRAID)، والنسخ الاحتياطي، والتفعيل، و`hwdb` (البند 83).
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import time
+from datetime import datetime, timedelta
+from email.utils import parsedate_to_datetime
+
+from flask import Blueprint, jsonify
+
+from . import hwdb
+from .core import admin_required, get_db, get_setting, log_action, paths, set_setting
+
+bp = Blueprint("readiness", __name__)
+SETTING = "readiness_last"
+
+
+def _row(key, label, state, text="", fix=""):
+    """state: ok ✅ / warn ⚠️ / bad ❌ / none ▫️ (لم يُفحص أو لا ينطبق)."""
+    return {"key": key, "label": label, "state": state, "text": text, "fix": fix if state in ("warn", "bad") else ""}
+
+
+def radio_advice(wifi: list, cabled: bool, bt: dict, rfkill: list, judged: list) -> dict:
+    """الوايفاي والبلوتوث: الحالة مع السبب والحل (يُستعمل في «فحص الجاهزية» وفي «تشخيص الأجهزة»)."""
+    bad_wifi = [j for j in judged if j["kind"] == "wifi" and j["verdict"] != "ok"]
+    blocked = lambda t: any(r.get("type") == t and (r.get("soft") or r.get("hard")) for r in rfkill or [])  # noqa: E731
+    if wifi:
+        names = "، ".join(w["name"] for w in wifi)
+        if blocked("wlan"):
+            w = ("warn", f"البطاقة {names} مقفولة", "إن كان في الجهاز مفتاح للوايفاي فشغّله، ثم أعد تشغيل الجهاز.")
+        elif any(w.get("connected") for w in wifi):
+            w = ("ok", f"متصل ({names})", "")
+        else:
+            w = ("ok", f"موجود ({names})، غير مستعمل" + (": الكابل يكفي" if cabled else ""), "")
+    elif bad_wifi:
+        j = bad_wifi[0]
+        w = (j["verdict"], f"القطعة {j['model'] or j['chip']} ({j['id']})", j["tip"])
+    elif cabled:
+        w = ("none", "لا توجد بطاقة وايفاي (لا تحتاجها مع الكابل)", "")
+    else:
+        w = ("bad", "لا توجد بطاقة وايفاي ولا كابل", f"صِل كابل الشبكة، أو اشترِ {hwdb.BUY}.")
+    adapters = (bt or {}).get("adapters") or []
+    if adapters:
+        if blocked("bluetooth"):
+            b = ("warn", "البلوتوث مقفول", "أعد تشغيل الجهاز؛ وإن بقي مقفولاً: «الشبكة والأجهزة» ← البلوتوث.")
+        elif (bt or {}).get("powered") is False:
+            b = ("warn", "البلوتوث موجود لكنه مطفأ", "شغّله من «الشبكة والأجهزة» ← البلوتوث.")
+        else:
+            b = ("ok", "يعمل", "")
+    else:
+        bad_bt = [j for j in judged if j["kind"] == "bt" and j["verdict"] != "ok"]
+        b = (bad_bt[0]["verdict"], f"القطعة {bad_bt[0]['chip']}", bad_bt[0]["tip"]) if bad_bt else \
+            ("warn", "لا يوجد بلوتوث (القبضات اللاسلكية تحتاجه)",
+             "صِل قطعة بلوتوث USB مثل TP-Link UB500، أو قطعة RTL8821CU (وايفاي + بلوتوث).")
+    return {"wifi": dict(zip(("state", "text", "fix"), w)), "bt": dict(zip(("state", "text", "fix"), b))}
+
+
+def _clock(raw: dict) -> dict:
+    https = raw.get("https") or {}
+    ntp = raw.get("ntp") or {}
+    now = float(raw.get("now") or time.time())
+    if https.get("date"):
+        try:
+            diff = now - parsedate_to_datetime(https["date"]).timestamp()
+        except (TypeError, ValueError):
+            diff = None
+        if diff is not None:
+            if abs(diff) > 300:
+                m = round(abs(diff) / 60)
+                txt = f"{m // 60} ساعة" if m >= 120 else f"{m} دقيقة"
+                return _row("clock", "الساعة", "bad", f"الساعة {'متقدمة' if diff > 0 else 'متأخرة'} {txt}",
+                            "في «الشبكة والأجهزة» ← «الوقت» فعّل الضبط التلقائي، أو اضبط التاريخ والساعة يدوياً.")
+            return _row("clock", "الساعة", "ok", "مضبوطة (مقارنة بتوقيت GitHub)" + (" · تلقائياً (NTP)" if ntp.get("synced") else ""))
+    if ntp.get("synced"):
+        return _row("clock", "الساعة", "ok", "مضبوطة تلقائياً (NTP)")
+    if ntp.get("on") is False:
+        return _row("clock", "الساعة", "warn", "الضبط التلقائي متوقف",
+                    "تأكد من التاريخ والساعة في «الشبكة والأجهزة» ← «الوقت».")
+    return _row("clock", "الساعة", "warn", "لم تتزامن بعد مع الإنترنت",
+                "إن كان التاريخ خطأ فاضبطه في «الشبكة والأجهزة» ← «الوقت».")
+
+
+def _update(raw: dict, upd: dict | None) -> dict:
+    L = "التحديث"
+    if raw.get("offline"):
+        return _row("update", L, "none", "لم يُفحص: وضع «بدون إنترنت» مفعّل")
+    if upd is None:
+        return _row("update", L, "none", "لم يُفحص: لا يصل إلى الإنترنت")
+    if (upd.get("status") or {}).get("running"):
+        return _row("update", L, "ok", "يجري التحديث الآن")
+    if upd.get("error"):
+        return _row("update", L, "warn", "تعذّر فحص التحديث", "افحص مرة أخرى بعد قليل.")
+    cur, new = upd.get("current", ""), upd.get("latest", "")
+    if upd.get("sig_blocked"):
+        return _row("update", L, "bad", f"التحديث {new} مرفوض: توقيعه ليس من HOME ANAB",
+                    "لا تفعل شيئاً: جهازك سليم، وانتظر التحديث التالي.")
+    if upd.get("available"):
+        return _row("update", L, "warn", f"يوجد تحديث {new} (الحالي {cur}) · التوقيع ✔",
+                    "لوحة التحكم ← عام ← تحديث النظام ← «حدّث الآن».")
+    sig = upd.get("signature")
+    if sig and sig != "ok":
+        return _row("update", L, "warn", f"النظام محدّث ({cur})، لكن ملف التحديث بلا توقيع صحيح", "افحص مرة أخرى لاحقاً.")
+    return _row("update", L, "ok", f"النظام محدّث ({cur})" + (" · التوقيع ✔" if sig == "ok" else ""))
+
+
+def evaluate(raw: dict | None, upd: dict | None = None, arrays=None, disks=None, du=None, backup=None, act=None) -> list[dict]:
+    """كل سطر: {key, label, state, text, fix}. raw = ناتج «hsef-extras readiness» (None خارج جهاز HOME ANAB)."""
+    rows = []
+    if raw is not None:
+        net = raw.get("net") or {}
+        off = bool(raw.get("offline"))
+        how = "وايفاي" if net.get("wifi") else "كابل"
+        if not net.get("iface"):
+            rows.append(_row("net", "الشبكة", "bad", "غير متصل بالشبكة",
+                             "صِل كابل الشبكة بالراوتر، أو اختر شبكة وايفاي في «الشبكة والأجهزة»."))
+        elif net.get("gw_ok") is False:
+            rows.append(_row("net", "الشبكة", "warn", f"{how} · {net.get('ip') or '?'} · الراوتر لا يجيب",
+                             "أطفئ الراوتر وشغّله، أو جرّب كابلاً/منفذاً آخر."))
+        else:
+            rows.append(_row("net", "الشبكة", "ok", f"{how} · {net.get('ip') or '?'}"
+                             + (" · الراوتر يجيب" if net.get("gw_ok") else "")))
+        dns, https = raw.get("dns"), raw.get("https")
+        if off:
+            rows.append(_row("dns", "DNS", "none", "لم يُفحص: وضع «بدون إنترنت» مفعّل"))
+            rows.append(_row("internet", "الإنترنت", "none", "لم يُفحص: وضع «بدون إنترنت» مفعّل"))
+        elif not dns:
+            rows.append(_row("dns", "DNS", "none", "لم يُفحص: لا شبكة"))
+            rows.append(_row("internet", "الإنترنت", "none", "لم يُفحص: لا شبكة"))
+        elif not dns.get("ok"):
+            rows.append(_row("dns", "DNS", "bad", "الشبكة تعمل لكن ترجمة الأسماء لا تعمل" + ("" if net.get("dns") else " (لا يوجد خادم DNS)"),
+                             "في «الشبكة والأجهزة» ← «عنوان السيرفر في الشبكة» اختر «تلقائي من الراوتر»، أو اكتب DNS ‏1.1.1.1."))
+            rows.append(_row("internet", "الإنترنت", "none", "لم يُفحص: DNS لا يعمل"))
+        else:
+            rows.append(_row("dns", "DNS", "ok", f"{dns.get('host')}" + (f" · {dns['ms']} ms" if dns.get("ms") is not None else "")))
+            h = https or {}
+            if h.get("ok"):
+                rows.append(_row("internet", "الإنترنت", "ok", "GitHub يجيب" + (f" · {h['ms']} ms" if h.get("ms") else "")))
+            elif h.get("cert"):
+                rows.append(_row("internet", "الإنترنت", "bad", "شهادة HTTPS مرفوضة",
+                                 "غالباً الساعة خطأ: صحّحها في «الشبكة والأجهزة» ← «الوقت»، ثم افحص مرة أخرى."))
+            else:
+                rows.append(_row("internet", "الإنترنت", "bad", "لا يصل إلى GitHub",
+                                 "تأكد أن الراوتر متصل بالإنترنت (جرّب الهاتف على الشبكة نفسها)."))
+        rows.append(_clock(raw))
+        rows.append(_row("offline", "وضع «بدون إنترنت»", "warn", "مفعّل: لا تحديثات ولا اتصال",
+                         "إن أردت التحديث: أطفئه في «الشبكة والأجهزة» ← «الوقت والعمل بدون إنترنت».") if off
+                    else _row("offline", "وضع «بدون إنترنت»", "ok", "غير مفعّل (الاتصال عند الطلب فقط)"))
+        rows.append(_update(raw, upd))
+        judged = hwdb.judge_usb(raw.get("usb") or []) + hwdb.judge_pads(raw.get("pads"))
+        adv = radio_advice(raw.get("wifi") or [], bool(net.get("iface") and not net.get("wifi")), raw.get("bt") or {},
+                           raw.get("rfkill") or [], judged)
+        rows.append(_row("wifi", "الوايفاي", **adv["wifi"]))
+        rows.append(_row("bt", "البلوتوث", **adv["bt"]))
+        hw = [j for j in judged if j["kind"] != "pad"]
+        if hw:
+            worst = "bad" if any(j["verdict"] == "bad" for j in hw) else "warn" if any(j["verdict"] == "warn" for j in hw) else "ok"
+            first = next(j for j in hw if j["verdict"] == worst)
+            rows.append(_row("hw", "القطع الموصولة (USB)", worst,
+                             "، ".join(f"{'✅' if j['verdict'] == 'ok' else '⚠️' if j['verdict'] == 'warn' else '❌'} {j['model'] or j['chip']}" for j in hw),
+                             first["tip"]))
+        p = raw.get("pads") or {}
+        bt_pads = p.get("bt") or []
+        bad_pads = [j for j in judged if j["kind"] == "pad"]
+        if bad_pads:
+            rows.append(_row("pads", "القبضات", "bad", f"«{bad_pads[0]['name']}» تعيد الاتصال ولا تصل أزرارها"
+                             + (f" ({bad_pads[0]['reconnects']} مرة)" if bad_pads[0].get("reconnects") else ""), hwdb.PAD_BAD_TIP))
+        elif p.get("generic"):
+            rows.append(_row("pads", "القبضات", "warn", "التعريف العام لأيادي سويتش مفعّل",
+                             "إن كانت يدك أصلية فأرجع تعريف نينتندو من التلفاز: الإعدادات ← يد التحكم ← تشخيص اليد."))
+        elif p.get("nintendo_failed"):
+            rows.append(_row("pads", "القبضات", "warn", "تعريف نينتندو رفض يداً (غالباً غير أصلية)", hwdb.PAD_BAD_TIP))
+        elif bt_pads:
+            rows.append(_row("pads", "القبضات", "ok", f"{len(bt_pads)} مقترنة · {sum(1 for d in bt_pads if d.get('connected'))} متصلة"))
+        else:
+            rows.append(_row("pads", "القبضات", "none", "لا توجد قبضة مقترنة"))
+        mons = raw.get("monitors") or []
+        outs = ((raw.get("audio") or {}).get("outputs")) or []
+        live = [o for o in outs if o.get("active") and o.get("plugged")]
+        if not mons:
+            rows.append(_row("audio", "صوت التلفاز", "warn", "لا يوجد تلفاز يدعم الصوت على HDMI",
+                             "تأكد أن التلفاز موصول بالـHDMI ومشغّل، ثم افحص مرة أخرى."))
+        elif not live:
+            rows.append(_row("audio", "صوت التلفاز", "bad", f"التلفاز {mons[0].get('name') or ''} موصول لكن الصوت لا يخرج منه",
+                             "في «وضع التلفاز» ← «الشاشة» اختر مخرج الصوت HDMI، ثم افحص مرة أخرى."))
+        else:
+            rows.append(_row("audio", "صوت التلفاز", "ok", f"{live[0].get('name') or 'HDMI'}" + (f" · {mons[0]['name']}" if mons[0].get("name") else "")))
+    # الأقراص
+    arrays, disks = arrays or [], disks or []
+    bad_raid = [a["name"] for a in arrays if not a.get("healthy")]
+    failed = [d["name"] for d in disks if d.get("passed") is False]
+    worn = [d["name"] for d in disks if (d.get("reallocated") or 0) > 0 or (d.get("pending") or 0) > 0]
+    pct = int(du.used * 100 / du.total) if du and du.total else None
+    if bad_raid or failed:
+        rows.append(_row("disks", "الأقراص", "bad", "، ".join([f"RAID {x} متدهور" for x in bad_raid] + [f"القرص {x} يوشك على التعطّل" for x in failed]),
+                         "انسخ بياناتك احتياطياً الآن واستبدل القرص المعطّل («إدارة التخزين»)."))
+    elif worn:
+        rows.append(_row("disks", "الأقراص", "warn", f"علامات تلف على {'، '.join(worn)}", "راقب القرص وتأكد أن النسخ الاحتياطي يعمل."))
+    elif pct is not None and pct > 90:
+        rows.append(_row("disks", "الأقراص", "warn", f"المساحة أوشكت على الامتلاء ({pct}%)",
+                         "احذف ما لا تحتاجه («ماذا يشغل المساحة؟»)، أو أضف قرصاً."))
+    else:
+        parts = [f"{len(disks)} {'قرص' if len(disks) == 1 else 'أقراص'}"] if disks else []
+        if any(d.get("smart") for d in disks):
+            parts.append("SMART سليم")
+        if arrays:
+            parts.append("RAID سليم")
+        if pct is not None:
+            parts.append(f"المستعمل {pct}%")
+        rows.append(_row("disks", "الأقراص", "ok", " · ".join(parts) or "سليمة"))
+    # النسخ الاحتياطي
+    b = backup or {}
+    if not b.get("enabled"):
+        rows.append(_row("backup", "النسخ الاحتياطي", "warn", "غير مضبوط",
+                         "في «النسخ الاحتياطي» اختر قرص USB وفعّل النسخ اليومي."))
+    elif b.get("last") and not b["last"].get("ok"):
+        rows.append(_row("backup", "النسخ الاحتياطي", "bad", "فشل آخر نسخ", "تأكد أن قرص النسخ موصول، ثم «انسخ الآن» في «النسخ الاحتياطي»."))
+    elif not b.get("last_success") or datetime.fromisoformat(b["last_success"]) < datetime.now() - timedelta(days=3):
+        rows.append(_row("backup", "النسخ الاحتياطي", "warn", "لا نسخة ناجحة منذ أكثر من 3 أيام" if b.get("last_success") else "مضبوط، ولا توجد نسخة بعد",
+                         "صِل قرص النسخ واضغط «انسخ الآن» في «النسخ الاحتياطي»."))
+    else:
+        rows.append(_row("backup", "النسخ الاحتياطي", "ok", f"آخر نسخة ناجحة: {b['last_success'][:16].replace('T', ' ')}"))
+    # التفعيل
+    a = act or {}
+    st = a.get("state")
+    if st == "free":
+        rows.append(_row("activation", "التفعيل", "ok", "مفعّل"))
+    elif st == "active":
+        rows.append(_row("activation", "التفعيل", "warn" if a.get("warn") else "ok", f"مفعّل · باقي {a.get('days_left')} يوماً",
+                         "جدّد قبل الانتهاء من «التفعيل»."))
+    elif st == "trial":
+        rows.append(_row("activation", "التفعيل", "warn", f"تجربة: باقي {a.get('days_left')} يوماً",
+                         "أرسل رقم الجهاز للبائع من «التفعيل» لتحصل على كود."))
+    elif st == "expired":
+        rows.append(_row("activation", "التفعيل", "bad", "منتهٍ: توقفت التحديثات", "أرسل رقم الجهاز للبائع من «التفعيل» لتحصل على كود جديد."))
+    else:
+        rows.append(_row("activation", "التفعيل", "none", "—"))
+    return rows
+
+
+# ------------------------------------------------------------------ الواجهة البرمجية
+def _raw():
+    from .sysadmin import available, helper
+    return helper("readiness", timeout=90, as_json=True) if available() else None
+
+
+def _update_info():
+    from .system import update_info
+    return update_info()
+
+
+def run() -> dict:
+    from . import activation, health
+    from .backup import backup_engine
+    db = get_db()
+    raw = _raw()
+    upd = None
+    if raw is not None and not raw.get("offline") and (raw.get("https") or {}).get("ok"):
+        try:
+            upd = _update_info()
+        except Exception as e:  # noqa: BLE001
+            upd = {"error": str(e)}
+    try:
+        du = shutil.disk_usage(paths().data)
+    except OSError:
+        du = None
+    rows = evaluate(raw, upd, health.raid_arrays(), health.smart_disks(force=True), du,
+                    backup_engine().settings(db), activation.status(db))
+    out = {"t": datetime.now().isoformat(timespec="seconds"), "rows": rows, "appliance": raw is not None,
+           "bad": sum(r["state"] == "bad" for r in rows), "warn": sum(r["state"] == "warn" for r in rows)}
+    set_setting(SETTING, json.dumps(out, ensure_ascii=False))
+    get_db().commit()
+    return out
+
+
+@bp.get("/api/admin/readiness")
+@admin_required
+def api_last():
+    """آخر نتيجة محفوظة (بلا فحص جديد وبلا أي اتصال)؛ last = null ← لم يُفحص الجهاز بعد (دعوة «افحص جاهزية الجهاز»)."""
+    try:
+        last = json.loads(get_setting(SETTING) or "null")
+    except ValueError:
+        last = None
+    return jsonify(last=last)
+
+
+@bp.post("/api/admin/readiness")
+@admin_required
+def api_run():
+    out = run()
+    log_action("فحص الجاهزية", f"{out['bad']} ❌ · {out['warn']} ⚠️")
+    return jsonify(out)
