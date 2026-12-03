@@ -86,6 +86,10 @@ function bootCard() {
   return c;
 }
 
+// البند 83: حكم القطعة (من قاعدة المعرفة في homenas/hwdb.py)، وسبب وحل الوايفاي والبلوتوث
+const VERDICT = { ok: '✅', warn: '⚠️', bad: '❌' };
+const advice = (a) => (a && a.fix ? `<div class="small" style="margin:2px 0 4px">${a.state === 'bad' ? '❌' : '⚠️'} ${esc(a.text)} — <b>${esc(a.fix)}</b></div>` : '');
+
 // ------------------------------------------------------------------ تشخيص الأجهزة
 // لماذا لا يعمل الوايفاي أو البلوتوث أو صوت التلفاز؟ صورة واحدة (لقطة شاشة) تكفي لمعرفة السبب
 function diagCard() {
@@ -106,8 +110,10 @@ function diagCard() {
     const nodrv = r.usb.filter((u) => !u.drivers.length);
     const outs = (r.audio && r.audio.outputs) || [];
     box.innerHTML = `
-      <div>${ok(wl.length)} <b>الوايفاي:</b> ${wl.length ? wl.map((n) => `<span class="ltr">${esc(n.name)}</span> (${esc(n.state)})`).join('، ') : 'لا توجد بطاقة'}</div>
-      <div>${ok(r.bt.length)} <b>البلوتوث:</b> ${r.bt.length ? esc(r.bt.join('، ')) : 'لا يوجد'}</div>
+      <div>${ok(wl.length)} <b>الوايفاي:</b> ${wl.length ? wl.map((n) => `<span class="ltr">${esc(n.name)}</span> (${esc(n.state)})`).join('، ') : 'لا توجد بطاقة'}${advice(r.advice && r.advice.wifi)}</div>
+      <div>${ok(r.bt.length)} <b>البلوتوث:</b> ${r.bt.length ? esc(r.bt.join('، ')) : 'لا يوجد'}${advice(r.advice && r.advice.bt)}</div>
+      ${(r.known || []).map((k) => `<div class="hw-known ${k.verdict}">${VERDICT[k.verdict]} <b>${esc(k.model || k.name || k.chip)}</b>
+        <span class="muted small">${esc(k.chip)}${k.id ? ` · <span class="ltr" translate="no">${esc(k.id)}</span>` : ''}</span><div class="small">${esc(k.tip)}</div></div>`).join('')}
       ${r.rfkill.filter((x) => x.soft || x.hard).map((x) => `<div>⚠️ ${esc(x.type)} <span class="ltr">${esc(x.name)}</span> مقفول ${x.hard ? '(بمفتاح في الجهاز)' : '(برمجياً)'}</div>`).join('')}
       ${cd.length ? `<div>⚠️ <b>بطاقة USB تظهر كقرص تعريفات</b> (<span class="ltr">${cd.map((u) => esc(u.id)).join(', ')}</span>): ${r.modeswitch ? 'أخرجها وأدخلها مرة أخرى.' : 'تحتاج أداة التحويل: حدّث النظام ثم أعد إدخالها.'}</div>` : ''}
       <div>${ok(r.monitors.length)} <b>الشاشة على منفذ الصوت (HDMI/DP):</b> ${r.monitors.length ? r.monitors.map((m) => `${esc(m.name || 'شاشة')} <span class="ltr">(${esc(m.card)} ${esc(m.pin)})</span>`).join('، ') : 'لم تُكتشف شاشة تدعم الصوت'}</div>

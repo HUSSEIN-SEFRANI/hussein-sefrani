@@ -567,16 +567,7 @@ def hw_diag():
         return
     out = {"usb": [], "net": [], "bt": [], "rfkill": [], "sound": "", "monitors": [], "audio": None, "firmware": [],
            "modeswitch": bool(shutil.which("usb_modeswitch"))}
-    for d in sorted(Path("/sys/bus/usb/devices").glob("*")):
-        try:
-            vid, pid = (d / "idVendor").read_text().strip(), (d / "idProduct").read_text().strip()
-        except OSError:
-            continue
-        if vid == "1d6b":   # موزّعات USB داخلية
-            continue
-        rd = lambda n: (d / n).read_text().strip() if (d / n).exists() else ""
-        drivers = sorted({(i / "driver").resolve().name for i in d.glob(d.name + ":*") if (i / "driver").exists()})
-        out["usb"].append({"id": f"{vid}:{pid}", "name": " ".join(x for x in (rd("manufacturer"), rd("product")) if x), "drivers": drivers})
+    out["usb"] = usb_list()
     out["net"] = [{"name": l.get("ifname"), "state": l.get("operstate"), "wireless": str(l.get("ifname", "")).startswith("wl")}
                   for l in jrun(["ip", "-j", "link"]) if l.get("ifname") != "lo" and not str(l.get("ifname", "")).startswith(("docker", "veth", "br-"))]
     try:
@@ -593,19 +584,7 @@ def hw_diag():
         out["sound"] = Path("/proc/asound/cards").read_text().strip()
     except OSError:
         pass
-    for eld in sorted(Path("/proc/asound").glob("card*/eld#*")):   # أي منفذ HDMI/DP عليه شاشة فعلاً
-        try:
-            txt = eld.read_text()
-        except OSError:
-            continue
-        if _re.search(r"monitor_present\s+1", txt):
-            name = (_re.search(r"monitor_name\s+(.*)", txt) or [None, ""])[1].strip()
-            out["monitors"].append({"card": eld.parent.name, "pin": eld.name, "name": name})
-    try:
-        r = subprocess.run([sys.argv[0], "tv-audio-status"], capture_output=True, text=True, timeout=20)
-        out["audio"] = json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
-    except Exception:
-        pass
+    out["monitors"], out["audio"] = monitors_list(), audio_outputs()
     try:
         log = subprocess.run(["journalctl", "-k", "-b", "--no-pager", "-o", "cat"], capture_output=True, text=True, timeout=20).stdout
         out["firmware"] = [l for l in log.splitlines() if _re.search(r"firmware|bluetooth: hci|rtw|mt7|iwlwifi|ath|brcm", l, _re.I)
@@ -616,7 +595,46 @@ def hw_diag():
     out["sof_missing"] = any("sof" in l.lower() for l in out["firmware"]) and "no soundcards" in out["sound"]
     out["missing"] = fw_missing()
     out.update(gpu=pci_list("03"), vaapi=vaapi_info(), nodriver=[x for x in pci_list("02", "03") if not x["driver"]], cameras=cameras())
+    out["pads"] = pads_state()   # البند 83: حكم القبضات (التعريف العام وفشل تعريف نينتندو)
     print(json.dumps(out, ensure_ascii=False))
+
+
+def usb_list() -> list:
+    """أجهزة USB: المعرّف vid:pid والاسم والتعريفات التي أخذتها (بلا الموزّعات الداخلية)."""
+    out = []
+    for d in sorted(Path("/sys/bus/usb/devices").glob("*")):
+        try:
+            vid, pid = (d / "idVendor").read_text().strip(), (d / "idProduct").read_text().strip()
+        except OSError:
+            continue
+        if vid == "1d6b":   # موزّعات USB داخلية
+            continue
+        rd = lambda n: (d / n).read_text().strip() if (d / n).exists() else ""
+        drivers = sorted({(i / "driver").resolve().name for i in d.glob(d.name + ":*") if (i / "driver").exists()})
+        out.append({"id": f"{vid}:{pid}", "name": " ".join(x for x in (rd("manufacturer"), rd("product")) if x), "drivers": drivers})
+    return out
+
+
+def monitors_list() -> list:
+    """أي منفذ HDMI/DP عليه شاشة فعلاً (ELD)."""
+    out = []
+    for eld in sorted(Path("/proc/asound").glob("card*/eld#*")):
+        try:
+            txt = eld.read_text()
+        except OSError:
+            continue
+        if _re.search(r"monitor_present\s+1", txt):
+            name = (_re.search(r"monitor_name\s+(.*)", txt) or [None, ""])[1].strip()
+            out.append({"card": eld.parent.name, "pin": eld.name, "name": name})
+    return out
+
+
+def audio_outputs():
+    try:
+        r = subprocess.run([sys.argv[0], "tv-audio-status"], capture_output=True, text=True, timeout=20)
+        return json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
+    except Exception:
+        return None
 
 
 # البند 8: كرت الشاشة وتسريع الفيديو (VA-API)، وأجهزة PCI بلا تعريف (وايفاي 6/7 الحديث، كروت الشبكة)، والكاميرات
@@ -2466,6 +2484,122 @@ def pad_diag():
                       "generic": PAD_GENERIC.exists(), "nintendo_failed": nintendo_failed()}))
 
 
+def pads_state() -> dict:
+    """البند 83: القبضات المقترنة والمتصلة، وكم مرة اتصلت كل واحدة منذ التشغيل (إعادة اتصال متكررة = يد لا تعمل)،
+    والتعريف العام لأيادي سويتش، وفشل تعريف نينتندو."""
+    if FAKE:
+        return {"bt": [{"mac": "AA:BB:CC:DD:EE:FF", "name": "DualSense Wireless Controller", "paired": True, "connected": True}],
+                "inputs": {"DualSense Wireless Controller": 1}, "generic": False, "nintendo_failed": False}
+    out = {"bt": [], "inputs": {}, "generic": PAD_GENERIC.exists(), "nintendo_failed": nintendo_failed()}
+    if shutil.which("bluetoothctl") and any(Path("/sys/class/bluetooth").glob("hci*")):
+        try:
+            for d in bt_devices():
+                if d.get("paired") and is_pad(d):
+                    out["bt"].append({"mac": d["mac"], "name": d.get("name") or "", "paired": True, "connected": bool(d.get("connected"))})
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    try:   # كل اتصال بلوتوث ليد = سطر «input: <الاسم> as …/uhid/…» في سجل النواة
+        k = subprocess.run(["journalctl", "-k", "-b", "--no-pager", "-o", "cat"], capture_output=True, text=True, timeout=20).stdout
+        for m in _re.finditer(r"^input: (.+?) as \S*uhid", k, _re.M):
+            if PAD_NAME.search(m.group(1)):
+                out["inputs"][m.group(1)] = out["inputs"].get(m.group(1), 0) + 1
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return out
+
+
+# ----------------------------------------------------------------------------- البند 82: فحص الجاهزية
+READY_HOST = "raw.githubusercontent.com"
+FAKE_READY = {"offline": False, "net": {"iface": "enp1s0", "wifi": False, "ip": "192.168.1.25", "gateway": "192.168.1.1", "gw_ok": True,
+                                        "dns": ["192.168.1.1"]},
+              "dns": {"ok": True, "host": READY_HOST, "ms": 12}, "https": {"ok": True, "status": 200, "date": None, "ms": 180},
+              "ntp": {"on": True, "synced": True}, "now": None,
+              "wifi": [], "rfkill": [], "bt": {"adapters": ["hci0"], "powered": True},
+              "usb": [{"id": "2357:0604", "name": "Realtek Bluetooth Radio", "drivers": ["btusb"]}],
+              "pads": None, "monitors": [{"card": "card0", "pin": "eld#2.0", "name": "TV"}],
+              "audio": {"outputs": [{"name": "HDMI (التلفاز)", "active": True, "plugged": True}]}}
+
+
+def readiness():
+    """البند 82: كل ما يحتاجه «فحص الجاهزية» في لوحة التحكم. يعمل فقط عند ضغط «افحص الآن».
+    الاتصال الخارجي الوحيد: ترجمة اسم واحد (DNS) وطلب HTTPS واحد إلى GitHub، ولا شيء منهما في وضع «بدون إنترنت»."""
+    if FAKE:
+        f = os.environ.get("HSEF_READY_FAKE")   # للاختبار: حالة جهاز من ملف
+        d = json.loads(Path(f).read_text()) if f else dict(FAKE_READY)
+        d["now"] = d.get("now") or _time.time()
+        if d.get("pads") is None:
+            d["pads"] = pads_state()
+        print(json.dumps(d, ensure_ascii=False))
+        return
+    import socket
+    import threading
+    out = {"offline": OFFLINE_FLAG.exists(), "now": _time.time()}
+    r0 = next(iter(jrun(["ip", "-j", "-4", "route", "show", "default"])), {})
+    dev, gw = r0.get("dev"), r0.get("gateway")
+    try:
+        dns = [l.split()[1] for l in Path("/etc/resolv.conf").read_text().splitlines() if l.startswith("nameserver")]
+    except OSError:
+        dns = []
+    gw_ok = None
+    if dev and gw:   # الراوتر يجيب؟ (ARP: يعمل حتى لو منع الراوتر ping، وبلا حزمة إضافية)
+        gw_ok = bool(arp_probe(dev, gw)) if not dev.startswith(("tailscale", "docker")) else None
+    out["net"] = {"iface": dev, "wifi": bool(dev and dev.startswith("wl")), "ip": iface_ipv4(dev) if dev else None,
+                  "gateway": gw, "gw_ok": gw_ok, "dns": dns}
+    if not out["offline"] and dev:
+        res = {}
+
+        def look():
+            t0 = _time.time()
+            try:
+                socket.getaddrinfo(READY_HOST, 443, proto=socket.IPPROTO_TCP)
+                res.update(ok=True, ms=int((_time.time() - t0) * 1000))
+            except OSError as e:
+                res.update(ok=False, error=str(e)[:120])
+        th = threading.Thread(target=look, daemon=True)
+        th.start()
+        th.join(8)
+        out["dns"] = {"host": READY_HOST, **(res or {"ok": False, "error": "timeout"})}
+        if out["dns"]["ok"]:
+            import urllib.request
+            t0 = _time.time()
+            try:
+                req = urllib.request.Request("https://github.com/", method="HEAD", headers={"User-Agent": "hsef-update"})
+                with urllib.request.urlopen(req, timeout=12) as r:
+                    out["https"] = {"ok": True, "status": r.status, "date": r.headers.get("Date"), "ms": int((_time.time() - t0) * 1000)}
+            except Exception as e:   # noqa: BLE001
+                hd = getattr(e, "headers", None)
+                code = getattr(e, "code", None)
+                out["https"] = {"ok": bool(code), "status": code, "date": hd.get("Date") if hd else None, "error": str(e)[:160],
+                                "cert": "CERTIFICATE_VERIFY_FAILED" in str(e) or "certificate" in str(e).lower()}
+    try:
+        show = subprocess.run(["timedatectl", "show", "-p", "NTP", "-p", "NTPSynchronized"], capture_output=True, text=True, timeout=10).stdout
+        out["ntp"] = {"on": "NTP=yes" in show, "synced": "NTPSynchronized=yes" in show}
+    except (OSError, subprocess.TimeoutExpired):
+        out["ntp"] = {"on": None, "synced": None}
+    links = {l.get("ifname"): l for l in jrun(["ip", "-j", "link"])}
+    out["wifi"] = [{"name": n, "state": (links.get(n) or {}).get("operstate"), "usb": is_usb_iface(n),
+                    "connected": n == dev or bool(iface_ipv4(n))} for n in wifi_ifaces()]
+    out["rfkill"] = []
+    for r in sorted(Path("/sys/class/rfkill").glob("rfkill*")):
+        try:
+            out["rfkill"].append({"type": (r / "type").read_text().strip(), "soft": (r / "soft").read_text().strip() == "1",
+                                  "hard": (r / "hard").read_text().strip() == "1"})
+        except OSError:
+            pass
+    hci = sorted(x.name for x in Path("/sys/class/bluetooth").glob("hci*")) if Path("/sys/class/bluetooth").exists() else []
+    powered = None
+    if hci and shutil.which("bluetoothctl"):
+        try:
+            powered = "Powered: yes" in subprocess.run(["bluetoothctl", "show"], capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    out["bt"] = {"adapters": hci, "powered": powered}
+    out["usb"] = usb_list()
+    out["pads"] = pads_state()
+    out["monitors"], out["audio"] = monitors_list(), audio_outputs()
+    print(json.dumps(out, ensure_ascii=False))
+
+
 def bt_disconnect(mac: str):
     """البند 73: فصل يد واحدة (تنطفئ وتبقى مقترنة، وزر PS يعيدها)."""
     if not MAC_RE.match(mac):
@@ -3393,6 +3527,8 @@ def main():
         pad_diag()
     elif a == ["hw-diag"]:
         hw_diag()
+    elif a == ["readiness"]:
+        readiness()
     elif len(a) == 2 and a[0] == "cec-set" and a[1] in ("on", "off"):
         cec_set(a[1] == "on")
     elif len(a) == 2 and a[0] == "host-set":
