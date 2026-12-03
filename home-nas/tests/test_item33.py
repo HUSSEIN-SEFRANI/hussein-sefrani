@@ -38,7 +38,8 @@ with c.session_transaction() as s: s["uid"] = 1; s["pwv"] = db.execute("SELECT p
 d = c.get("/api/admin/net/diag").get_json()
 p0 = (d.get("ports") or [{}])[0]
 res.append(ok(d["available"] and p0.get("iface") == "enp1s0" and p0.get("downs") == 3 and p0.get("driver") == "r8169", f"الفحص: المنفذ والكرت وعدد الانقطاعات ({p0})"))
-res.append(ok("Link is Down" in " ".join(d.get("log", [])), "رسائل النظام عن الانقطاع"))
+import json as _json
+res.append(ok("Link is Down" in _json.dumps(d.get("log", [])), "رسائل النظام عن الانقطاع"))
 js = (APP / "static/js/apps/device.js").read_text(encoding="utf-8")
 res.append(ok("p.appendChild(cableCard());" in js and "/api/admin/net/diag" in js, "بطاقة «فحص الكابل» في «الشبكة والأجهزة»"))
 res.append(ok(subprocess.run(["node", "--check", str(APP / "static/js/apps/device.js")]).returncode == 0, "device.js سليم"))
