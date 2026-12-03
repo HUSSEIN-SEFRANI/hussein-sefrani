@@ -180,6 +180,7 @@ const SECTIONS = [
     { id: 'hostname', label: 'اسم الجهاز', admin: true, keys: 'hsef local اسم الشبكة اسم السيرفر اسم الجهاز ويندوز netbios عنوان جهازين' },
     { id: 'network', label: 'قرص الشبكة والتلفاز الذكي', keys: 'SMB DLNA ويندوز سامبا ماك قرص الشبكة التلفاز الذكي' }] },
   { id: 'remote', label: 'من خارج المنزل', icon: 'shield', admin: true, keys: 'إنترنت وصول بعيد tailscale البيت' },
+  { id: 'support', label: 'مساعدة عن بُعد', icon: 'phone', admin: true, keys: 'دعم مساعدة عن بعد صديق مشكلة رمز مفتاح tailscale' },
   { id: 'activation', label: 'التفعيل', icon: 'key', admin: true, keys: 'كود رقم الجهاز تجربة' },
   { id: 'transfer', label: 'التصدير والاستيراد وإعادة الضبط', icon: 'refresh', admin: true, keys: 'تصدير استيراد نقل جهاز جديد ملف anab إعادة ضبط المصنع مسح بداية جديدة' },
   { id: 'storage', label: 'إدارة التخزين', icon: 'hdd', admin: true, keys: 'قرص اقراص هارد RAID مرآة مساحة ممتلئ SMART صحة حرارة سلة' },
@@ -933,6 +934,63 @@ const CP = {
       act('[data-x=logout]', async () => { if (await confirmBox('فصل السيرفر عن Tailscale؟ لن تصل إليه من خارج البيت حتى تسجل الدخول مجدداً.', { danger: true, ok: 'فصل' }) && await guard(() => api.post('/api/remote/logout'))) draw(); });
       const hs = $('[name=https]', box);
       if (hs) hs.onchange = async () => { toast('لحظة…'); await guard(() => api.post('/api/remote/https', { on: hs.checked })); draw(); };
+    };
+    draw();
+  },
+
+  // البند 81: المساعدة عن بعد (مفتاح دعوة من Tailscale ← «ابدأ» ← رمز من 6 أرقام)
+  async support(sc) {
+    const p = section(sc, 'مساعدة عن بُعد', 'عند مشكلة: من يساعدك يفتح لوحة تحكم هذا الجهاز من بيته، بإذنك ولمدة محدودة. لا شيء يعمل قبل أن تضغط «ابدأ»، ولا يبقى أي باب مفتوح بعد الجلسة.');
+    const box = h('<div></div>'); p.appendChild(box);
+    let timer = null;
+    const left = (s) => { const m = Math.ceil(s / 60); return m >= 60 ? `${Math.floor(m / 60)} س ${m % 60} د` : `${m} د`; };
+    const draw = async () => {
+      clearTimeout(timer);
+      const r = await api.get('/api/support').catch(() => null);
+      if (!r || !document.body.contains(box)) return;
+      dispatchEvent(new CustomEvent('nas-support', { detail: r }));
+      if (!r.available && !r.active) {
+        box.innerHTML = `<div class="card"><p>${icon('info')} هذه الميزة متاحة على جهاز HOME ANAB المخصص (المثبّت من ملف ISO).</p></div>`; return;
+      }
+      if (r.active && r.state === 'starting') {
+        box.innerHTML = `<div class="card"><p><span class="badge accent">جارٍ فتح الجلسة…</span> في المرة الأولى يُنزَّل Tailscale (يحتاج إنترنت، دقيقة أو دقيقتان).</p>
+          <button class="btn danger ghost" data-x="stop">${icon('x')} إلغاء</button></div>`;
+        timer = setTimeout(draw, 2500);
+      } else if (r.active) {
+        const url = r.address ? `http://${r.address}/support` : '';
+        box.innerHTML = `<div class="card sup-on"><h4>${icon('check')} جلسة مساعدة مفتوحة الآن</h4>
+          ${r.support ? `<p>أنت داخل جلسة المساعدة عن بعد لحساب <b translate="no">${esc(r.by || '')}</b>. كل ما تفعله يُكتب في سجل النشاط مع «(دعم عن بعد)».</p>`
+            : `<p>اقرأ هذا الرمز لمن يساعدك (بالهاتف أو الواتساب):</p>
+          <div class="sup-code" translate="no">${esc(r.code || '')}</div>`}
+          <dl class="kv"><dt>العنوان لمن يساعدك</dt><dd class="ltr">${url ? `<span class="code">${esc(url)}</span>` : '—'}</dd>
+            <dt>الحساب</dt><dd translate="no">${esc(r.by || '—')}</dd>
+            <dt>تنتهي وحدها بعد</dt><dd>${left(r.remaining)}</dd>
+            <dt>متصل الآن</dt><dd>${r.connected ? 'نعم' : 'لا أحد بعد'}</dd></dl>
+          <p class="muted small">من يساعدك يرى ويغيّر كل شيء في الجهاز بحسابك (الإعدادات والملفات) حتى نهاية الجلسة.</p>
+          <button class="btn danger" data-x="stop">${icon('x')} إنهاء الجلسة الآن</button></div>`;
+        timer = setTimeout(draw, 15000);
+      } else {
+        box.innerHTML = `${r.state === 'error' && r.error ? `<p class="alert err small">${esc(r.error)}</p>` : ''}
+          <div class="card" style="max-width:640px"><h4>${icon('phone')} ابدأ جلسة مساعدة</h4><ol class="steps">
+            <li>من يساعدك يرسل لك <b>مفتاح دعوة</b> (بالواتساب مثلاً): نص طويل يبدأ بـ <span class="code ltr">tskey-</span></li>
+            <li>الصقه هنا واضغط <b>«ابدأ»</b>.</li>
+            <li>يظهر لك <b>رمز من 6 أرقام</b>: اقرأه له.</li></ol>
+            <textarea class="field ltr" name="key" rows="2" placeholder="tskey-auth-…" autocomplete="off" spellcheck="false" style="width:100%;font-family:monospace"></textarea>
+            <p class="muted small">تنتهي الجلسة وحدها بعد ساعتين، أو قبلها بزر «إنهاء». من يساعدك يرى كل شيء في الجهاز بحسابك (الإعدادات والملفات)، وكل ما يفعله يُكتب في «سجل النشاط». لا تبدأ جلسة لشخص لا تثق به.</p>
+            <button class="btn primary" data-x="start">${icon('check')} ابدأ</button></div>`;
+      }
+      const act = (sel, fn) => { const b = $(sel, box); if (b) b.onclick = fn; };
+      act('[data-x=start]', async () => {
+        const key = $('[name=key]', box).value.trim();
+        if (!key) { toast('الصق مفتاح الدعوة أولاً', 'err'); return; }
+        if (await guard(() => api.post('/api/support/start', { key }))) draw();
+      });
+      act('[data-x=stop]', async () => {
+        if (await confirmBox('إنهاء جلسة المساعدة الآن؟ يُقطع اتصال من يساعدك فوراً.', { danger: true, ok: 'إنهاء' }) && await guard(() => api.post('/api/support/stop'))) {
+          if (ME.support) { location.href = '/login'; return; }
+          draw();
+        }
+      });
     };
     draw();
   },

@@ -710,3 +710,12 @@ pre.applog.big { max-height: 60vh; font-size: 12px; }
 .us-disk { height: 12px; border-radius: 6px; background: var(--surface-3); overflow: hidden; }
 .us-disk i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #6366f1, #ec4899); border-radius: 6px; transition: width .9s cubic-bezier(.2,.8,.2,1); }
 .grown .us-disk i { width: var(--w); }
+
+/* البند 81: المساعدة عن بعد */
+#support-bar { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 9000; display: flex; align-items: center; gap: 10px;
+  max-width: calc(100vw - 32px); flex-wrap: wrap; justify-content: center; padding: 8px 14px; border-radius: 14px;
+  background: #b45309; color: #fff; box-shadow: var(--shadow); font-size: 14px; }
+#support-bar svg { width: 18px; height: 18px; }
+#support-bar .sb-info { font-variant-numeric: tabular-nums; direction: rtl; }
+.sup-code { font: 700 44px/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 10px; text-align: center; direction: ltr;
+  color: var(--accent); margin: 6px 0 12px; user-select: all; }
