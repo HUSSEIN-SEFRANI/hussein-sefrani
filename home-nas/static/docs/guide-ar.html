@@ -1,0 +1,139 @@
+<!doctype html>
+<!-- البند 84: دليل الاستخدام المطبوع (صفحتان A4). يُبنى PDF منه بـ tools/build-guide.sh
+     الصور من نظام تجريبي (بلا بيانات عائلة حقيقية). لا تكتب هنا رقم هاتف ولا بريداً. -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>دليل HOME ANAB</title>
+<style>
+@font-face { font-family: "Cairo"; src: url("../fonts/cairo-ar.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; font-weight: 200 1000; }
+@font-face { font-family: "Cairo"; src: url("../fonts/cairo-lat.woff2") format("woff2"); unicode-range: U+0000-024F, U+2000-206F, U+2190-21FF; font-weight: 200 1000; }
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #fff; color: #1f2937; }
+body { font-family: "Cairo", sans-serif; font-size: 11.8pt; line-height: 1.45; }
+.page { width: 210mm; height: 297mm; padding: 10mm 12mm 8mm; position: relative; overflow: hidden; page-break-after: always; display: flex; flex-direction: column; }
+.page:last-child { page-break-after: auto; }
+header { display: flex; align-items: center; gap: 12px; border-bottom: 3px solid #15803d; padding-bottom: 6px; margin-bottom: 8px; }
+header img { height: 46px; }
+header .t { flex: 1; }
+header h1 { margin: 0; font-size: 22pt; line-height: 1.2; color: #14532d; }
+header p { margin: 0; color: #4b5563; font-size: 11pt; }
+.pg { position: absolute; bottom: 5mm; left: 13mm; font-size: 9pt; color: #9ca3af; }
+h2 { margin: 6px 0 2px; font-size: 14.5pt; color: #fff; background: #15803d; border-radius: 8px; padding: 1px 12px; display: flex; gap: 10px; align-items: center; }
+h2 .n { background: #fff; color: #15803d; border-radius: 50%; width: 26px; height: 26px; display: inline-grid; place-items: center; font-size: 13pt; flex: none; }
+ol, ul { margin: 2px 0 4px; padding-inline-start: 22px; }
+li { margin: 1px 0; }
+p { margin: 3px 0; }
+b { color: #111827; }
+.path { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; padding: 0 6px; font-weight: 700; color: #065f46; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.ltr { direction: ltr; unicode-bidi: isolate; font-family: "Cairo", sans-serif; }
+.warn { background: #fef3c7; border: 2px solid #f59e0b; border-radius: 10px; padding: 4px 12px; margin: 5px 0; font-weight: 700; }
+.tip { background: #eff6ff; border-inline-start: 5px solid #3b82f6; border-radius: 6px; padding: 3px 10px; margin: 4px 0; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.yes, .no { border-radius: 10px; padding: 4px 10px 6px; }
+.yes { background: #f0fdf4; border: 2px solid #22c55e; }
+.no { background: #fef2f2; border: 2px solid #ef4444; }
+.yes h3, .no h3 { margin: 0 0 2px; font-size: 13pt; }
+.yes h3 { color: #15803d; } .no h3 { color: #b91c1c; }
+.yes ul, .no ul { padding-inline-start: 18px; margin: 0; }
+figure { margin: 4px 0; text-align: center; }
+figure img { width: 100%; border-radius: 8px; border: 1px solid #d1d5db; display: block; }
+figcaption { font-size: 10pt; color: #6b7280; }
+.addr { font-size: 16pt; font-weight: 800; color: #14532d; }
+.contact { margin-top: auto; margin-bottom: 5mm; border: 2.5px dashed #15803d; border-radius: 12px; padding: 8px 14px; font-size: 14pt; }
+.contact .line { display: block; border-bottom: 2px dotted #6b7280; height: 30px; margin-top: 4px; }
+.files { display: flex; gap: 10px; justify-content: center; margin: 3px 0; }
+.files span { border: 2px solid #15803d; border-radius: 8px; padding: 0 10px; font-weight: 700; direction: ltr; }
+</style>
+</head>
+<body>
+
+<!-- ===================== الصفحة 1 ===================== -->
+<section class="page">
+  <header>
+    <img src="img/logo.svg" alt="HOME ANAB">
+    <div class="t"><h1>دليل الاستخدام السريع</h1><p>سيرفر العائلة في بيتك: الصور والملفات والتلفاز، بلا إنترنت وبلا اشتراك.</p></div>
+  </header>
+
+  <h2><span class="n">1</span> التنصيب (مرة واحدة)</h2>
+  <p><b>تحتاج:</b> كمبيوتراً صغيراً 64-بت، وفلاشة USB 8 جيغا أو أكثر، وكابل شبكة إلى الراوتر، وكابل HDMI إلى التلفاز.</p>
+  <div class="warn">⚠️ التنصيب يمسح القرص الداخلي للكمبيوتر كاملاً.</div>
+  <ol>
+    <li>حمّل ملف <b class="ltr">.iso</b> من صفحة آخر إصدار: <span class="ltr">github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases/latest</span></li>
+    <li>اكتبه على الفلاشة ببرنامج <b class="ltr">balenaEtcher</b> أو <b class="ltr">Rufus</b> (اختر <b class="ltr">DD Image</b> إن سُئلت).</li>
+    <li>شغّل الكمبيوتر من الفلاشة (غالباً زر <b class="ltr">F12</b> أو <b class="ltr">F9</b> عند التشغيل). تظهر «أهلاً بك في HOME ANAB».</li>
+    <li>اتبع الشاشات: <span class="path">اللغة ← الشبكة ← القرص ← اسم الجهاز على الشبكة</span> ثم «امسح القرص وابدأ التثبيت». يأخذ من 5 إلى 15 دقيقة، و«يمكنك ترك الجهاز الآن، سيكمل وحده».</li>
+    <li>عند «تم التثبيت بنجاح!» اكتب العنوان الظاهر، واسحب الفلاشة، ثم «إعادة التشغيل الآن».</li>
+  </ol>
+  <div class="tip">إن ظهر «توقف التثبيت»: صوّر الشاشة وأرسلها لصاحب الجهاز.</div>
+
+  <h2><span class="n">2</span> أول تشغيل</h2>
+  <ol>
+    <li>من هاتفك أو كمبيوترك (على شبكة البيت نفسها) افتح: <span class="addr ltr">http://اسم-الجهاز.local</span> أو العنوان الرقمي الظاهر (مثل <span class="ltr">http://192.168.1.50</span>).</li>
+    <li>«أنشئ حساب المدير»: اسم مستخدم بأحرف إنجليزية، وكلمة مرور من 6 أحرف على الأقل. <b>احفظها جيداً.</b></li>
+    <li><b>التفعيل:</b> «تجربة مجانية 14 يوماً». بعدها <span class="path">لوحة التحكم ← التفعيل</span>: أرسل «رقم الجهاز» لصاحب الجهاز فيعطيك «كود التفعيل».</li>
+    <li><b>اسم الجهاز</b> تختاره في التنصيب (حروف إنجليزية صغيرة وأرقام و-). تغييره لاحقاً: <span class="path">لوحة التحكم ← اسم الجهاز على الشبكة</span>.</li>
+    <li>أضف أفراد العائلة: <span class="path">لوحة التحكم ← المستخدمون</span>.</li>
+  </ol>
+  <div class="tip">🔌 <b>الكابل أفضل من الوايفاي</b>: أسرع وأثبت للصور والفيديو والنسخ الاحتياطي.</div>
+
+  <h2><span class="n">3</span> التلفاز والقبضات</h2>
+  <div class="cols">
+    <div>
+      <p>صِل الجهاز بالتلفاز بكابل HDMI فتظهر واجهته وحدها. لربط قبضة:</p>
+      <p><span class="path">الإعدادات ← يد التحكم ← ➕ إضافة قبضة</span></p>
+      <ul>
+        <li><b>بلايستيشن 5:</b> اضغط معاً <b class="ltr">Create</b> و <b class="ltr">PS</b> حتى يومض الضوء بسرعة.</li>
+        <li><b>بلايستيشن 4:</b> اضغط معاً <b class="ltr">Share</b> و <b class="ltr">PS</b>.</li>
+        <li><b>إكس بوكس:</b> زر <b class="ltr">Xbox</b> ثم زر الربط الصغير أعلاها.</li>
+      </ul>
+      <p>في اللعب: <b>الزر السفلي = موافق</b>، و<b>الأيمن = رجوع</b>، وزر <b class="ltr">PS</b> للخروج من اللعبة.</p>
+    </div>
+    <figure><img src="img/tv-settings.jpg" alt="إعدادات التلفاز"><figcaption>إعدادات التلفاز (نظام تجريبي)</figcaption></figure>
+  </div>
+  <div class="cols" style="margin-top:4px">
+    <div class="yes"><h3>✔ تعمل</h3><ul><li>بلايستيشن 4 و5 <b>الأصلية</b></li><li>إكس بوكس</li><li><span class="ltr">8BitDo</span></li></ul></div>
+    <div class="no"><h3>✘ لا تعمل</h3><ul><li>نسخ سويتش <b>غير الأصلية</b> (مثل <span class="ltr">Battletron</span>)</li></ul></div>
+  </div>
+  <div class="pg">HOME ANAB · 1 / 2</div>
+</section>
+
+<!-- ===================== الصفحة 2 ===================== -->
+<section class="page">
+  <h2><span class="n">4</span> الوايفاي والبلوتوث بقطعة USB</h2>
+  <p>إن لم يكن في الكمبيوتر وايفاي أو بلوتوث، اشترِ قطعة USB من هذه <b>فقط</b>:</p>
+  <div class="cols">
+    <div class="yes"><h3>✔ تعمل</h3><ul>
+      <li><b class="ltr">RTL8821CU</b> (تُباع باسم <span class="ltr">AC600 + Bluetooth</span>): وايفاي وبلوتوث معاً</li>
+      <li><b class="ltr">MT7601U</b> و <b class="ltr">MT7610U</b> (وايفاي)</li>
+      <li><b class="ltr">TP-Link UB500</b> (بلوتوث)</li></ul></div>
+    <div class="no"><h3>✘ لا تعمل</h3><ul>
+      <li>أي قطعة <b class="ltr">AX300</b> أو <b class="ltr">AX900</b> أو «<span class="ltr">Wi-Fi 6</span>» رخيصة (شريحة <span class="ltr">AIC8800</span>)</li>
+      <li><b class="ltr">TP-Link Archer T2U</b></li></ul></div>
+  </div>
+  <p>بعد تركيبها: <span class="path">لوحة التحكم ← الشبكة والأجهزة</span> للوايفاي، و<span class="path">الإعدادات ← يد التحكم</span> في التلفاز للبلوتوث.</p>
+
+  <h2><span class="n">5</span> التحديث</h2>
+  <ol>
+    <li><span class="path">لوحة التحكم ← عام ← تحديث النظام</span>: يبحث عن تحديث عندما تضغط فقط، ثم يثبّته وحده. (أو من التلفاز: <span class="path">الإعدادات ← عن الجهاز</span>.)</li>
+    <li>يجب أن ترى: <b style="color:#15803d">✔ التحديث موقّع من HOME ANAB وتحقق الجهاز من توقيعه.</b> الجهاز يرفض أي تحديث غير موقّع ويبقى سليماً.</li>
+    <li><b>بلا إنترنت؟ من فلاشة:</b> انسخ من صفحة الإصدار الملفين معاً، ثم <span class="path">تحديث النظام ← تحديث من فلاشة</span> واختر الملفين:
+      <div class="files"><span>hsef-app-….tar.gz</span><span>latest.json</span></div></li>
+    <li>إن لم يعمل التحديث يرجع الجهاز وحده إلى النسخة السابقة.</li>
+  </ol>
+  <figure style="width:56%;margin:4px auto"><img src="img/control.jpg" alt="لوحة التحكم"><figcaption>لوحة التحكم من المتصفح (نظام تجريبي)</figcaption></figure>
+
+  <h2><span class="n">6</span> عند مشكلة</h2>
+  <ol>
+    <li>جرّب أولاً: <span class="path">لوحة التحكم ← عام ← تشغيل الجهاز ← إعادة التشغيل</span>.</li>
+    <li>إن بقيت المشكلة: <span class="path">لوحة التحكم ← سجل النشاط ← تصدير تقرير للدعم</span>. ينزل ملف <b class="ltr">ZIP</b> صغير.</li>
+    <li>أرسل هذا الملف لصاحب الجهاز مع جملة تقول ماذا حدث. الملف <b>لا يحتوي</b> كلمات سر ولا صوراً ولا ملفات العائلة.</li>
+  </ol>
+  <div class="tip">🔒 كل بياناتك على الجهاز في بيتك، ولا يتصل الجهاز بالإنترنت وحده إلا عندما تطلب (التحديث، التعريفات، التطبيقات).</div>
+
+  <div class="contact">📞 <b>للتواصل:</b><span class="line"></span></div>
+  <div class="pg">HOME ANAB · 2 / 2</div>
+</section>
+</body>
+</html>
