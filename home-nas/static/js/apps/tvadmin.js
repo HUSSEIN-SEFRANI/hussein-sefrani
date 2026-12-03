@@ -639,10 +639,14 @@ function settingsCard(d, reload) {
   };
   $('[data-x=mq_del]', c).onclick = async () => { if (await guard(() => api.del('/api/admin/tv/mawaqit'))) { toast('تم الحذف', 'ok'); reload(); } };
   const adFiles = (files) => {
-    const row = (w, label) => `<div style="margin:4px 0">${label}: ${files[w] ? `<span class="badge ok">موجود</span> <button class="btn sm ghost" data-ad-play="${w}">▶ استماع</button> <button class="btn sm ghost" data-ad-del="${w}">حذف</button>`
-      : '<span class="muted">لا يوجد — تُستعمل نغمة تنبيه هادئة</span>'} <label class="btn sm" style="cursor:pointer">${icon('upload')} رفع ملف MP3<input type="file" accept=".mp3,.m4a,.ogg,.wav,audio/*" data-ad-up="${w}" hidden></label></div>`;
+    // البند 86: الأذان الافتراضي مع النظام، وملف المدير يحل محله، و«الرجوع للافتراضي» يحذف ملفه
+    const mine = files.custom || {};
+    const row = (w, label) => `<div style="margin:4px 0">${label}: ${mine[w] ? `<span class="badge ok">ملفك</span>` : files[w] ? '<span class="badge">الافتراضي</span>' : '<span class="muted">لا يوجد — تُستعمل نغمة تنبيه هادئة</span>'}
+      ${files[w] ? `<button class="btn sm ghost" data-ad-play="${w}">▶ استماع</button>` : ''}
+      ${mine[w] ? `<button class="btn sm ghost" data-ad-del="${w}">الرجوع للأذان الافتراضي</button>` : ''}
+      <label class="btn sm" style="cursor:pointer">${icon('upload')} ${mine[w] ? 'تغيير الملف' : 'رفع ملف آخر'}<input type="file" accept=".mp3,.m4a,.ogg,.wav,audio/*" data-ad-up="${w}" hidden></label></div>`;
     const box = $('.ad-files', c);
-    box.innerHTML = row('main', 'صوت الأذان') + row('fajr', 'أذان الفجر (اختياري)');
+    box.innerHTML = row('main', 'صوت الأذان') + row('fajr', 'أذان الفجر');
     let au = null;
     box.querySelectorAll('[data-ad-play]').forEach((b) => (b.onclick = () => { au?.pause(); au = new Audio(`/api/tv/adhan/${b.dataset.adPlay}?t=${Date.now()}`); au.play(); }));
     box.querySelectorAll('[data-ad-del]').forEach((b) => (b.onclick = async () => { const r = await guard(() => api.del(`/api/admin/tv/adhan/${b.dataset.adDel}`)); if (r) adFiles(r.files); }));

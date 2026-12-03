@@ -167,7 +167,7 @@ function logTable(rows) {
 // keys: كلمات إضافية للبحث
 const SECTIONS = [
   { id: 'overview', label: 'نظرة عامة', icon: 'grid', admin: true, keys: 'الحالة ملخص تنبيهات' },
-  { id: 'general', label: 'عام', icon: 'sliders', admin: true, keys: 'اسم السيرفر المنطقة الزمنية تحديث إصدار بدون إنترنت' },
+  { id: 'general', label: 'عام', icon: 'sliders', admin: true, keys: 'المنطقة الزمنية تحديث إصدار بدون إنترنت' },
   { id: 'account', label: 'حسابي', icon: 'user', keys: 'كلمة المرور الخلفية الصورة اللغة خروج' },
   { id: 'users', label: 'المستخدمون', icon: 'users', admin: true, keys: 'حساب مستخدم جديد صلاحيات أطفال' },
   { id: 'files', label: 'الملفات والصور', icon: 'image', tabs: [
@@ -177,9 +177,10 @@ const SECTIONS = [
   { id: 'backup', label: 'النسخ الاحتياطي', icon: 'save', admin: true, keys: 'قرص خارجي نسخة استعادة استرجاع يومي أسبوعي شهري usb فلاشة' },
   { id: 'tv', label: 'وضع التلفاز', icon: 'video', admin: true, keys: 'شاشة مربعات ألعاب تعليم أذان مواقيت الصلاة خلفية شاشة التوقف' },
   { id: 'hostname', label: 'اسم الجهاز على الشبكة', icon: 'wifi', tabs: [
-    { id: 'hostname', label: 'اسم الجهاز', admin: true, keys: 'hsef local اسم الشبكة عنوان جهازين' },
+    { id: 'hostname', label: 'اسم الجهاز', admin: true, keys: 'hsef local اسم الشبكة اسم السيرفر اسم الجهاز ويندوز netbios عنوان جهازين' },
     { id: 'network', label: 'قرص الشبكة والتلفاز الذكي', keys: 'SMB DLNA ويندوز سامبا ماك قرص الشبكة التلفاز الذكي' }] },
   { id: 'remote', label: 'من خارج المنزل', icon: 'shield', admin: true, keys: 'إنترنت وصول بعيد tailscale البيت' },
+  { id: 'support', label: 'مساعدة عن بُعد', icon: 'phone', admin: true, keys: 'دعم مساعدة عن بعد صديق مشكلة رمز مفتاح tailscale' },
   { id: 'activation', label: 'التفعيل', icon: 'key', admin: true, keys: 'كود رقم الجهاز تجربة' },
   { id: 'transfer', label: 'التصدير والاستيراد وإعادة الضبط', icon: 'refresh', admin: true, keys: 'تصدير استيراد نقل جهاز جديد ملف anab إعادة ضبط المصنع مسح بداية جديدة' },
   { id: 'storage', label: 'إدارة التخزين', icon: 'hdd', admin: true, keys: 'قرص اقراص هارد RAID مرآة مساحة ممتلئ SMART صحة حرارة سلة' },
@@ -706,33 +707,67 @@ const CP = {
     draw();
   },
 
-  // البند 10: اسم الجهاز على الشبكة
+  // البند 10، ثم البند 85: اسم واحد للجهاز (اسم العرض)، ومنه اسم الشبكة وويندوز والتلفاز الذكي
   async hostname(sc) {
     const d = await guard(() => api.get('/api/admin/hostname')); if (!d) return;
-    const p = section(sc, 'اسم الجهاز على الشبكة', 'الاسم الذي تفتح به HOME ANAB من الهاتف أو الكمبيوتر في البيت، مثل <span dir="ltr">beit-ahmad.local</span>. إن كان في البيت أكثر من جهاز HOME ANAB فأعطِ كل واحد اسماً مختلفاً.');
-    const c = h(`<div class="card" style="max-width:640px">
-      <p style="margin:0 0 4px" class="muted small">العنوان الآن</p>
-      <div class="cpu-big" dir="ltr" style="font-size:28px;text-align:left" translate="no">${esc(d.mdns)}.local</div>
+    const p = section(sc, 'اسم الجهاز على الشبكة', 'اسم واحد لجهازك: يظهر في الصفحات والتلفاز، ومنه العنوان الذي تفتحه من الهاتف أو الكمبيوتر، والاسم في ويندوز والآيفون. إن كان في البيت أكثر من جهاز HOME ANAB فأعطِ كل واحد اسماً مختلفاً.');
+    const c = h(`<div class="card one-name" style="max-width:680px">
       ${d.conflict ? `<div class="alert warn small">يوجد جهاز آخر في الشبكة اسمه <b dir="ltr">${esc(d.hostname)}</b>، فصار اسم هذا الجهاز <b dir="ltr">${esc(d.mdns)}</b> وحده. أعطه اسماً خاصاً به حتى لا يختلط الجهازان.</div>` : ''}
-      <label class="lbl">الاسم الجديد</label>
-      <div class="row" dir="ltr" style="gap:8px;align-items:center;justify-content:flex-end"><input class="field" name="hn" dir="ltr" maxlength="40" style="max-width:300px" autocomplete="off" placeholder="${esc(d.suggest)}" value="${esc(d.hostname)}"><span dir="ltr" class="muted">.local</span></div>
-      <p class="muted small">حروف إنجليزية صغيرة وأرقام وشرطة (-) فقط. اسم العرض العربي للجهاز (مثل «منزل أحمد») يبقى كما هو في «عام».</p>
+      <label class="lbl">اسم الجهاز</label>
+      <input class="field" name="disp" maxlength="40" autocomplete="off" style="max-width:420px" placeholder="مثل: بيت أحمد">
+      <p class="muted small" style="margin:4px 0 0">بأي لغة، والعربية أيضاً.</p>
+      <details class="hn-adv"${d.appliance ? '' : ' hidden'}><summary class="small">اسم الشبكة (يُصنع وحده من اسم الجهاز، ويمكنك تعديله)</summary>
+        <div class="row" dir="ltr" style="gap:8px;align-items:center;justify-content:flex-end;margin-top:6px"><input class="field" name="hn" dir="ltr" maxlength="40" style="max-width:300px" autocomplete="off"><span dir="ltr" class="muted">.local</span></div>
+        <p class="muted small" style="margin:4px 0 0">حروف إنجليزية صغيرة وأرقام وشرطة (-) فقط.</p></details>
+      <div class="name-prev" style="margin:12px 0;padding:10px 12px;border-radius:10px;background:var(--bg2, rgba(127,127,127,.08))"></div>
+      <div class="hn-taken alert warn small" hidden></div>
       <button class="btn primary" data-x="save">حفظ الاسم</button>
-      ${d.appliance ? '' : '<p class="alert warn small" style="margin-top:10px">متاح على جهاز HOME ANAB المثبّت من ملف ISO.</p>'}
-      <p class="muted small" style="margin:12px 0 0">يمكنك دائماً الفتح بعنوان IP أيضاً: <span dir="ltr" translate="no">${d.urls.filter((u) => !u.endsWith('.local') && !/\.local[:/]/.test(u)).map(esc).join(' · ')}</span></p></div>`);
-    const inp = $('[name=hn]', c);
-    inp.oninput = () => { const v = inp.value.toLowerCase().replace(/[\s_.]+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/--+/g, '-').slice(0, 40); if (v !== inp.value) inp.value = v; };
+      ${d.appliance ? '' : '<p class="alert warn small" style="margin-top:10px">على هذا الكمبيوتر يُحفظ اسم العرض فقط. اسم الشبكة يتغيّر على جهاز HOME ANAB المثبّت من ملف ISO.</p>'}
+      <p class="muted small" style="margin:12px 0 0">ملاحظة: ويندوز يحفظ الاسم القديم بضع دقائق، وأحياناً حتى إعادة تشغيل الكمبيوتر.</p>
+      <p class="muted small" style="margin:6px 0 0">يمكنك دائماً الفتح بعنوان IP أيضاً: <span dir="ltr" translate="no">${d.urls.filter((u) => !u.endsWith('.local') && !/\.local[:/]/.test(u)).map(esc).join(' · ')}</span></p></div>`);
+    const disp = $('[name=disp]', c), inp = $('[name=hn]', c), prev = $('.name-prev', c), tk = $('.hn-taken', c);
+    disp.value = d.display; inp.value = d.hostname;
+    let manual = false;   // اسم الشبكة يتبع اسم الجهاز عند الكتابة؛ وجهاز فيه اسمان مختلفان الآن يُعرض كما هو حتى يُعدَّل
+    let names = d.names, seq = 0, timer = 0;
+    const draw = () => {
+      const host = d.appliance ? (inp.value.replace(/^-+|-+$/g, '') || '…') : names.host;
+      prev.innerHTML = `<div class="small" style="display:flex;flex-wrap:wrap;gap:6px 18px">
+        <span>في المتصفح: <b dir="ltr" translate="no">http://${esc(host)}.local</b></span>
+        <span>في ويندوز والآيفون: <b dir="ltr" translate="no">${esc(names.netbios)}</b></span>
+        <span>في التلفاز الذكي: <b dir="ltr" translate="no">${esc(names.latin)}</b></span>
+        <span>في الصفحات والتلفاز: <b>${esc(disp.value.trim() || '…')}</b></span></div>`;
+    };
+    const check = () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        const my = ++seq;
+        const q = new URLSearchParams({ display: disp.value });
+        if (manual || !d.appliance) q.set('name', d.appliance ? inp.value : d.hostname);
+        const r = await api.get('/api/admin/hostname/check?' + q).catch(() => null);
+        if (!r || my !== seq) return;
+        if (d.appliance && !manual) inp.value = r.host;
+        names = r.names;
+        tk.hidden = !r.taken || r.host === d.hostname;
+        tk.innerHTML = `يوجد جهاز آخر في الشبكة اسمه <b dir="ltr">${esc(r.host)}.local</b>. عدّل الاسم قليلاً (مثل <span dir="ltr">${esc(r.host)}-2</span>).`;
+        draw();
+      }, 250);
+    };
+    disp.oninput = () => { draw(); check(); };
+    inp.oninput = () => { manual = true; const v = inp.value.toLowerCase().replace(/[\s_.]+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/--+/g, '-').slice(0, 40); if (v !== inp.value) inp.value = v; draw(); check(); };
     $('[data-x=save]', c).onclick = async (e) => {
-      const name = inp.value.replace(/^-+|-+$/g, '');
-      if (!name) return toast('اكتب اسماً', 'err');
+      const display = disp.value.trim(), name = inp.value.replace(/^-+|-+$/g, '');
+      if (!display) return toast('اكتب اسم الجهاز', 'err');
+      if (d.appliance && !name) return toast('اكتب اسم الشبكة', 'err');
       e.target.disabled = true;
-      const r = await guard(() => api.post('/api/admin/hostname', { name }));
+      const r = await guard(() => api.post('/api/admin/hostname', d.appliance ? { display, name } : { display }));
       e.target.disabled = false;
       if (!r) return;
-      toast(`صار الاسم ${r.mdns}.local`, 'ok');
+      document.title = r.display;
+      toast(d.appliance ? `تم الحفظ: ${r.display} (${r.mdns}.local)` : `تم الحفظ: ${r.display}`, 'ok');
       if (location.hostname.endsWith('.local') && location.hostname !== `${r.mdns}.local`) setTimeout(() => { location.href = `${location.protocol}//${r.mdns}.local${location.port ? ':' + location.port : ''}/`; }, 3000);
       else { sc.innerHTML = ''; CP.hostname(sc); }
     };
+    draw();
     p.appendChild(c);
   },
 
@@ -899,6 +934,63 @@ const CP = {
       act('[data-x=logout]', async () => { if (await confirmBox('فصل السيرفر عن Tailscale؟ لن تصل إليه من خارج البيت حتى تسجل الدخول مجدداً.', { danger: true, ok: 'فصل' }) && await guard(() => api.post('/api/remote/logout'))) draw(); });
       const hs = $('[name=https]', box);
       if (hs) hs.onchange = async () => { toast('لحظة…'); await guard(() => api.post('/api/remote/https', { on: hs.checked })); draw(); };
+    };
+    draw();
+  },
+
+  // البند 81: المساعدة عن بعد (مفتاح دعوة من Tailscale ← «ابدأ» ← رمز من 6 أرقام)
+  async support(sc) {
+    const p = section(sc, 'مساعدة عن بُعد', 'عند مشكلة: من يساعدك يفتح لوحة تحكم هذا الجهاز من بيته، بإذنك ولمدة محدودة. لا شيء يعمل قبل أن تضغط «ابدأ»، ولا يبقى أي باب مفتوح بعد الجلسة.');
+    const box = h('<div></div>'); p.appendChild(box);
+    let timer = null;
+    const left = (s) => { const m = Math.ceil(s / 60); return m >= 60 ? `${Math.floor(m / 60)} س ${m % 60} د` : `${m} د`; };
+    const draw = async () => {
+      clearTimeout(timer);
+      const r = await api.get('/api/support').catch(() => null);
+      if (!r || !document.body.contains(box)) return;
+      dispatchEvent(new CustomEvent('nas-support', { detail: r }));
+      if (!r.available && !r.active) {
+        box.innerHTML = `<div class="card"><p>${icon('info')} هذه الميزة متاحة على جهاز HOME ANAB المخصص (المثبّت من ملف ISO).</p></div>`; return;
+      }
+      if (r.active && r.state === 'starting') {
+        box.innerHTML = `<div class="card"><p><span class="badge accent">جارٍ فتح الجلسة…</span> في المرة الأولى يُنزَّل Tailscale (يحتاج إنترنت، دقيقة أو دقيقتان).</p>
+          <button class="btn danger ghost" data-x="stop">${icon('x')} إلغاء</button></div>`;
+        timer = setTimeout(draw, 2500);
+      } else if (r.active) {
+        const url = r.address ? `http://${r.address}/support` : '';
+        box.innerHTML = `<div class="card sup-on"><h4>${icon('check')} جلسة مساعدة مفتوحة الآن</h4>
+          ${r.support ? `<p>أنت داخل جلسة المساعدة عن بعد لحساب <b translate="no">${esc(r.by || '')}</b>. كل ما تفعله يُكتب في سجل النشاط مع «(دعم عن بعد)».</p>`
+            : `<p>اقرأ هذا الرمز لمن يساعدك (بالهاتف أو الواتساب):</p>
+          <div class="sup-code" translate="no">${esc(r.code || '')}</div>`}
+          <dl class="kv"><dt>العنوان لمن يساعدك</dt><dd class="ltr">${url ? `<span class="code">${esc(url)}</span>` : '—'}</dd>
+            <dt>الحساب</dt><dd translate="no">${esc(r.by || '—')}</dd>
+            <dt>تنتهي وحدها بعد</dt><dd>${left(r.remaining)}</dd>
+            <dt>متصل الآن</dt><dd>${r.connected ? 'نعم' : 'لا أحد بعد'}</dd></dl>
+          <p class="muted small">من يساعدك يرى ويغيّر كل شيء في الجهاز بحسابك (الإعدادات والملفات) حتى نهاية الجلسة.</p>
+          <button class="btn danger" data-x="stop">${icon('x')} إنهاء الجلسة الآن</button></div>`;
+        timer = setTimeout(draw, 15000);
+      } else {
+        box.innerHTML = `${r.state === 'error' && r.error ? `<p class="alert err small">${esc(r.error)}</p>` : ''}
+          <div class="card" style="max-width:640px"><h4>${icon('phone')} ابدأ جلسة مساعدة</h4><ol class="steps">
+            <li>من يساعدك يرسل لك <b>مفتاح دعوة</b> (بالواتساب مثلاً): نص طويل يبدأ بـ <span class="code ltr">tskey-</span></li>
+            <li>الصقه هنا واضغط <b>«ابدأ»</b>.</li>
+            <li>يظهر لك <b>رمز من 6 أرقام</b>: اقرأه له.</li></ol>
+            <textarea class="field ltr" name="key" rows="2" placeholder="tskey-auth-…" autocomplete="off" spellcheck="false" style="width:100%;font-family:monospace"></textarea>
+            <p class="muted small">تنتهي الجلسة وحدها بعد ساعتين، أو قبلها بزر «إنهاء». من يساعدك يرى كل شيء في الجهاز بحسابك (الإعدادات والملفات)، وكل ما يفعله يُكتب في «سجل النشاط». لا تبدأ جلسة لشخص لا تثق به.</p>
+            <button class="btn primary" data-x="start">${icon('check')} ابدأ</button></div>`;
+      }
+      const act = (sel, fn) => { const b = $(sel, box); if (b) b.onclick = fn; };
+      act('[data-x=start]', async () => {
+        const key = $('[name=key]', box).value.trim();
+        if (!key) { toast('الصق مفتاح الدعوة أولاً', 'err'); return; }
+        if (await guard(() => api.post('/api/support/start', { key }))) draw();
+      });
+      act('[data-x=stop]', async () => {
+        if (await confirmBox('إنهاء جلسة المساعدة الآن؟ يُقطع اتصال من يساعدك فوراً.', { danger: true, ok: 'إنهاء' }) && await guard(() => api.post('/api/support/stop'))) {
+          if (ME.support) { location.href = '/login'; return; }
+          draw();
+        }
+      });
     };
     draw();
   },
@@ -1197,14 +1289,16 @@ const CP = {
       <dt>مصغرات الفيديو</dt><dd>${s.ffmpeg ? '<span class="badge ok">مفعّلة (ffmpeg)</span>' : '<span class="badge warn">ثبّت ffmpeg لتفعيلها (اختياري)</span>'}</dd></dl></div>`));
   },
 
-  async general(sc) {
+  async general(sc, go) {
     const s = await guard(() => api.get('/api/admin/settings')); if (!s) return;
     const p = section(sc, 'عام', '');
     p.appendChild(aboutCard());
-    const card = h(`<div class="card" style="max-width:560px"><h4>${icon('server')} اسم السيرفر</h4>
-      <input class="field" maxlength="40"><div style="margin-top:14px"><button class="btn primary">حفظ</button></div></div>`);
-    $('input', card).value = s.server_name;
-    $('button', card).onclick = async () => { if (await guard(() => api.post('/api/admin/settings', { server_name: $('input', card).value }))) { toast('تم الحفظ', 'ok'); document.title = $('input', card).value; } };
+    // البند 85: اسم واحد للجهاز يُغيَّر من «اسم الجهاز على الشبكة» فقط
+    const card = h(`<div class="card name-link" style="max-width:560px"><h4>${icon('server')} اسم الجهاز</h4>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b class="nm"></b><button class="btn" data-x="go">تغيير الاسم ←</button></div>
+      <p class="muted small" style="margin:8px 0 0">اسم واحد يظهر في المتصفح وويندوز والآيفون والتلفاز، ويُغيَّر من «اسم الجهاز على الشبكة».</p></div>`);
+    $('.nm', card).textContent = s.server_name;
+    $('[data-x=go]', card).onclick = () => go('hostname');
     p.appendChild(card);
     p.appendChild(h(`<div class="card" style="max-width:560px;margin-top:14px"><h4>${icon('info')} معلومات</h4><dl class="kv">
       <dt>الإصدار</dt><dd translate="no">HOME ANAB v${esc(s.version)}</dd>

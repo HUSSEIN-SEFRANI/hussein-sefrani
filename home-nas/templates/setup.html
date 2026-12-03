@@ -17,8 +17,8 @@
   <script src="{{ url_for('static', filename='vendor/qrcode.js') }}"></script>
   <script src="{{ url_for('static', filename='js/qr.js') }}"></script>
   {% endif %}
-  <label class="lbl">اسم السيرفر</label>
-  <input class="field" name="server_name" value="{{ request.form.server_name or 'HOME ANAB' }}" maxlength="40">
+  <label class="lbl">اسم الجهاز</label>
+  <input class="field" name="server_name" value="{{ request.form.server_name or default_name or 'HOME ANAB' }}" maxlength="40">
   <label class="lbl">اسم المستخدم للمدير (أحرف إنجليزية)</label>
   <input class="field" name="username" dir="ltr" value="{{ request.form.username or 'admin' }}" autocapitalize="none" required>
   <label class="lbl">كلمة المرور (6 أحرف على الأقل)</label>

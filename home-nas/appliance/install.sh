@@ -179,7 +179,7 @@ cat > /etc/avahi/services/homenas.service <<EOF
 <?xml version="1.0" standalone='no'?>
 <!DOCTYPE service-group SYSTEM "avahi-service.dtd">
 <service-group>
-  <name replace-wildcards="yes">HOME ANAB on %h</name>
+  <name replace-wildcards="yes">%h</name>
   <service><type>_http._tcp</type><port>$PORT</port></service>
 </service-group>
 EOF

@@ -1,0 +1,16 @@
+{% extends "auth_base.html" %}
+{% block content %}
+<h1>المساعدة عن بعد</h1>
+{% if closed %}
+<div class="err">{{ error }}</div>
+<p class="sub">اطلب من صاحب الجهاز أن يبدأ جلسة من «لوحة التحكم ← مساعدة عن بعد».</p>
+{% else %}
+<p class="sub">اكتب رمز الدخول (6 أرقام) الذي يظهر على لوحة تحكم صاحب الجهاز</p>
+<form method="post">
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+  <input class="field" name="code" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required autofocus
+         style="text-align:center;letter-spacing:8px;font-size:26px;height:56px">
+  <button class="btn primary" type="submit">دخول</button>
+</form>
+{% endif %}
+{% endblock %}

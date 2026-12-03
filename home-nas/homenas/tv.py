@@ -19,7 +19,7 @@ from urllib.parse import quote
 from datetime import date, datetime
 from pathlib import Path
 
-from flask import Blueprint, abort, jsonify, render_template, request, send_file, session
+from flask import Blueprint, abort, current_app, jsonify, render_template, request, send_file, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .core import (BROWSER_IMAGE_EXT, IMAGE_EXT, RECYCLE, VIDEO_EXT, admin_required, body, current_user, get_db, get_setting,
@@ -406,8 +406,24 @@ def wall_versions() -> dict:
     return out
 
 
+# البند 86: أذان افتراضي مع النظام (في الإيزو والتحديث): «main» لكل الصلوات و«fajr» للفجر.
+# ملف يرفعه المدير يحل محله، وحذفه يُرجع الافتراضي.
+def adhan_builtin(which: str) -> Path:
+    return Path(current_app.static_folder) / "sounds" / f"adhan-{which}.mp3"
+
+
+def adhan_file(which: str) -> Path | None:
+    for f in (adhan_dir() / f"{which}.mp3", adhan_builtin(which)):
+        if f.exists():
+            return f
+    return None
+
+
 def adhan_files() -> dict:
-    return {w: (adhan_dir() / f"{w}.mp3").exists() for w in ("main", "fajr")}
+    """main/fajr = يوجد صوت يُشغَّل (ملف المدير أو الافتراضي)، وcustom = ملف رفعه المدير."""
+    out = {w: adhan_file(w) is not None for w in ("main", "fajr")}
+    out["custom"] = {w: (adhan_dir() / f"{w}.mp3").exists() for w in ("main", "fajr")}
+    return out
 
 
 def prayer_now(s: dict) -> dict | None:
@@ -717,8 +733,8 @@ def api_tv_wall(who):
 def api_tv_adhan(which):
     if not (tv_allowed() or current_user()):
         abort(403)
-    f = adhan_dir() / f"{which}.mp3"
-    if which not in ("main", "fajr") or not f.exists():
+    f = adhan_file(which) if which in ("main", "fajr") else None
+    if not f:
         abort(404)
     return send_file(f, conditional=True, mimetype="audio/mpeg")
 
