@@ -1617,7 +1617,7 @@ def net_set(mode: str, ip="", prefix="24", gateway="", dns=""):
     subprocess.run(["systemctl", "stop", "hsef-net-revert.timer"], capture_output=True)
     run(["systemd-run", "--unit=hsef-net-revert", "--on-active=180", "--collect", "/usr/local/sbin/hsef-extras", "net-revert"])
     # إعادة تشغيل الواجهة في الخلفية (الاتصال الحالي سينقطع)
-    run(["systemd-run", "--unit=hsef-net-apply", "--collect", "/bin/sh", "-c", f"sleep 2; ifdown --force {ifc}; ifup {ifc}; systemctl restart avahi-daemon"])
+    run(["systemd-run", "--unit=hsef-net-apply", "--collect", "/bin/sh", "-c", f"sleep 2; ifdown --force {ifc}; ifup {ifc}; /usr/local/sbin/hsef-extras wired-base {ifc}; systemctl restart avahi-daemon"])
 
 
 def net_revert():
@@ -1630,6 +1630,7 @@ def net_revert():
         RESOLV_BAK.unlink()
     if ifc:
         subprocess.run(["sh", "-c", f"ifdown --force {ifc}; ifup {ifc}; systemctl restart avahi-daemon"], capture_output=True)
+        wired_base(ifc)   # البند 78
 
 
 def net_confirm():
@@ -1737,6 +1738,9 @@ def wifi_connect(ssid: str):
 # ----------------------------------------------------------------------------- البند 33: ثبات الكابل وفحصه
 WIRED_RULES = Path("/etc/udev/rules.d/80-hsef-wired.rules")
 EEE_HOOK = Path("/etc/network/if-up.d/hsef-wired")
+# البند 78: خط أساس الانقطاعات لكل منفذ (عدد الانقطاعات بعد التشغيل وبعد حفظ إعدادات الشبكة لا يُحسب)
+NET_SYS = Path(os.environ["HSEF_NET_SYS"]) if FAKE and os.environ.get("HSEF_NET_SYS") else Path("/sys/class/net")
+WIRED_RUN = Path(os.environ["HSEF_WIRED_RUN"]) if FAKE and os.environ.get("HSEF_WIRED_RUN") else Path("/run/hsef-wired")
 SKIP_IFACES = ("lo", "wl", "docker", "br-", "veth", "tailscale", "virbr", "tun", "tap")
 
 
@@ -1749,10 +1753,7 @@ def wired_hardening():
         'ACTION=="add", SUBSYSTEM=="net", SUBSYSTEMS=="usb", KERNEL!="wl*", '
         'RUN+="/bin/sh -c \'p=/sys$devpath/../../../power/control; [ -w $$p ] && echo on > $$p\'"\n')
     EEE_HOOK.parent.mkdir(parents=True, exist_ok=True)
-    EEE_HOOK.write_text("#!/bin/sh\n# HOME ANAB (البند 33): إيقاف EEE على منافذ الكابل عند كل اتصال\n"
-                        'case "$IFACE" in lo|wl*|docker*|br-*|veth*|tailscale*|virbr*|tun*|tap*) exit 0 ;; esac\n'
-                        'command -v ethtool >/dev/null 2>&1 && ethtool --set-eee "$IFACE" eee off >/dev/null 2>&1\n'
-                        "exit 0\n")
+    EEE_HOOK.write_text(EEE_HOOK_SH)
     os.chmod(EEE_HOOK, 0o755)
     if shutil.which("udevadm"):
         subprocess.run(["udevadm", "control", "--reload"], capture_output=True)
@@ -1767,8 +1768,85 @@ def wired_hardening():
                     pc.write_text("on")
         except OSError:
             pass
-        if shutil.which("ethtool"):
+        if shutil.which("ethtool") and eee_enabled(d.name):   # البند 78: لا نلمس EEE المطفأ (يعيد التفاوض فينقطع الرابط)
             subprocess.run(["ethtool", "--set-eee", d.name, "eee", "off"], capture_output=True, timeout=10)
+            wait_link(d.name)
+    wired_base()
+
+
+# البند 33 + 78: يعمل بعد كل ifup. يطفئ EEE فقط إن كان مفعّلاً (في كروت Intel يعيد تغييره التفاوض فينقطع الرابط مرة)،
+# وينتظر رجوع الرابط، ثم يحفظ خط الأساس (عدد الانقطاعات حتى الآن) فلا تُحسب انقطاعات التشغيل وحفظ الإعدادات.
+EEE_HOOK_SH = r"""#!/bin/sh
+# HOME ANAB (البند 33 و78): إيقاف EEE على منافذ الكابل (إن كان مفعّلاً فقط)، ثم خط أساس الانقطاعات
+case "$IFACE" in lo|wl*|docker*|br-*|veth*|tailscale*|virbr*|tun*|tap*|--all|"") exit 0 ;; esac
+SYS="${HSEF_NET_SYS:-/sys/class/net}/$IFACE"
+RUN="${HSEF_WIRED_RUN:-/run/hsef-wired}"
+[ -d "$SYS" ] || exit 0
+downs() { cat "$SYS/carrier_down_count" 2>/dev/null || echo 0; }
+if command -v ethtool >/dev/null 2>&1; then
+  st=$(ethtool --show-eee "$IFACE" 2>/dev/null | sed -n 's/^.*EEE status:[[:space:]]*//p' | head -n 1)
+  case "$st" in
+    enabled*)
+      before=$(downs)
+      ethtool --set-eee "$IFACE" eee off >/dev/null 2>&1
+      i=0
+      while [ $i -lt "${HSEF_WIRED_WAIT:-12}" ]; do
+        i=$((i + 1)); sleep 1
+        [ "$(downs)" != "$before" ] && [ "$(cat "$SYS/carrier" 2>/dev/null)" = 1 ] && break
+      done ;;
+  esac
+fi
+mkdir -p "$RUN" 2>/dev/null
+echo "$(downs) $(cat "$SYS/carrier_changes" 2>/dev/null || echo 0)" > "$RUN/$IFACE.base" 2>/dev/null
+exit 0
+"""
+
+
+def eee_enabled(n: str) -> bool:
+    r = subprocess.run(["ethtool", "--show-eee", n], capture_output=True, text=True, timeout=10)
+    m = _re.search(r"EEE status:\s*(\S+)", r.stdout)
+    return bool(m and m.group(1).startswith("enabled"))
+
+
+def wait_link(n: str, secs: int = 12):
+    """بعد تغيير EEE: ينتظر انقطاع الرابط ورجوعه (حتى 12 ث) قبل حفظ خط الأساس."""
+    d = NET_SYS / n
+    b = _rd(d / "carrier_down_count")
+    for _ in range(secs):
+        _time.sleep(1)
+        if _rd(d / "carrier_down_count") != b and _rd(d / "carrier") == "1":
+            return
+
+
+def wired_ports() -> list[str]:
+    try:
+        return sorted(d.name for d in NET_SYS.iterdir() if not d.name.startswith(SKIP_IFACES)
+                      and _rd(d / "type") == "1" and (d / "device").exists())
+    except OSError:
+        return []
+
+
+def wired_base(iface: str | None = None):
+    """البند 78: يحفظ عدد الانقطاعات الحالي لكل منفذ كابل (خط الأساس). «فحص الكابل» يعدّ ما بعده فقط."""
+    for n in [iface] if iface else wired_ports():
+        if not n or "/" in n or n.startswith(".") or not (NET_SYS / n).is_dir():
+            continue
+        try:
+            WIRED_RUN.mkdir(parents=True, exist_ok=True)
+            (WIRED_RUN / f"{n}.base").write_text(f"{int(_rd(NET_SYS / n / 'carrier_down_count') or 0)} "
+                                                 f"{int(_rd(NET_SYS / n / 'carrier_changes') or 0)}\n")
+        except (OSError, ValueError):
+            pass
+
+
+def read_base(n: str):
+    """(الانقطاعات، التغيّرات، وقت الحفظ) أو None إن لم يُحفظ خط أساس منذ التشغيل."""
+    f = WIRED_RUN / f"{n}.base"
+    try:
+        a = f.read_text().split()
+        return int(a[0]), int(a[1]) if len(a) > 1 else 0, f.stat().st_mtime
+    except (OSError, ValueError, IndexError):
+        return None
 
 
 def _rd(p: Path) -> str | None:
@@ -1778,19 +1856,43 @@ def _rd(p: Path) -> str | None:
         return None
 
 
+def _journal(args: list[str], n: int) -> list[dict]:
+    """سطور journalctl بأوقاتها: t (الساعة)، up (ثوانٍ منذ التشغيل)، ts (unix)، msg."""
+    if FAKE and os.environ.get("HSEF_JOURNAL"):   # للاختبار فقط: ملف JSON بسطر لكل رسالة
+        raw = Path(os.environ["HSEF_JOURNAL"]).read_text().splitlines()
+    elif shutil.which("journalctl"):
+        raw = subprocess.run(["journalctl", "-b", "--no-pager", "-o", "json", "-n", str(n), *args],
+                             capture_output=True, text=True, timeout=30).stdout.splitlines()
+    else:
+        return []
+    out = []
+    for l in raw:
+        try:
+            j = json.loads(l)
+            msg = j.get("MESSAGE")
+            if not isinstance(msg, str):
+                continue
+            ts = int(j.get("__REALTIME_TIMESTAMP") or 0) / 1e6
+            up = int(j.get("__MONOTONIC_TIMESTAMP") or 0) / 1e6
+            out.append({"t": _time.strftime("%H:%M:%S", _time.localtime(ts)) if ts else "", "ts": ts, "up": round(up, 1),
+                        "src": j.get("SYSLOG_IDENTIFIER") or "", "msg": msg})
+        except (ValueError, TypeError):
+            pass
+    return out
+
+
 def net_diag():
-    """فحص الكابل: كم مرة انقطع منذ التشغيل، ونوع الكرت، وآخر رسائل النظام عنه."""
-    if FAKE:
+    """فحص الكابل: كم مرة انقطع بعد التشغيل (بعد خط الأساس، البند 78)، ونوع الكرت، وآخر رسائل النظام عنه بأوقاتها."""
+    if FAKE and not os.environ.get("HSEF_NET_SYS"):
         print(json.dumps({"ports": [{"iface": "enp1s0", "driver": "r8169", "bus": "pci", "carrier": True, "speed": 1000, "duplex": "full",
-                                     "changes": 6, "downs": 3, "eee": "off", "mac": "00:11:22:33:44:55", "ip": "192.168.1.25"}],
-                          "uptime_min": 125, "log": ["enp1s0: Link is Down", "enp1s0: Link is Up - 1Gbps/Full"],
+                                     "changes": 6, "downs": 3, "downs_raw": 3, "based": True, "eee": "off", "mac": "00:11:22:33:44:55", "ip": "192.168.1.25"}],
+                          "uptime_min": 125, "log": [{"t": "08:01:02", "up": 4.2, "boot": True, "counted": False, "msg": "enp1s0: Link is Down"},
+                                                     {"t": "09:12:40", "up": 4300.0, "boot": False, "counted": True, "msg": "enp1s0: Link is Up - 1Gbps/Full"}],
                           "dhcp_log": [], "same_ip": False, "hardening": True}))
         return
     ports = []
-    for d in sorted(Path("/sys/class/net").iterdir()):
-        n = d.name
-        if n.startswith(SKIP_IFACES) or _rd(d / "type") != "1" or not (d / "device").exists():
-            continue
+    for n in wired_ports():
+        d = NET_SYS / n
         drv = (d / "device/driver")
         bus = None
         try:
@@ -1803,22 +1905,30 @@ def net_diag():
             r = subprocess.run(["ethtool", "--show-eee", n], capture_output=True, text=True, timeout=10)
             m = _re.search(r"EEE status:\s*(\S+)", r.stdout)
             eee = m.group(1) if m else None
+        raw_d, raw_c = int(_rd(d / "carrier_down_count") or 0), int(_rd(d / "carrier_changes") or 0)
+        base = read_base(n)
+        bd, bc, bt = base if base else (0, 0, None)
+        if raw_d < bd:   # الكرت أُعيد تحميله (العدّاد بدأ من الصفر)
+            bd, bc = 0, 0
         ports.append({"iface": n, "driver": drv.resolve().name if drv.exists() else None, "bus": bus,
                       "carrier": _rd(d / "carrier") == "1", "speed": int(speed) if speed and speed.lstrip("-").isdigit() and int(speed) > 0 else None,
-                      "duplex": _rd(d / "duplex"), "changes": int(_rd(d / "carrier_changes") or 0),
-                      "downs": int(_rd(d / "carrier_down_count") or 0), "eee": eee, "mac": _rd(d / "address"),
-                      "ip": iface_ipv4(n)})
+                      "duplex": _rd(d / "duplex"), "changes": max(0, raw_c - bc), "downs": max(0, raw_d - bd), "downs_raw": raw_d,
+                      "based": base is not None, "base_at": int(bt) if bt else None, "eee": eee, "mac": _rd(d / "address"),
+                      "ip": None if FAKE else iface_ipv4(n)})
     up = _rd(Path("/proc/uptime"))
     names = [p["iface"] for p in ports]
+    # آخر وقت حُفظ فيه خط أساس: ما قبله لا يُحسب (التشغيل، أو حفظ إعدادات الشبكة)
+    based_at = max([p["base_at"] for p in ports if p["base_at"]] or [0])
+    def mark(e):
+        return {"t": e["t"], "up": e["up"], "boot": e["up"] < 60, "counted": bool(e["ts"]) and e["ts"] > based_at + 1 and e["up"] >= 60,
+                "msg": e["msg"][:160]}
     log, dhcp = [], []
-    if names and shutil.which("journalctl"):
-        r = subprocess.run(["journalctl", "-k", "-b", "--no-pager", "-o", "short", "-n", "4000"], capture_output=True, text=True, timeout=30)
+    if names:
         pat = _re.compile(r"(%s).*(Link is (Down|Up)|link becomes ready|NETDEV WATCHDOG|transmit queue|reset|timed out|renamed)" % "|".join(map(_re.escape, names)), _re.I)
-        log = [l.split(": ", 1)[-1][:160] for l in r.stdout.splitlines() if pat.search(l)][-15:]
-        r = subprocess.run(["journalctl", "-b", "--no-pager", "-o", "short", "-n", "3000", "-t", "dhcpcd"], capture_output=True, text=True, timeout=30)
+        log = [mark(e) for e in _journal(["-k"], 4000) if pat.search(e["msg"])][-15:]
         dpat = _re.compile(r"(%s).*(carrier lost|leased|rebinding|expired|NAK|duplicate|DAD|conflict|offered)" % "|".join(map(_re.escape, names)), _re.I)
-        dhcp = [l.split(": ", 1)[-1][:160] for l in r.stdout.splitlines() if dpat.search(l)][-10:]
-    same_ip = any(_re.search(r"duplicate|DAD|conflict", l, _re.I) for l in dhcp)
+        dhcp = [mark(e) for e in _journal(["-t", "dhcpcd"], 3000) if dpat.search(e["msg"])][-10:]
+    same_ip = any(_re.search(r"duplicate|DAD|conflict", e["msg"], _re.I) for e in dhcp)
     # البند 37: هل يرد جهاز آخر على عنوان هذا الجهاز؟ (السبب الأشهر لتقطع الكابل بعد تثبيت العنوان)
     conflicts = {}
     for p in ports:
@@ -1830,7 +1940,7 @@ def net_diag():
     same_ip = same_ip or bool(conflicts)
     print(json.dumps({"ports": ports, "uptime_min": int(float(up.split()[0]) // 60) if up else None, "log": log, "dhcp_log": dhcp,
                       "same_ip": same_ip, "hardening": WIRED_RULES.exists() and EEE_HOOK.exists(),
-                      "ethtool": bool(shutil.which("ethtool"))}))
+                      "ethtool": bool(shutil.which("ethtool"))}, ensure_ascii=False))
 
 
 def net_fixups():
@@ -3338,6 +3448,8 @@ def main():
         net_fixups()
     elif a == ["net-diag"]:
         net_diag()
+    elif a[:1] == ["wired-base"] and len(a) <= 2:   # البند 78
+        wired_base(a[1] if len(a) == 2 else None)
     elif a == ["iphone-rules"]:
         write_iphone_rules()
     elif a == ["tv-wait"]:
