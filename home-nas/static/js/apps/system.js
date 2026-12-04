@@ -225,6 +225,9 @@ function activationSection(sc) {
           <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">
             <button class="btn sm" data-a="copy">${icon('copy')} نسخ الرقم</button>
             <a class="btn sm" href="${esc(s.whatsapp)}" target="_blank" rel="noopener">إرسال الرقم للبائع عبر واتساب</a></div></div></div>` : ''}
+      ${s.store && s.state !== 'free' ? `<div class="act-store" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 16px;padding:12px 14px;border-radius:12px;background:rgba(126,34,206,.08)">
+        <div style="flex:1;min-width:200px"><b>🛒 اشترِ كود التفعيل من المتجر</b><div class="muted small">سنة أو مدى الحياة. رقم جهازك يُكتب في الطلب وحده، ويصلك الكود على هاتفك وبريدك.</div></div>
+        <a class="btn primary sm" href="${esc(s.store)}" target="_blank" rel="noopener">فتح المتجر</a></div>` : ''}
       <label class="lbl">كود التفعيل</label>
       <textarea class="field act-code" placeholder="HA1-…" autocapitalize="characters" spellcheck="false"></textarea>
       <p class="muted small" style="margin:6px 0 10px">الصقه كما وصلك في واتساب، أو اضغط الرابط الذي في الرسالة.</p>
