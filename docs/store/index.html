@@ -9,6 +9,33 @@
 <meta name="description" content="اشترِ تفعيل HOME ANAB لسنة أو مدى الحياة، أو جهاز HP Mini جاهزاً مع النسخة مدى الحياة.">
 <meta name="referrer" content="strict-origin-when-cross-origin"><!-- FormSubmit يحتاج عنوان الصفحة -->
 <link rel="canonical" href="https://homeanab.com/store/">
+<link rel="alternate" hreflang="ar" href="https://homeanab.com/store/">
+<link rel="alternate" hreflang="en" href="https://homeanab.com/en/store/">
+<link rel="alternate" hreflang="fr" href="https://homeanab.com/fr/store/">
+<link rel="alternate" hreflang="nl" href="https://homeanab.com/nl/store/">
+<link rel="alternate" hreflang="tr" href="https://homeanab.com/tr/store/">
+<link rel="alternate" hreflang="es" href="https://homeanab.com/es/store/">
+<link rel="alternate" hreflang="pt" href="https://homeanab.com/pt/store/">
+<script>
+/* اللغة: اختيار الزائر المحفوظ، وإلا لغة الهاتف (لصفحة الجذر فقط)، والعربية لغير اللغات السبع */
+(function () {
+  var L = ['ar','en','fr','nl','tr','es','pt'], here = document.documentElement.lang, saved = null;
+  try { saved = localStorage.getItem('hsef-lang'); } catch (e) {}
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[data-lang]');
+    if (a) try { localStorage.setItem('hsef-lang', a.getAttribute('data-lang')); } catch (e2) {}
+    var d = document.querySelector('details.lang');
+    if (d && !(e.target.closest && e.target.closest('details.lang'))) d.removeAttribute('open');
+  });
+  if (here !== 'ar' || /bot|crawl|spider|slurp|google|bing|yandex|lighthouse/i.test(navigator.userAgent)) return;
+  var want = saved;
+  if (!want) {
+    var prefs = navigator.languages || [navigator.language || ''];
+    for (var i = 0; i < prefs.length && !want; i++) { var c = String(prefs[i]).slice(0, 2).toLowerCase(); if (L.indexOf(c) >= 0) want = c; }
+  }
+  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + location.pathname + location.hash);
+})();
+</script>
 <link rel="icon" href="../img/logo.svg" type="image/svg+xml">
 <style>
 @font-face { font-family: "Cairo"; src: url("../fonts/cairo-ar.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; font-weight: 200 1000; font-display: swap; }
@@ -83,10 +110,18 @@ input:focus, textarea:focus { outline: 2px solid var(--grape); border-color: tra
 .how b { color: var(--grape-d); }
 .terms { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line); padding: 18px 0 40px; }
 .terms h3 { color: var(--ink); font-size: 17px; margin: 0 0 4px; }
+
+nav .back { margin-inline-start: auto; white-space: nowrap; font-size: 15px; }
+nav .lang { position: relative; font-size: 15px; background: none; border: 0; padding: 0; margin: 0; }
+nav .lang summary { list-style: none; cursor: pointer; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+nav .lang summary::-webkit-details-marker { display: none; }
+nav .langlist { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 6px; display: grid; min-width: 160px; z-index: 10; }
+nav .langlist a { padding: 8px 12px; border-radius: 10px; text-decoration: none; color: var(--ink); font-weight: 600; }
+nav .langlist a:hover, nav .langlist a[aria-current] { background: var(--grape-l); color: var(--grape-d); }
 </style>
 </head>
 <body>
-<nav><div class="wrap"><a href="../"><img src="../img/logo.svg" alt="HOME ANAB" width="180" height="34"></a><a class="back" href="../">← الصفحة الرئيسية</a></div></nav>
+<nav><div class="wrap"><a href="../"><img src="../img/logo.svg" alt="HOME ANAB" width="180" height="34"></a><a class="back" href="../">← الصفحة الرئيسية</a><details class="lang"><summary aria-label="اللغة">🌐 <span>العربية</span></summary><div class="langlist"><a href="/store/" lang="ar" hreflang="ar" data-lang="ar" aria-current="true">العربية</a><a href="/en/store/" lang="en" hreflang="en" data-lang="en">English</a><a href="/fr/store/" lang="fr" hreflang="fr" data-lang="fr">Français</a><a href="/nl/store/" lang="nl" hreflang="nl" data-lang="nl">Nederlands</a><a href="/tr/store/" lang="tr" hreflang="tr" data-lang="tr">Türkçe</a><a href="/es/store/" lang="es" hreflang="es" data-lang="es">Español</a><a href="/pt/store/" lang="pt" hreflang="pt" data-lang="pt">Português</a></div></details></div></nav>
 
 <main class="wrap">
 <header>
@@ -120,6 +155,8 @@ input:focus, textarea:focus { outline: 2px solid var(--grape); border-color: tra
   </article>
 </section>
 
+<span hidden id="t-missing">اكتب كل الحقول المطلوبة، ووافق على شروط البيع.</span>
+<span hidden id="t-ship">نتصل بك لترتيب التوصيل بعد وصول الدفع.</span>
 <section id="order" aria-live="polite">
   <form id="form" novalidate>
     <h2>بيانات الطلب</h2>
@@ -180,6 +217,7 @@ input:focus, textarea:focus { outline: 2px solid var(--grape); border-color: tra
   var PAY = { year: 'https://checkout.revolut.com/pay/233e3de6-dc8e-4d04-99d6-e38c22e08a60', life: '', hp: '' };   // روابط الدفع من Revolut Business
   var WHATSAPP = '32494499430';                // احتياط إن لم يُضبط ORDER_URL
 
+  var AR = { year: 'تفعيل لمدة سنة', life: 'تفعيل مدى الحياة', hp: 'جهاز HP Mini + تفعيل مدى الحياة' };   // لبريد صاحب المشروع
   var $ = function (s) { return document.querySelector(s); };
   var cur = null;
   document.querySelectorAll('.prod button').forEach(function (b) {
@@ -212,13 +250,13 @@ input:focus, textarea:focus { outline: 2px solid var(--grape); border-color: tra
     var f = e.target, err = $('#err');
     err.textContent = '';
     if (!f.checkValidity() || !$('#f-ok').checked) {
-      err.textContent = 'اكتب كل الحقول المطلوبة، ووافق على شروط البيع.';
+      err.textContent = $('#t-missing').textContent;
       var bad = f.querySelector(':invalid'); if (bad) bad.focus();
       return;
     }
     if (f.website.value) return;   // روبوت
     var o = {
-      order: orderNo(), product: cur.id, product_name: cur.name, price: cur.price,
+      order: orderNo(), product: cur.id, product_name: AR[cur.id], price: cur.price,
       name: f.name.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(),
       device: cur.device ? f.device.value.trim() : '', address: cur.device ? '' : f.address.value.trim(),
       note: f.note.value.trim(), lang: document.documentElement.lang
@@ -228,7 +266,7 @@ input:focus, textarea:focus { outline: 2px solid var(--grape); border-color: tra
       btn.disabled = false;
       $('#num').textContent = o.order; $('#num2').textContent = o.order;
       $('#amount').textContent = o.price.replace('.', ',') + ' €';
-      if (!cur.device) $('#step3').textContent = 'نتصل بك لترتيب التوصيل بعد وصول الدفع.';
+      if (!cur.device) $('#step3').textContent = $('#t-ship').textContent;
       var link = PAY[o.product];
       $('#pay').hidden = !link; if (link) $('#pay').href = link;
       $('#form').hidden = true; $('#done').classList.add('open');

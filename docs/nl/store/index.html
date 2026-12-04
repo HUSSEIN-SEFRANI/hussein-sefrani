@@ -1,0 +1,297 @@
+<!doctype html>
+
+<!-- البند 89: المتجر. الطلب يُرسل إلى ORDER_URL (FormSubmit ← info@homeanab.com؛ البديل الخاص: site/worker/order.js)
+     فيصل بريد بالطلب؛ والدفع برابط Revolut لكل منتج. بلا تتبّع ولا مكتبات خارجية. -->
+<html dir="ltr" lang="nl">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Winkel · HOME ANAB</title>
+<meta content="Koop HOME ANAB-activering voor een jaar of levenslang, of een kant-en-klare HP Mini met levenslange activering." name="description"/>
+<meta content="strict-origin-when-cross-origin" name="referrer"/><!-- FormSubmit يحتاج عنوان الصفحة -->
+<link href="https://homeanab.com/nl/store/" rel="canonical"/>
+<link href="https://homeanab.com/store/" hreflang="ar" rel="alternate"/>
+<link href="https://homeanab.com/en/store/" hreflang="en" rel="alternate"/>
+<link href="https://homeanab.com/fr/store/" hreflang="fr" rel="alternate"/>
+<link href="https://homeanab.com/nl/store/" hreflang="nl" rel="alternate"/>
+<link href="https://homeanab.com/tr/store/" hreflang="tr" rel="alternate"/>
+<link href="https://homeanab.com/es/store/" hreflang="es" rel="alternate"/>
+<link href="https://homeanab.com/pt/store/" hreflang="pt" rel="alternate"/>
+<script>
+/* اللغة: اختيار الزائر المحفوظ، وإلا لغة الهاتف (لصفحة الجذر فقط)، والعربية لغير اللغات السبع */
+(function () {
+  var L = ['ar','en','fr','nl','tr','es','pt'], here = document.documentElement.lang, saved = null;
+  try { saved = localStorage.getItem('hsef-lang'); } catch (e) {}
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[data-lang]');
+    if (a) try { localStorage.setItem('hsef-lang', a.getAttribute('data-lang')); } catch (e2) {}
+    var d = document.querySelector('details.lang');
+    if (d && !(e.target.closest && e.target.closest('details.lang'))) d.removeAttribute('open');
+  });
+  if (here !== 'ar' || /bot|crawl|spider|slurp|google|bing|yandex|lighthouse/i.test(navigator.userAgent)) return;
+  var want = saved;
+  if (!want) {
+    var prefs = navigator.languages || [navigator.language || ''];
+    for (var i = 0; i < prefs.length && !want; i++) { var c = String(prefs[i]).slice(0, 2).toLowerCase(); if (L.indexOf(c) >= 0) want = c; }
+  }
+  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + location.pathname + location.hash);
+})();
+</script>
+<link href="../../img/logo.svg" rel="icon" type="image/svg+xml"/>
+<style>
+@font-face { font-family: "Cairo"; src: url("../../fonts/cairo-ar.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; font-weight: 200 1000; font-display: swap; }
+@font-face { font-family: "Cairo"; src: url("../../fonts/cairo-lat.woff2") format("woff2"); unicode-range: U+0000-024F, U+2000-206F, U+2190-21FF, U+20AC; font-weight: 200 1000; font-display: swap; }
+:root {
+  --bg: #faf7fd; --card: #ffffff; --ink: #1f1630; --muted: #5b5170; --line: #e7def3;
+  --grape: #7e22ce; --grape-d: #581c87; --grape-l: #f3e8ff; --leaf: #15803d; --leaf-l: #ecfdf3;
+  --sale: #dc2626; --shadow: 0 6px 24px rgba(88, 28, 135, .08);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #130d1c; --card: #1d1529; --ink: #f2ecfa; --muted: #b6a9c9; --line: #33274a;
+    --grape: #c084fc; --grape-d: #e9d5ff; --grape-l: #2a1b40; --leaf: #4ade80; --leaf-l: #12261a;
+    --sale: #f87171; --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Cairo", system-ui, sans-serif; font-size: 17px; line-height: 1.7; }
+a { color: var(--grape); }
+img { max-width: 100%; height: auto; display: block; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+.ltr { direction: ltr; unicode-bidi: isolate; }
+nav { border-bottom: 1px solid var(--line); background: var(--bg); }
+nav .wrap { display: flex; align-items: center; gap: 16px; height: 60px; }
+nav img { height: 34px; width: auto; }
+nav .back { margin-inline-start: auto; font-weight: 700; text-decoration: none; }
+header { text-align: center; padding: 40px 0 10px; }
+h1 { font-size: clamp(28px, 5vw, 40px); margin: 0; color: var(--grape-d); }
+.lead { color: var(--muted); margin: 6px auto 0; max-width: 640px; }
+.badge-sale { display: inline-block; margin-top: 12px; background: var(--sale); color: #fff; border-radius: 999px; padding: 2px 14px; font-weight: 800; }
+
+.products { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px; margin: 28px 0; }
+.prod { position: relative; background: var(--card); border: 2px solid var(--line); border-radius: 20px; padding: 22px 20px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow); }
+.prod.best { border-color: var(--grape); }
+.prod .tag { position: absolute; top: -13px; inset-inline-start: 18px; background: var(--grape); color: #fff; border-radius: 999px; padding: 0 12px; font-size: 14px; font-weight: 800; }
+.prod .ic { font-size: 40px; line-height: 1; }
+.prod h2 { margin: 0; font-size: 21px; }
+.prod .price { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.prod .now { font-size: 34px; font-weight: 800; color: var(--grape-d); }
+.prod .was { color: var(--muted); text-decoration: line-through; font-size: 19px; }
+.prod .off { background: var(--sale); color: #fff; border-radius: 8px; padding: 0 8px; font-weight: 800; font-size: 15px; }
+.prod ul { margin: 0; padding-inline-start: 20px; color: var(--muted); }
+.prod button { margin-top: auto; }
+.btn { font: inherit; display: inline-flex; justify-content: center; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 14px; font-weight: 800; text-decoration: none; font-size: 17px; border: 2px solid var(--grape); background: var(--grape); color: #fff; cursor: pointer; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn { color: #1d1529; } }
+.btn.alt { background: transparent; color: var(--grape); }
+.btn[disabled] { opacity: .5; cursor: wait; }
+
+/* نموذج الطلب */
+#order { display: none; background: var(--card); border: 2px solid var(--grape); border-radius: 20px; padding: 22px 20px; margin: 10px auto 30px; max-width: 620px; scroll-margin-top: 16px; }
+#order.open { display: block; }
+#order h2 { margin: 0 0 4px; color: var(--grape-d); }
+#order .sum { background: var(--grape-l); border-radius: 12px; padding: 8px 14px; font-weight: 700; margin: 8px 0 14px; }
+label { display: block; font-weight: 700; margin: 10px 0 4px; }
+label small { font-weight: 400; color: var(--muted); }
+input, textarea { width: 100%; font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+input:focus, textarea:focus { outline: 2px solid var(--grape); border-color: transparent; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin-top: 14px; }
+.check input { width: auto; margin-top: 6px; }
+.hp { position: absolute; inset-inline-start: -9999px; }
+.err { color: var(--sale); font-weight: 700; min-height: 1.7em; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+
+/* بعد الطلب */
+#done { display: none; text-align: center; }
+#done.open { display: block; }
+#done .num { font-size: 30px; font-weight: 800; color: var(--grape-d); direction: ltr; }
+#done ol { text-align: start; max-width: 480px; margin: 12px auto; }
+
+.how { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 10px 0 30px; }
+.how div { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; }
+.how b { color: var(--grape-d); }
+.terms { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line); padding: 18px 0 40px; }
+.terms h3 { color: var(--ink); font-size: 17px; margin: 0 0 4px; }
+
+nav .back { margin-inline-start: auto; white-space: nowrap; font-size: 15px; }
+nav .lang { position: relative; font-size: 15px; background: none; border: 0; padding: 0; margin: 0; }
+nav .lang summary { list-style: none; cursor: pointer; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+nav .lang summary::-webkit-details-marker { display: none; }
+nav .langlist { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 6px; display: grid; min-width: 160px; z-index: 10; }
+nav .langlist a { padding: 8px 12px; border-radius: 10px; text-decoration: none; color: var(--ink); font-weight: 600; }
+nav .langlist a:hover, nav .langlist a[aria-current] { background: var(--grape-l); color: var(--grape-d); }
+</style>
+</head>
+<body>
+<nav><div class="wrap"><a href="../"><img alt="HOME ANAB" height="34" src="../../img/logo.svg" width="180"/></a><a class="back" href="../">← Home</a><details class="lang"><summary aria-label="Taal">🌐 <span>Nederlands</span></summary><div class="langlist"><a data-lang="ar" href="/store/" hreflang="ar" lang="ar">العربية</a><a data-lang="en" href="/en/store/" hreflang="en" lang="en">English</a><a data-lang="fr" href="/fr/store/" hreflang="fr" lang="fr">Français</a><a aria-current="true" data-lang="nl" href="/nl/store/" hreflang="nl" lang="nl">Nederlands</a><a data-lang="tr" href="/tr/store/" hreflang="tr" lang="tr">Türkçe</a><a data-lang="es" href="/es/store/" hreflang="es" lang="es">Español</a><a data-lang="pt" href="/pt/store/" hreflang="pt" lang="pt">Português</a></div></details></div></nav>
+<main class="wrap">
+<header>
+<h1>Winkel</h1>
+<p class="lead">Kies wat bij je past. Betaal veilig via Revolut en ontvang je activeringscode via telefoon en e-mail.</p>
+<span class="badge-sale">🎉 Aanbiedingen van vandaag</span>
+</header>
+<section class="products" id="products">
+<article class="prod" data-device="1" data-id="year" data-name="Activering 1 jaar" data-price="29">
+<div class="ic">🗓️</div>
+<h2>Activering 1 jaar</h2>
+<div class="price"><span class="now ltr">29 €</span><span class="was ltr">40 €</span><span class="off">Bespaar 11 €</span></div>
+<ul><li>Alle functies van HOME ANAB, een heel jaar</li><li>Ondertekende updates</li><li>Voor één toestel</li></ul>
+<button class="btn" type="button">Nu kopen</button>
+</article>
+<article class="prod best" data-device="1" data-id="life" data-name="Levenslange activering" data-price="132.30">
+<span class="tag">Voordeligst</span>
+<div class="ic">♾️</div>
+<h2>Levenslange activering</h2>
+<div class="price"><span class="now ltr">132,30 €</span><span class="was ltr">189 €</span><span class="off ltr">-30%</span></div>
+<ul><li>Eén betaling, nooit verlengen</li><li>Alle toekomstige updates</li><li>Voor één toestel</li></ul>
+<button class="btn" type="button">Nu kopen</button>
+</article>
+<article class="prod" data-device="0" data-id="hp" data-name="Kant-en-klare HP Mini + levenslange activering" data-price="315">
+<div class="ic">🖥️</div>
+<h2>Kant-en-klare HP Mini</h2>
+<div class="price"><span class="now ltr">315 €</span><span class="was ltr">450 €</span><span class="off ltr">-30%</span></div>
+<ul><li>HP Mini-computer, geïnstalleerd en geactiveerd</li><li>Met levenslange activering</li><li>Sluit aan op tv en router, en het werkt</li></ul>
+<button class="btn" type="button">Nu kopen</button>
+</article>
+</section>
+<span hidden="" id="t-missing">Vul alle verplichte velden in en aanvaard de verkoopvoorwaarden.</span>
+<span hidden="" id="t-ship">We nemen contact op voor de levering zodra de betaling binnen is.</span>
+<section aria-live="polite" id="order">
+<form id="form" novalidate="">
+<h2>Bestelgegevens</h2>
+<div class="sum" id="sum"></div>
+<label for="f-name">Volledige naam</label>
+<input autocomplete="name" id="f-name" maxlength="80" name="name" required=""/>
+<label for="f-phone">Telefoonnummer <small>(liefst WhatsApp)</small></label>
+<input autocomplete="tel" dir="ltr" id="f-phone" maxlength="30" name="phone" placeholder="+32 …" required="" type="tel"/>
+<label for="f-email">E-mail</label>
+<input autocomplete="email" dir="ltr" id="f-email" maxlength="120" name="email" required="" type="email"/>
+<div id="dev-box">
+<label for="f-device">Toestelnummer <small>(Configuratiescherm → Activering → Toestelnummer)</small></label>
+<input autocapitalize="characters" dir="ltr" id="f-device" maxlength="60" name="device" spellcheck="false"/>
+</div>
+<div hidden="" id="addr-box">
+<label for="f-addr">Leveringsadres <small>(of schrijf “zelf ophalen”)</small></label>
+<textarea id="f-addr" maxlength="200" name="address" rows="2"></textarea>
+</div>
+<label for="f-note">Opmerking <small>(optioneel)</small></label>
+<input id="f-note" maxlength="200" name="note"/>
+<input aria-hidden="true" autocomplete="off" class="hp" name="website" tabindex="-1"/>
+<label class="check"><input id="f-ok" required="" type="checkbox"/> <span>Ik aanvaard de <a href="#terms">verkoopvoorwaarden</a> en vraag dat de activering start zodra ik betaal.</span></label>
+<p class="err" id="err"></p>
+<div class="row"><button class="btn" id="send" type="submit">Bestelling versturen</button><button class="btn alt" id="cancel" type="button">Annuleren</button></div>
+</form>
+<div id="done">
+<h2>✅ Bestelling ontvangen</h2>
+<p>Je bestelnummer:</p>
+<div class="num" id="num"></div>
+<ol>
+<li>Tik op “Nu betalen” en betaal <b class="ltr" id="amount"></b> via Revolut.</li>
+<li>Vermeld het bestelnummer <b class="ltr" id="num2"></b> in de mededeling van de betaling.</li>
+<li id="step3">We sturen je activeringscode via telefoon en e-mail zodra de betaling binnen is.</li>
+</ol>
+<div class="row" style="justify-content:center"><a class="btn" id="pay" rel="noopener" target="_blank">💳 Nu betalen</a></div>
+</div>
+</section>
+<section class="how">
+<div><b>1. Kies</b><br/>Activering voor 1 jaar of levenslang, of een kant-en-klaar toestel.</div>
+<div><b>2. Bestel en betaal</b><br/>Vul je gegevens in en betaal veilig via Revolut.</div>
+<div><b>3. Ontvang</b><br/>Je activeringscode via telefoon en e-mail, of het toestel klaar voor gebruik.</div>
+</section>
+<section class="terms" id="terms">
+<h3>Verkoopvoorwaarden in het kort</h3>
+<p>Prijzen in euro, alles inbegrepen. Een activeringscode geldt voor één toestel (het nummer in de bestelling). “1 jaar” start op de dag van activering. We sturen de code meestal dezelfde dag dat de betaling binnenkomt.</p>
+<p><b>Herroepingsrecht:</b> voor het toestel 14 dagen na levering (terug in de staat waarin het geleverd werd). Voor activering: door te vragen dat ze start zodra je betaalt, vervalt het herroepingsrecht bij het versturen van de code, zoals het Europese recht voor digitale inhoud bepaalt. Werkt de code niet, dan lossen we het op of betalen we je terug.</p>
+<p><b>Je gegevens:</b> we gebruiken naam, telefoon, e-mail en toestelnummer alleen voor deze bestelling, en verkopen of delen ze nooit. De bestelling bereikt ons per e-mail via de dienst FormSubmit.</p>
+<p>Vragen? <a href="../#contact">Neem contact op</a> · © 2026 <span class="ltr">SEFRANI HUSSEIN</span></p>
+</section>
+</main>
+<script>
+(function () {
+  /* الإعداد: رابط استقبال الطلبات (Cloudflare Worker)، وروابط الدفع في Revolut لكل منتج */
+  var ORDER_URL = 'https://formsubmit.co/ajax/info@homeanab.com';   // FormSubmit يرسل الطلب بريداً (فُعّل بضغطة Activate في أول بريد)
+  var PAY = { year: 'https://checkout.revolut.com/pay/233e3de6-dc8e-4d04-99d6-e38c22e08a60', life: '', hp: '' };   // روابط الدفع من Revolut Business
+  var WHATSAPP = '32494499430';                // احتياط إن لم يُضبط ORDER_URL
+
+  var AR = { year: 'تفعيل لمدة سنة', life: 'تفعيل مدى الحياة', hp: 'جهاز HP Mini + تفعيل مدى الحياة' };   // لبريد صاحب المشروع
+  var $ = function (s) { return document.querySelector(s); };
+  var cur = null;
+  document.querySelectorAll('.prod button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var p = b.closest('.prod');
+      cur = { id: p.dataset.id, name: p.dataset.name, price: p.dataset.price, device: p.dataset.device === '1' };
+      $('#sum').textContent = cur.name + ' · ' + cur.price.replace('.', ',') + ' €';
+      $('#dev-box').hidden = !cur.device;
+      $('#addr-box').hidden = cur.device;
+      $('#f-device').required = cur.device;
+      $('#f-addr').required = !cur.device;
+      $('#form').hidden = false; $('#done').classList.remove('open');
+      $('#order').classList.add('open');
+      $('#order').scrollIntoView({ behavior: 'smooth' });
+      setTimeout(function () { $('#f-name').focus(); }, 400);
+    });
+  });
+  $('#cancel').addEventListener('click', function () { $('#order').classList.remove('open'); });
+
+  function waText(o) {
+    return 'طلب ' + o.order + '\n' + o.product_name + ' · ' + o.price + ' €\nالاسم: ' + o.name + '\nالهاتف: ' + o.phone + '\nالبريد: ' + o.email +
+      (o.device ? '\nرقم الجهاز: ' + o.device : '\nالعنوان: ' + o.address) + (o.note ? '\nملاحظة: ' + o.note : '');
+  }
+  function orderNo() {
+    var a = new Uint32Array(1); crypto.getRandomValues(a);
+    return 'HA-' + (1000 + a[0] % 9000);
+  }
+  $('#form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target, err = $('#err');
+    err.textContent = '';
+    if (!f.checkValidity() || !$('#f-ok').checked) {
+      err.textContent = $('#t-missing').textContent;
+      var bad = f.querySelector(':invalid'); if (bad) bad.focus();
+      return;
+    }
+    if (f.website.value) return;   // روبوت
+    var o = {
+      order: orderNo(), product: cur.id, product_name: AR[cur.id], price: cur.price,
+      name: f.name.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(),
+      device: cur.device ? f.device.value.trim() : '', address: cur.device ? '' : f.address.value.trim(),
+      note: f.note.value.trim(), lang: document.documentElement.lang
+    };
+    var btn = $('#send'); btn.disabled = true;
+    var done = function () {
+      btn.disabled = false;
+      $('#num').textContent = o.order; $('#num2').textContent = o.order;
+      $('#amount').textContent = o.price.replace('.', ',') + ' €';
+      if (!cur.device) $('#step3').textContent = $('#t-ship').textContent;
+      var link = PAY[o.product];
+      $('#pay').hidden = !link; if (link) $('#pay').href = link;
+      $('#form').hidden = true; $('#done').classList.add('open');
+    };
+    if (!ORDER_URL) {
+      // قبل ضبط البريد: الطلب يصل عبر واتساب
+      window.open('https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(waText(o)), '_blank');
+      return done();
+    }
+    var mail = {
+      _subject: 'طلب ' + o.order + ': ' + o.product_name + ' - ' + o.name,
+      _template: 'table', _captcha: 'false',
+      'رقم الطلب': o.order, 'المنتج': o.product_name, 'المبلغ': o.price + ' €',
+      'الاسم': o.name, 'الهاتف': o.phone, email: o.email,
+      'رقم الجهاز': o.device || '-', 'العنوان': o.address || '-', 'ملاحظة': o.note || '-', 'اللغة': o.lang
+    };
+    fetch(ORDER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(mail) })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) {
+        // FormSubmit يرجع 200 مع success = "false" عند الخطأ (مثلاً قبل التفعيل)
+        if (j && (j.success === false || j.success === 'false')) throw new Error(j.message || 'fail');
+        done();
+      })
+      .catch(function () {
+        // لا يضيع الطلب: يُرسل عبر واتساب
+        window.open('https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(waText(o)), '_blank');
+        done();
+      });
+  });
+})();
+</script>
+</body>
+</html>

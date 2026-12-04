@@ -36,7 +36,7 @@
     var prefs = navigator.languages || [navigator.language || ''];
     for (var i = 0; i < prefs.length && !want; i++) { var c = String(prefs[i]).slice(0, 2).toLowerCase(); if (L.indexOf(c) >= 0) want = c; }
   }
-  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + '/' + location.hash);
+  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + location.pathname + location.hash);
 })();
 </script>
 <meta content="HOME ANAB, gezinsserver, thuisserver, NAS thuis, NAS, privécloud, eigen cloud, foto back-up, gezinsfoto's bewaren, alternatief voor iCloud, alternatief voor Google Foto's, alternatief voor Synology, oude pc als server, oude computer hergebruiken, netwerkschijf, bestanden delen thuis, gezins-tv, kinder-tv, leerspellen voor kinderen, Arabisch leren, Koran op tv, gebedstijden op tv, adhan op tv, zonder internet, geen abonnement, privacy, toegang op afstand, Tailscale, België, Vlaanderen" name="keywords"/>
@@ -216,7 +216,7 @@ footer a { color: var(--muted); }
 <a href="#faq">FAQ</a>
 <a href="#contact">Contact</a>
 </div>
-<a class="shop" href="../store/">🛒 Winkel</a>
+<a class="shop" href="store/">🛒 Winkel</a>
 <details class="lang"><summary aria-label="Taal">🌐 <span>Nederlands</span></summary><div class="langlist"><a data-lang="ar" href="/" hreflang="ar" lang="ar">العربية</a><a data-lang="en" href="/en/" hreflang="en" lang="en">English</a><a data-lang="fr" href="/fr/" hreflang="fr" lang="fr">Français</a><a aria-current="true" data-lang="nl" href="/nl/" hreflang="nl" lang="nl">Nederlands</a><a data-lang="tr" href="/tr/" hreflang="tr" lang="tr">Türkçe</a><a data-lang="es" href="/es/" hreflang="es" lang="es">Español</a><a data-lang="pt" href="/pt/" hreflang="pt" lang="pt">Português</a></div></details>
 </div>
 </nav>

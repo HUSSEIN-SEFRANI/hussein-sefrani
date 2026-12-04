@@ -36,7 +36,7 @@
     var prefs = navigator.languages || [navigator.language || ''];
     for (var i = 0; i < prefs.length && !want; i++) { var c = String(prefs[i]).slice(0, 2).toLowerCase(); if (L.indexOf(c) >= 0) want = c; }
   }
-  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + '/' + location.hash);
+  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + location.pathname + location.hash);
 })();
 </script>
 <meta content="HOME ANAB, home server, family server, home NAS, NAS, private cloud, home cloud, photo backup, family photo storage, iCloud alternative, Google Photos alternative, Synology alternative, old PC server, turn old computer into server, network drive, file sharing at home, family TV, kids TV, educational games for kids, Arabic learning apps, Quran on TV, prayer times on TV, adhan on TV, offline, no subscription, privacy, remote access, Tailscale, Belgium, Europe" name="keywords"/>
@@ -216,7 +216,7 @@ footer a { color: var(--muted); }
 <a href="#faq">FAQ</a>
 <a href="#contact">Contact</a>
 </div>
-<a class="shop" href="../store/">🛒 Shop</a>
+<a class="shop" href="store/">🛒 Shop</a>
 <details class="lang"><summary aria-label="Language">🌐 <span>English</span></summary><div class="langlist"><a data-lang="ar" href="/" hreflang="ar" lang="ar">العربية</a><a aria-current="true" data-lang="en" href="/en/" hreflang="en" lang="en">English</a><a data-lang="fr" href="/fr/" hreflang="fr" lang="fr">Français</a><a data-lang="nl" href="/nl/" hreflang="nl" lang="nl">Nederlands</a><a data-lang="tr" href="/tr/" hreflang="tr" lang="tr">Türkçe</a><a data-lang="es" href="/es/" hreflang="es" lang="es">Español</a><a data-lang="pt" href="/pt/" hreflang="pt" lang="pt">Português</a></div></details>
 </div>
 </nav>
