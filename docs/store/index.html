@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>المتجر · HOME ANAB</title>
 <meta name="description" content="اشترِ تفعيل HOME ANAB لسنة أو مدى الحياة، أو جهاز HP Mini جاهزاً مع النسخة مدى الحياة.">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin-when-cross-origin"><!-- FormSubmit يحتاج عنوان الصفحة -->
 <link rel="canonical" href="https://homeanab.com/store/">
 <link rel="icon" href="../img/logo.svg" type="image/svg+xml">
 <style>
@@ -199,6 +199,10 @@ input:focus, textarea:focus { outline: 2px solid var(--grape); border-color: tra
   });
   $('#cancel').addEventListener('click', function () { $('#order').classList.remove('open'); });
 
+  function waText(o) {
+    return 'طلب ' + o.order + '\n' + o.product_name + ' · ' + o.price + ' €\nالاسم: ' + o.name + '\nالهاتف: ' + o.phone + '\nالبريد: ' + o.email +
+      (o.device ? '\nرقم الجهاز: ' + o.device : '\nالعنوان: ' + o.address) + (o.note ? '\nملاحظة: ' + o.note : '');
+  }
   function orderNo() {
     var a = new Uint32Array(1); crypto.getRandomValues(a);
     return 'HA-' + (1000 + a[0] % 9000);
@@ -231,9 +235,7 @@ input:focus, textarea:focus { outline: 2px solid var(--grape); border-color: tra
     };
     if (!ORDER_URL) {
       // قبل ضبط البريد: الطلب يصل عبر واتساب
-      var msg = 'طلب ' + o.order + '\n' + o.product_name + ' · ' + o.price + ' €\nالاسم: ' + o.name + '\nالهاتف: ' + o.phone + '\nالبريد: ' + o.email +
-        (o.device ? '\nرقم الجهاز: ' + o.device : '\nالعنوان: ' + o.address) + (o.note ? '\nملاحظة: ' + o.note : '');
-      window.open('https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(msg), '_blank');
+      window.open('https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(waText(o)), '_blank');
       return done();
     }
     var mail = {
@@ -245,8 +247,16 @@ input:focus, textarea:focus { outline: 2px solid var(--grape); border-color: tra
     };
     fetch(ORDER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(mail) })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(done)
-      .catch(function () { btn.disabled = false; err.textContent = 'لم يُرسل الطلب. جرّب مرة أخرى، أو تواصل معنا عبر واتساب.'; });
+      .then(function (j) {
+        // FormSubmit يرجع 200 مع success = "false" عند الخطأ (مثلاً قبل التفعيل)
+        if (j && (j.success === false || j.success === 'false')) throw new Error(j.message || 'fail');
+        done();
+      })
+      .catch(function () {
+        // لا يضيع الطلب: يُرسل عبر واتساب
+        window.open('https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(waText(o)), '_blank');
+        done();
+      });
   });
 })();
 </script>
