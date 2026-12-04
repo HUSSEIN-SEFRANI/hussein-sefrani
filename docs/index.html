@@ -10,6 +10,34 @@
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="img/logo.svg" type="image/svg+xml">
 <link rel="canonical" href="https://homeanab.com/">
+<link rel="alternate" hreflang="ar" href="https://homeanab.com/">
+<link rel="alternate" hreflang="en" href="https://homeanab.com/en/">
+<link rel="alternate" hreflang="fr" href="https://homeanab.com/fr/">
+<link rel="alternate" hreflang="nl" href="https://homeanab.com/nl/">
+<link rel="alternate" hreflang="tr" href="https://homeanab.com/tr/">
+<link rel="alternate" hreflang="es" href="https://homeanab.com/es/">
+<link rel="alternate" hreflang="pt" href="https://homeanab.com/pt/">
+<link rel="alternate" hreflang="x-default" href="https://homeanab.com/">
+<script>
+/* اللغة: اختيار الزائر المحفوظ، وإلا لغة الهاتف (لصفحة الجذر فقط)، والعربية لغير اللغات السبع */
+(function () {
+  var L = ['ar','en','fr','nl','tr','es','pt'], here = document.documentElement.lang, saved = null;
+  try { saved = localStorage.getItem('hsef-lang'); } catch (e) {}
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[data-lang]');
+    if (a) try { localStorage.setItem('hsef-lang', a.getAttribute('data-lang')); } catch (e2) {}
+    var d = document.querySelector('details.lang');
+    if (d && !(e.target.closest && e.target.closest('details.lang'))) d.removeAttribute('open');
+  });
+  if (here !== 'ar' || /bot|crawl|spider|slurp|google|bing|yandex|lighthouse/i.test(navigator.userAgent)) return;
+  var want = saved;
+  if (!want) {
+    var prefs = navigator.languages || [navigator.language || ''];
+    for (var i = 0; i < prefs.length && !want; i++) { var c = String(prefs[i]).slice(0, 2).toLowerCase(); if (L.indexOf(c) >= 0) want = c; }
+  }
+  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + '/' + location.hash);
+})();
+</script>
 <meta name="keywords" content="HOME ANAB, منزل العنب, هوم عنب, سيرفر منزلي, سيرفر عائلي, سيرفر للبيت, خادم منزلي, NAS, ناس منزلي, تخزين شبكي, تخزين الصور, حفظ صور العائلة, ألبوم صور العائلة, نسخ احتياطي, نسخ احتياطي للصور, بديل iCloud, بديل Google Photos, بديل Synology, سحابة خاصة, سحابة منزلية, كمبيوتر قديم, تحويل كمبيوتر قديم إلى سيرفر, مشاركة الملفات في البيت, قرص شبكة ويندوز, قرص شبكة آيفون, تلفاز العائلة, تلفاز الأطفال, ألعاب تعليمية للأطفال, تطبيقات تعليمية بالعربية, تعليم العربية للأطفال, القرآن الكريم على التلفاز, مواقيت الصلاة على التلفاز, الأذان على التلفاز, بلا إنترنت, بلا اشتراك, خصوصية العائلة, الوصول عن بعد, Tailscale, بلجيكا, العرب في بلجيكا, العرب في أوروبا, home server, family server, home NAS, private cloud, photo backup, old PC server, serveur familial, serveur maison, NAS maison, sauvegarde photos, gezinsserver, thuisserver, foto back-up, Belgique, België">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="HOME ANAB">
@@ -58,8 +86,12 @@ nav .brand img { height: 34px; width: auto; }
 nav .links { display: flex; gap: 18px; margin-inline-start: auto; font-size: 15px; }
 nav .links a { color: var(--muted); text-decoration: none; font-weight: 600; }
 nav .links a:hover { color: var(--grape); }
-nav .lang { font-size: 14px; color: var(--muted); white-space: nowrap; }
-nav .lang a { text-decoration: none; margin-inline-start: 6px; }
+nav .lang { position: relative; font-size: 15px; background: none; border: 0; padding: 0; margin: 0; }
+nav .lang summary { list-style: none; cursor: pointer; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+nav .lang summary::-webkit-details-marker { display: none; }
+nav .langlist { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 6px; display: grid; min-width: 160px; z-index: 10; }
+nav .langlist a { padding: 8px 12px; border-radius: 10px; text-decoration: none; color: var(--ink); font-weight: 600; }
+nav .langlist a:hover, nav .langlist a[aria-current] { background: var(--grape-l); color: var(--grape-d); }
 @media (max-width: 760px) { nav .links { display: none; } nav .lang { margin-inline-start: auto; } }
 
 /* الواجهة */
@@ -120,10 +152,6 @@ section.alt details { background: var(--bg); }
 summary { cursor: pointer; font-weight: 800; }
 details p { margin: 8px 0 0; color: var(--muted); }
 
-/* اللغات */
-.langs { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-.langs .card { direction: ltr; text-align: left; font-family: "Cairo", system-ui, sans-serif; }
-.langs h3 { margin-top: 0; }
 
 /* التواصل والتذييل */
 .contact { text-align: center; }
@@ -153,9 +181,10 @@ footer a { color: var(--muted); }
 .flow .step { text-align: center; height: 100%; }
 .flow .step .ic { font-size: 44px; }
 .flow .arrow { font-size: 30px; font-weight: 800; color: var(--grape); }
+[dir="ltr"] .flow .arrow { transform: scaleX(-1); }
 @media (max-width: 760px) {
   .flow { grid-template-columns: 1fr; }
-  .flow .arrow { transform: rotate(-90deg); justify-self: center; line-height: 1; }
+  .flow .arrow, [dir="ltr"] .flow .arrow { transform: rotate(-90deg); justify-self: center; line-height: 1; }
 }
 
 /* التواصل */
@@ -185,7 +214,7 @@ footer a { color: var(--muted); }
       <a href="#faq">أسئلة</a>
       <a href="#contact">تواصل</a>
     </div>
-    <div class="lang"><a href="#fr" lang="fr">FR</a><a href="#nl" lang="nl">NL</a><a href="#en" lang="en">EN</a></div>
+    <details class="lang"><summary aria-label="اللغة">🌐 <span>العربية</span></summary><div class="langlist"><a href="/" lang="ar" hreflang="ar" data-lang="ar" aria-current="true">العربية</a><a href="/en/" lang="en" hreflang="en" data-lang="en">English</a><a href="/fr/" lang="fr" hreflang="fr" data-lang="fr">Français</a><a href="/nl/" lang="nl" hreflang="nl" data-lang="nl">Nederlands</a><a href="/tr/" lang="tr" hreflang="tr" data-lang="tr">Türkçe</a><a href="/es/" lang="es" hreflang="es" data-lang="es">Español</a><a href="/pt/" lang="pt" hreflang="pt" data-lang="pt">Português</a></div></details>
   </div>
 </nav>
 
@@ -301,7 +330,7 @@ footer a { color: var(--muted); }
       <div class="card"><div class="ic">📘</div><h3>دليل الاستخدام</h3><p>صفحتان A4 بالعربية، للطباعة.</p><a class="btn alt" href="guide-ar.pdf">فتح PDF</a></div>
       <div class="card"><div class="ic">🔄</div><h3>التحديث</h3><p>من الجهاز نفسه: <span class="path">لوحة التحكم ← عام ← تحديث النظام</span>. بلا إنترنت؟ من فلاشة بملفين من صفحة الإصدار.</p></div>
     </div>
-    <p class="note">تجربة مجانية 14 يوماً، ثم كود تفعيل من صاحب المشروع.</p>
+    <p class="note">تجربة مجانية 14 يوماً، ثم كود تفعيل.</p>
   </div>
 </section>
 
@@ -320,18 +349,6 @@ footer a { color: var(--muted); }
     <details><summary>الصوت يخرج من الجهاز لا من التلفاز؟</summary><p>إعدادات التلفاز ← الصوت، واختر مخرج HDMI.</p></details>
     <details><summary>عندي مشكلة، ماذا أرسل؟</summary><p><span class="path">لوحة التحكم ← سجل النشاط ← تصدير تقرير للدعم</span>. ينزل ملف ZIP صغير بلا كلمات سر ولا صور ولا ملفات للعائلة.</p></details>
     <details><summary>أريد نقل كل شيء إلى جهاز جديد؟</summary><p><span class="path">لوحة التحكم ← التصدير والاستيراد وإعادة الضبط</span>.</p></details>
-  </div>
-</section>
-
-<section id="langs">
-  <div class="wrap">
-    <h2>بلغات أخرى</h2>
-    <p class="sub">الواجهة بالعربية والفرنسية والإنجليزية والتركية والهولندية.</p>
-    <div class="langs">
-      <div class="card" id="fr" lang="fr"><h3>Français</h3><p><b>HOME ANAB</b> est un serveur familial qui reste chez vous&nbsp;: photos et vidéos, fichiers partagés, sauvegardes, et une interface TV pour toute la famille (jeux éducatifs, films, musique et, si vous le souhaitez, le Coran et les horaires de prière). Il fonctionne sans internet et n'envoie aucune donnée à l'extérieur. Mises à jour signées. Essai gratuit de 14 jours.</p></div>
-      <div class="card" id="nl" lang="nl"><h3>Nederlands</h3><p><b>HOME ANAB</b> is een gezinsserver die bij jou thuis blijft: foto's en video's, gedeelde bestanden, back-ups en een tv-scherm voor het hele gezin (leerspellen, films, muziek en, als je wilt, de Koran en gebedstijden). Hij werkt zonder internet en stuurt geen gegevens naar buiten. Ondertekende updates. 14 dagen gratis proberen.</p></div>
-      <div class="card" id="en" lang="en"><h3>English</h3><p><b>HOME ANAB</b> is a family server that stays in your home: photos and videos, shared files, backups, and a TV interface for the whole family (learning games, films, music and, if you wish, the Quran and prayer times). It works without internet and sends no data outside your home. Signed updates. 14-day free trial.</p></div>
-    </div>
   </div>
 </section>
 
@@ -363,7 +380,7 @@ footer a { color: var(--muted); }
 (function () {
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   // ظهور تدريجي للبطاقات والأقسام
-  var items = document.querySelectorAll('.card, .flow .arrow, ol.steps li, details, .yes, .need, .zoom');
+  var items = document.querySelectorAll('.card, .flow .arrow, ol.steps li, #faq details, .yes, .need, .zoom');
   if (!reduce && 'IntersectionObserver' in window) {
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });

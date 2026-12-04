@@ -1,0 +1,404 @@
+<!doctype html>
+
+<!-- البند 89: موقع HOME ANAB (GitHub Pages من مجلد docs/ على main).
+     بلا تتبّع ولا تحليلات ولا مكتبات أو خطوط خارجية. الصور من نظام تجريبي فقط. -->
+<html dir="ltr" lang="fr">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>HOME ANAB | Serveur familial à la maison : photos, fichiers et TV sans internet</title>
+<meta content="HOME ANAB : transformez un vieil ordinateur en serveur familial à la maison. Photos, fichiers, TV, jeux éducatifs et horaires de prière, sans internet, sans abonnement et sans cloud." name="description"/>
+<meta content="no-referrer" name="referrer"/>
+<link href="../img/logo.svg" rel="icon" type="image/svg+xml"/>
+<link href="https://homeanab.com/fr/" rel="canonical"/>
+<link href="https://homeanab.com/" hreflang="ar" rel="alternate"/>
+<link href="https://homeanab.com/en/" hreflang="en" rel="alternate"/>
+<link href="https://homeanab.com/fr/" hreflang="fr" rel="alternate"/>
+<link href="https://homeanab.com/nl/" hreflang="nl" rel="alternate"/>
+<link href="https://homeanab.com/tr/" hreflang="tr" rel="alternate"/>
+<link href="https://homeanab.com/es/" hreflang="es" rel="alternate"/>
+<link href="https://homeanab.com/pt/" hreflang="pt" rel="alternate"/>
+<link href="https://homeanab.com/" hreflang="x-default" rel="alternate"/>
+<script>
+/* اللغة: اختيار الزائر المحفوظ، وإلا لغة الهاتف (لصفحة الجذر فقط)، والعربية لغير اللغات السبع */
+(function () {
+  var L = ['ar','en','fr','nl','tr','es','pt'], here = document.documentElement.lang, saved = null;
+  try { saved = localStorage.getItem('hsef-lang'); } catch (e) {}
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[data-lang]');
+    if (a) try { localStorage.setItem('hsef-lang', a.getAttribute('data-lang')); } catch (e2) {}
+    var d = document.querySelector('details.lang');
+    if (d && !(e.target.closest && e.target.closest('details.lang'))) d.removeAttribute('open');
+  });
+  if (here !== 'ar' || /bot|crawl|spider|slurp|google|bing|yandex|lighthouse/i.test(navigator.userAgent)) return;
+  var want = saved;
+  if (!want) {
+    var prefs = navigator.languages || [navigator.language || ''];
+    for (var i = 0; i < prefs.length && !want; i++) { var c = String(prefs[i]).slice(0, 2).toLowerCase(); if (L.indexOf(c) >= 0) want = c; }
+  }
+  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + '/' + location.hash);
+})();
+</script>
+<meta content="HOME ANAB, serveur familial, serveur maison, serveur domestique, NAS maison, NAS, cloud privé, cloud personnel, sauvegarde photos, stockage photos famille, alternative iCloud, alternative Google Photos, alternative Synology, vieux PC en serveur, recycler un vieil ordinateur, lecteur réseau, partage de fichiers, TV familiale, TV enfants, jeux éducatifs enfants, apprendre l'arabe, Coran sur la TV, horaires de prière sur la TV, adhan sur la TV, sans internet, sans abonnement, vie privée, accès à distance, Tailscale, Belgique, Bruxelles" name="keywords"/>
+<meta content="website" property="og:type"/>
+<meta content="HOME ANAB" property="og:site_name"/>
+<meta content="HOME ANAB · Le serveur de la famille, chez vous" property="og:title"/>
+<meta content="Transformez un vieil ordinateur en stockage familial : photos, fichiers, TV et jeux éducatifs, sans internet, sans abonnement et sans cloud." property="og:description"/>
+<meta content="https://homeanab.com/fr/" property="og:url"/>
+<meta content="https://homeanab.com/img/tv-home.jpg" property="og:image"/>
+<meta content="1280" property="og:image:width"/>
+<meta content="720" property="og:image:height"/>
+<meta content="fr_BE" property="og:locale"/>
+<meta content="summary_large_image" name="twitter:card"/>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Qu'est-ce qu'un serveur domestique ?", "acceptedAnswer": {"@type": "Answer", "text": "Un ordinateur qui reste à la maison et garde les photos et fichiers de la famille au même endroit, accessibles depuis le téléphone, l'ordinateur et la TV. HOME ANAB transforme un vieil ordinateur en serveur domestique."}}, {"@type": "Question", "name": "Est-ce une alternative à iCloud et Google Photos ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Les photos du téléphone s'envoient toutes seules vers l'appareil chez vous au lieu du cloud, sans abonnement mensuel et sans autre limite que la taille du disque."}}, {"@type": "Question", "name": "Fonctionne-t-il avec iPhone, Android et Windows ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Les photos s'envoient depuis iPhone et Android, les fichiers apparaissent comme lecteur réseau dans Windows et sur iPhone, et le panneau de contrôle fonctionne dans tout navigateur."}}, {"@type": "Question", "name": "Puis-je accéder à mes fichiers hors de la maison ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui, par votre propre connexion chiffrée (Tailscale), et les fichiers restent chez vous."}}, {"@type": "Question", "name": "Est-ce gratuit ?", "acceptedAnswer": {"@type": "Answer", "text": "L'essai est gratuit pendant 14 jours complets, puis un code d'activation. Pas d'abonnement mensuel."}}, {"@type": "Question", "name": "A-t-il besoin d'internet ?", "acceptedAnswer": {"@type": "Answer", "text": "Non. Il fonctionne entièrement sans internet ; internet sert seulement aux mises à jour si vous le souhaitez."}}, {"@type": "Question", "name": "Mes photos vont-elles à une entreprise ?", "acceptedAnswer": {"@type": "Answer", "text": "Non. Toutes les données sont sur l'appareil chez vous. Pas de compte cloud, pas de publicité, pas de pistage, et ce site non plus ne vous piste pas."}}, {"@type": "Question", "name": "L'adresse qui finit par .local ne s'ouvre pas ?", "acceptedAnswer": {"@type": "Answer", "text": "Utilisez l'adresse chiffrée affichée sur l'écran de l'appareil (comme http://192.168.1.50), ou scannez le code QR sur la TV : Réglages → À propos de l'appareil."}}, {"@type": "Question", "name": "La manette ne se connecte pas ?", "acceptedAnswer": {"@type": "Answer", "text": "Réglages → Manette → Ajouter une manette, puis appuyez sur le bouton d'appairage de la manette jusqu'à ce que sa lumière clignote. Vérifiez qu'elle est dans la liste de celles qui fonctionnent."}}, {"@type": "Question", "name": "Le son sort de l'appareil et pas de la TV ?", "acceptedAnswer": {"@type": "Answer", "text": "Réglages de la TV → Son, et choisissez la sortie HDMI."}}, {"@type": "Question", "name": "J'ai un problème, que dois-je envoyer ?", "acceptedAnswer": {"@type": "Answer", "text": "Panneau de contrôle → Journal d'activité → Exporter un rapport d'assistance. Un petit fichier ZIP se télécharge, sans mots de passe, photos ni fichiers de la famille."}}, {"@type": "Question", "name": "Vous voulez tout transférer vers un nouvel appareil ?", "acceptedAnswer": {"@type": "Answer", "text": "Panneau de contrôle → Exporter, importer et réinitialiser."}}]}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "HOME ANAB", "alternateName": "منزل العنب", "url": "https://homeanab.com/", "operatingSystem": "Linux (Debian)", "applicationCategory": "UtilitiesApplication", "inLanguage": ["ar", "fr", "nl", "en"], "description": "HOME ANAB : transformez un vieil ordinateur en serveur familial à la maison. Photos, fichiers, TV, jeux éducatifs et horaires de prière, sans internet, sans abonnement et sans cloud.", "image": "https://homeanab.com/img/tv-home.jpg", "author": {"@type": "Person", "name": "SEFRANI HUSSEIN"}, "downloadUrl": "https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases/latest"}
+</script>
+<style>
+@font-face { font-family: "Cairo"; src: url("../fonts/cairo-ar.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; font-weight: 200 1000; font-display: swap; }
+@font-face { font-family: "Cairo"; src: url("../fonts/cairo-lat.woff2") format("woff2"); unicode-range: U+0000-024F, U+2000-206F, U+2190-21FF; font-weight: 200 1000; font-display: swap; }
+:root {
+  --bg: #faf7fd; --card: #ffffff; --ink: #1f1630; --muted: #5b5170; --line: #e7def3;
+  --grape: #7e22ce; --grape-d: #581c87; --grape-l: #f3e8ff; --leaf: #15803d; --leaf-l: #ecfdf3;
+  --no: #b91c1c; --no-l: #fef2f2; --shadow: 0 6px 24px rgba(88, 28, 135, .08);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #130d1c; --card: #1d1529; --ink: #f2ecfa; --muted: #b6a9c9; --line: #33274a;
+    --grape: #c084fc; --grape-d: #e9d5ff; --grape-l: #2a1b40; --leaf: #4ade80; --leaf-l: #12261a;
+    --no: #f87171; --no-l: #2a1414; --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Cairo", system-ui, sans-serif; font-size: 17px; line-height: 1.7; }
+a { color: var(--grape); }
+img { max-width: 100%; height: auto; display: block; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+.ltr { direction: ltr; unicode-bidi: isolate; }
+
+/* الشريط العلوي */
+nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+nav .wrap { display: flex; align-items: center; gap: 16px; height: 60px; }
+nav .brand img { height: 34px; width: auto; }
+nav .links { display: flex; gap: 18px; margin-inline-start: auto; font-size: 15px; }
+nav .links a { color: var(--muted); text-decoration: none; font-weight: 600; }
+nav .links a:hover { color: var(--grape); }
+nav .lang { position: relative; font-size: 15px; background: none; border: 0; padding: 0; margin: 0; }
+nav .lang summary { list-style: none; cursor: pointer; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+nav .lang summary::-webkit-details-marker { display: none; }
+nav .langlist { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 6px; display: grid; min-width: 160px; z-index: 10; }
+nav .langlist a { padding: 8px 12px; border-radius: 10px; text-decoration: none; color: var(--ink); font-weight: 600; }
+nav .langlist a:hover, nav .langlist a[aria-current] { background: var(--grape-l); color: var(--grape-d); }
+@media (max-width: 760px) { nav .links { display: none; } nav .lang { margin-inline-start: auto; } }
+
+/* الواجهة */
+.hero { padding: 56px 0 40px; text-align: center; }
+.hero .logo { width: min(440px, 88%); margin: 0 auto 10px; }
+.hero h1 { font-size: clamp(26px, 5vw, 42px); line-height: 1.3; margin: 0 0 10px; color: var(--grape-d); }
+.hero p.lead { font-size: clamp(17px, 2.4vw, 21px); color: var(--muted); max-width: 720px; margin: 0 auto 26px; }
+.btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 14px; font-weight: 800; text-decoration: none; font-size: 17px; border: 2px solid var(--grape); }
+.btn.main { background: var(--grape); color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.main { color: #1d1529; } }
+.btn.alt { color: var(--grape); background: transparent; }
+.pills { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
+.pills span { background: var(--leaf-l); color: var(--leaf); border-radius: 999px; padding: 3px 14px; font-weight: 700; font-size: 15px; }
+
+/* الأقسام */
+section { padding: 46px 0; scroll-margin-top: 60px; }
+section.alt { background: var(--card); border-block: 1px solid var(--line); }
+h2 { font-size: clamp(24px, 3.6vw, 32px); margin: 0 0 6px; color: var(--grape-d); }
+.sub { color: var(--muted); margin: 0 0 24px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; box-shadow: var(--shadow); }
+section.alt .card { background: var(--bg); box-shadow: none; }
+.card .ic { font-size: 30px; line-height: 1; }
+.card h3 { margin: 8px 0 4px; font-size: 19px; }
+.card p { margin: 0; color: var(--muted); font-size: 16px; }
+.note { color: var(--muted); font-size: 14px; text-align: center; margin-top: 12px; }
+
+/* الخطوات */
+ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+ol.steps li { counter-increment: s; position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 18px; padding-inline-start: 62px; }
+section.alt ol.steps li { background: var(--bg); }
+ol.steps li::before { content: counter(s); position: absolute; inset-inline-start: 14px; top: 12px; width: 34px; height: 34px; border-radius: 50%; background: var(--grape); color: #fff; display: grid; place-items: center; font-weight: 800; }
+.path { background: var(--grape-l); color: var(--grape-d); border-radius: 6px; padding: 0 6px; font-weight: 700; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.warn { background: #fef3c7; color: #78350f; border: 2px solid #f59e0b; border-radius: 12px; padding: 10px 16px; font-weight: 700; margin: 16px 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+@media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+ul.need { margin: 0; padding-inline-start: 22px; }
+
+/* القطع */
+.hw { display: grid; gap: 16px; }
+@media (max-width: 640px) { .hw { grid-template-columns: 1fr; } }
+.yes, .no { border-radius: 16px; padding: 14px 18px; }
+.yes { background: var(--leaf-l); border: 2px solid var(--leaf); }
+.no { background: var(--no-l); border: 2px solid var(--no); }
+.yes h3 { color: var(--leaf); margin: 0 0 6px; } .no h3 { color: var(--no); margin: 0 0 6px; }
+.yes ul, .no ul { margin: 0; padding-inline-start: 20px; }
+.hwh { margin: 22px 0 10px; font-size: 20px; }
+
+/* التحميل */
+.dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.dl .card { display: flex; flex-direction: column; gap: 8px; }
+.dl .card .btn { align-self: flex-start; margin-top: auto; }
+
+/* الأسئلة */
+details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 18px; margin-bottom: 10px; }
+section.alt details { background: var(--bg); }
+summary { cursor: pointer; font-weight: 800; }
+details p { margin: 8px 0 0; color: var(--muted); }
+
+
+/* التواصل والتذييل */
+.contact { text-align: center; }
+.contact .card { max-width: 620px; margin: 0 auto; border: 2px dashed var(--grape); }
+footer { padding: 28px 0 40px; color: var(--muted); font-size: 14px; text-align: center; border-top: 1px solid var(--line); }
+footer a { color: var(--muted); }
+
+/* الحركة: الصور تكبر عند وسط الشاشة ثم تصغر ويظهر شرحها (البند 89) */
+.show { display: grid; gap: 28px; }
+.zoom { margin: 0 auto; max-width: 980px; }
+.zoom .frame { border-radius: 18px; overflow: hidden; border: 1px solid var(--line); box-shadow: var(--shadow); transform: scale(var(--s, 1)); transform-origin: center top; will-change: transform; }
+.zoom figcaption { text-align: center; opacity: var(--t, 1); transform: translateY(calc((1 - var(--t, 1)) * 24px)); margin-top: 12px; }
+.zoom figcaption h3 { margin: 0; font-size: clamp(19px, 2.6vw, 24px); color: var(--grape-d); }
+.zoom figcaption p { margin: 2px 0 0; color: var(--muted); }
+.hero-zoom { margin-top: 34px; }
+.reveal { opacity: 0; transform: translateY(28px); transition: opacity .7s ease, transform .7s ease; }
+.reveal.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .zoom .frame, .zoom figcaption { transform: none !important; opacity: 1 !important; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+}
+
+/* حوّل أي كمبيوتر قديم */
+#oldpc h2 { text-align: center; }
+#oldpc .sub { text-align: center; max-width: 720px; margin-inline: auto; }
+.flow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 12px; }
+.flow .step { text-align: center; height: 100%; }
+.flow .step .ic { font-size: 44px; }
+.flow .arrow { font-size: 30px; font-weight: 800; color: var(--grape); }
+[dir="ltr"] .flow .arrow { transform: scaleX(-1); }
+@media (max-width: 760px) {
+  .flow { grid-template-columns: 1fr; }
+  .flow .arrow, [dir="ltr"] .flow .arrow { transform: rotate(-90deg); justify-self: center; line-height: 1; }
+}
+
+/* التواصل */
+.cbtns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+@media (max-width: 560px) { .cbtns { grid-template-columns: 1fr 1fr; } }
+.cbtn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; border-radius: 14px; background: var(--grape-l); color: var(--grape-d); font-weight: 800; text-decoration: none; border: 2px solid transparent; }
+.cbtn span { font-size: 26px; line-height: 1.2; }
+.cbtn:hover { border-color: var(--grape); }
+.cbtn.wa { background: #dcfce7; color: #166534; }
+.cbtn.tg { background: #e0f2fe; color: #075985; }
+.contact .phone { font-weight: 700; margin: 6px 0 14px; }
+.contact .qr { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.contact .qr img { background: #fff; padding: 8px; border-radius: 14px; border: 1px solid var(--line); }
+.contact .qr p { margin: 0; color: var(--muted); font-size: 15px; }
+</style>
+</head>
+<body>
+<nav>
+<div class="wrap">
+<a aria-label="HOME ANAB" class="brand" href="#top"><img alt="HOME ANAB" height="34" src="../img/logo.svg" width="180"/></a>
+<div class="links">
+<a href="#features">Fonctions</a>
+<a href="#hardware">Matériel</a>
+<a href="#install">Installation</a>
+<a href="#download">Télécharger</a>
+<a href="#faq">FAQ</a>
+<a href="#contact">Contact</a>
+</div>
+<details class="lang"><summary aria-label="Langue">🌐 <span>Français</span></summary><div class="langlist"><a data-lang="ar" href="/" hreflang="ar" lang="ar">العربية</a><a data-lang="en" href="/en/" hreflang="en" lang="en">English</a><a aria-current="true" data-lang="fr" href="/fr/" hreflang="fr" lang="fr">Français</a><a data-lang="nl" href="/nl/" hreflang="nl" lang="nl">Nederlands</a><a data-lang="tr" href="/tr/" hreflang="tr" lang="tr">Türkçe</a><a data-lang="es" href="/es/" hreflang="es" lang="es">Español</a><a data-lang="pt" href="/pt/" hreflang="pt" lang="pt">Português</a></div></details>
+</div>
+</nav>
+<header class="hero" id="top">
+<div class="wrap">
+<img alt="HOME ANAB" class="logo" height="85" src="../img/logo.svg" width="440"/>
+<h1>Le serveur de la famille, chez vous</h1>
+<p class="lead">Un petit appareil qui garde les photos et fichiers de la famille, et transforme la TV en écran pour toute la famille : photos, films, Coran et horaires de prière, jeux et applications éducatives pour les enfants. <b>Il fonctionne sans internet et n'envoie rien hors de la maison.</b></p>
+<div class="btns">
+<a class="btn main" href="https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases/latest">⬇️ Télécharger la dernière version</a>
+<a class="btn alt" href="../guide-ar.pdf">📘 Guide d'utilisation (PDF, arabe)</a>
+</div>
+<div class="pills"><span>Sans abonnement</span><span>Sans publicité</span><span>Sans cloud</span><span>Mises à jour signées</span><span>5 langues</span></div>
+<figure class="zoom hero-zoom"><div class="frame"><img alt="HOME ANAB sur la TV : heure, horaires de prière et applications de la famille" height="720" src="../img/tv-home.jpg" width="1280"/></div><figcaption><h3>Écran d'accueil</h3><p>L'heure, les horaires de prière et le texte du jour, avec toutes les applications sur une ligne.</p></figcaption></figure>
+</div>
+</header>
+<section class="alt" id="oldpc">
+<div class="wrap">
+<h2>Transformez un vieil ordinateur en stockage familial</h2>
+<p class="sub">L'ordinateur que vous n'utilisez plus devient un seul endroit pour les photos et fichiers de la famille : accessible partout dans la maison, et même de l'extérieur.</p>
+<div class="flow">
+<div class="card step"><div class="ic">💻</div><h3>Un vieil ordinateur</h3><p>N'importe quel ordinateur 64 bits, avec un ou plusieurs disques. Pas besoin d'acheter un nouvel appareil.</p></div>
+<div aria-hidden="true" class="arrow">←</div>
+<div class="card step"><div class="ic">🏠</div><h3>Partout à la maison</h3><p>Depuis le téléphone, l'ordinateur et la TV : un lecteur réseau dans Windows et sur iPhone, et les photos sur la TV.</p></div>
+<div aria-hidden="true" class="arrow">←</div>
+<div class="card step"><div class="ic">🌍</div><h3>Et même hors de la maison</h3><p>Par votre propre connexion chiffrée, sans cloud ni abonnement. Vos fichiers restent chez vous.</p></div>
+</div>
+</div>
+</section>
+<section id="features">
+<div class="wrap">
+<h2>Que fait-il ?</h2>
+<p class="sub">Tout ce dont la famille a besoin, dans un seul appareil à la maison.</p>
+<div class="grid">
+<div class="card"><div class="ic">📷</div><h3>Photos et vidéos</h3><p>Les photos du téléphone s'envoient toutes seules (iPhone et Android), avec HEIC et DNG, la reconnaissance des visages et « ce jour-là ».</p></div>
+<div class="card"><div class="ic">📁</div><h3>Fichiers</h3><p>Un dossier par personne et des dossiers partagés, visibles comme un lecteur dans Windows et sur iPhone, et des liens de partage.</p></div>
+<div class="card"><div class="ic">📺</div><h3>TV</h3><p>Une page par personne, photos, films et audio, et économiseurs d'écran. Avec la télécommande ou une manette PlayStation ou Xbox.</p></div>
+<div class="card"><div class="ic">🧒</div><h3>Enfants</h3><p>Des dizaines de jeux et d'applications éducatives (arabe, Coran, maths, sciences, langues), des étoiles et le temps d'écran.</p></div>
+<div class="card"><div class="ic">🕌</div><h3>Prière et adhan</h3><p>Les horaires de prière sur la TV, un bel adhan avec un adhan spécial pour Fajr, et le Saint Coran.</p></div>
+<div class="card"><div class="ic">💾</div><h3>Sauvegarde</h3><p>Vers un disque USB chaque jour ou chaque semaine, une corbeille, et le transfert complet vers un nouvel appareil.</p></div>
+<div class="card"><div class="ic">🔒</div><h3>Vie privée</h3><p>Toutes les données restent chez vous. Pas de compte cloud, pas de pistage. Il ne se connecte à internet que si vous le demandez.</p></div>
+<div class="card"><div class="ic">✔️</div><h3>Mises à jour signées</h3><p>Chaque mise à jour est signée numériquement ; l'appareil refuse toute mise à jour non signée et revient en arrière tout seul en cas d'échec.</p></div>
+</div>
+</div>
+</section>
+<section class="alt" id="screens">
+<div class="wrap">
+<h2>À quoi ça ressemble ?</h2>
+<p class="sub">La TV pour la famille, et le panneau de contrôle depuis le téléphone ou l'ordinateur.</p>
+<div class="show">
+<figure class="zoom"><div class="frame"><img alt="Qui regarde ?" height="720" loading="lazy" src="../img/tv-who.jpg" width="1280"/></div><figcaption><h3>Qui regarde ?</h3><p>Chacun choisit sa photo et retrouve sa propre page sur la TV.</p></figcaption></figure>
+<figure class="zoom"><div class="frame"><img alt="La page de l'enfant" height="720" loading="lazy" src="../img/tv-kid.jpg" width="1280"/></div><figcaption><h3>La page de l'enfant</h3><p>Jeux, leçons et étoiles, avec un temps d'écran fixé par les parents.</p></figcaption></figure>
+<figure class="zoom"><div class="frame"><img alt="Réglages de la TV" height="720" loading="lazy" src="../img/tv-settings.jpg" width="1280"/></div><figcaption><h3>Réglages de la TV</h3><p>Tout avec la télécommande ou la manette : écran, son, prière et manettes.</p></figcaption></figure>
+<figure class="zoom"><div class="frame"><img alt="Le panneau de contrôle du serveur domestique HOME ANAB" height="720" loading="lazy" src="../img/control.jpg" width="1280"/></div><figcaption><h3>Panneau de contrôle</h3><p>Depuis le téléphone ou l'ordinateur : famille, stockage, sauvegarde et mises à jour.</p></figcaption></figure>
+<figure class="zoom"><div class="frame"><img alt="Fichiers et photos" height="720" loading="lazy" src="../img/desktop.jpg" width="1280"/></div><figcaption><h3>Fichiers et photos</h3><p>Un bureau dans le navigateur pour les photos et fichiers de la famille.</p></figcaption></figure>
+</div>
+<p class="note">Captures d'un système de démonstration avec des noms fictifs. L'interface montrée est en arabe.</p>
+</div>
+</section>
+<section id="hardware">
+<div class="wrap">
+<h2>De quoi avez-vous besoin ?</h2>
+<ul class="need">
+<li>Un petit ou vieil ordinateur avec un processeur 64 bits. Testé sur <span class="ltr">Lenovo ThinkCentre M720q</span> et <span class="ltr">HP ProDesk 405 G6 Mini</span>.</li>
+<li>8 Go de mémoire si vous voulez les caméras ou le centre d'applications.</li>
+<li>Une clé USB de 8 Go ou plus.</li>
+<li>Un câble réseau vers le routeur (mieux que le Wi-Fi).</li>
+<li>Un câble HDMI vers la TV.</li>
+</ul>
+<h3 class="hwh">🎮 Manettes</h3>
+<div class="hw">
+<div class="yes"><h3>✔ Fonctionne</h3><ul><li>PlayStation 4 et 5 <b>d'origine</b></li><li>Xbox</li><li class="ltr" style="direction:rtl">8BitDo</li></ul></div>
+</div>
+<h3 class="hwh">📶 Wi-Fi et Bluetooth avec un adaptateur USB</h3>
+<div class="hw">
+<div class="yes"><h3>✔ Fonctionne</h3><ul>
+<li><b class="ltr">RTL8821CU</b> (vendu comme <span class="ltr">AC600 + Bluetooth</span>) : Wi-Fi et Bluetooth ensemble</li>
+<li><b class="ltr">MT7601U</b> et <b class="ltr">MT7610U</b> (Wi-Fi)</li>
+<li><b class="ltr">TP-Link UB500</b> (Bluetooth)</li></ul></div>
+</div>
+<p class="note">L'appareil a un test « Cette pièce fonctionne-t-elle ? » qui vous le dit dès que vous branchez une pièce.</p>
+</div>
+</section>
+<section class="alt" id="install">
+<div class="wrap">
+<h2>Installation</h2>
+<p class="sub">Une seule fois, de 5 à 15 minutes.</p>
+<div class="warn">⚠️ L'installation efface entièrement le disque interne de l'ordinateur.</div>
+<ol class="steps">
+<li>Téléchargez le fichier <b class="ltr">.iso</b> depuis la <a href="https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases/latest">page de la dernière version</a> (environ 1,3 Go).</li>
+<li>Écrivez-le sur la clé avec <b class="ltr">balenaEtcher</b> ou <b class="ltr">Rufus</b> (choisissez <b class="ltr">DD Image</b> si demandé).</li>
+<li>Démarrez l'ordinateur depuis la clé (souvent la touche <b class="ltr">F12</b> ou <b class="ltr">F9</b>).</li>
+<li>Suivez les écrans : <span class="path">Langue → Réseau → Disque → Nom de l'appareil</span>, puis « Lancer l'installation ».</li>
+<li>Sur votre téléphone, ouvrez <b class="ltr">http://nom-appareil.local</b> ou l'adresse chiffrée affichée à l'écran (ou scannez le code QR sur la TV), et créez le compte administrateur.</li>
+<li>Branchez l'appareil à la TV et son interface apparaît toute seule. Ajoutez les membres de la famille dans <span class="path">Panneau de contrôle → Utilisateurs</span>.</li>
+</ol>
+<p class="note">Tous les détails dans le <a href="../guide-ar.pdf">guide d'utilisation</a> (deux pages à imprimer, en arabe).</p>
+</div>
+</section>
+<section id="download">
+<div class="wrap">
+<h2>Télécharger</h2>
+<div class="dl">
+<div class="card"><div class="ic">💿</div><h3>Fichier d'installation (ISO)</h3><p>La dernière version, pour un nouvel appareil.</p><a class="btn main" href="https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases/latest">⬇️ Télécharger</a></div>
+<div class="card"><div class="ic">📘</div><h3>Guide d'utilisation</h3><p>Deux pages A4 en arabe, à imprimer.</p><a class="btn alt" href="../guide-ar.pdf">Ouvrir le PDF</a></div>
+<div class="card"><div class="ic">🔄</div><h3>Mises à jour</h3><p>Depuis l'appareil : <span class="path">Panneau de contrôle → Général → Mise à jour du système</span>. Sans internet ? Depuis une clé USB avec deux fichiers de la page de version.</p></div>
+</div>
+<p class="note">Essai gratuit de 14 jours, puis un code d'activation.</p>
+</div>
+</section>
+<section class="alt" id="faq">
+<div class="wrap">
+<h2>Questions fréquentes</h2>
+<details><summary>Qu'est-ce qu'un serveur domestique ?</summary><p>Un ordinateur qui reste à la maison et garde les photos et fichiers de la famille au même endroit, accessibles depuis le téléphone, l'ordinateur et la TV. HOME ANAB transforme un vieil ordinateur en serveur domestique.</p></details>
+<details><summary>Est-ce une alternative à iCloud et Google Photos ?</summary><p>Oui. Les photos du téléphone s'envoient toutes seules vers l'appareil chez vous au lieu du cloud, sans abonnement mensuel et sans autre limite que la taille du disque.</p></details>
+<details><summary>Fonctionne-t-il avec iPhone, Android et Windows ?</summary><p>Oui. Les photos s'envoient depuis iPhone et Android, les fichiers apparaissent comme lecteur réseau dans Windows et sur iPhone, et le panneau de contrôle fonctionne dans tout navigateur.</p></details>
+<details><summary>Puis-je accéder à mes fichiers hors de la maison ?</summary><p>Oui, par votre propre connexion chiffrée (Tailscale), et les fichiers restent chez vous.</p></details>
+<details><summary>Est-ce gratuit ?</summary><p>L'essai est gratuit pendant 14 jours complets, puis un code d'activation. Pas d'abonnement mensuel.</p></details>
+<details><summary>A-t-il besoin d'internet ?</summary><p>Non. Il fonctionne entièrement sans internet ; internet sert seulement aux mises à jour si vous le souhaitez.</p></details>
+<details><summary>Mes photos vont-elles à une entreprise ?</summary><p>Non. Toutes les données sont sur l'appareil chez vous. Pas de compte cloud, pas de publicité, pas de pistage, et ce site non plus ne vous piste pas.</p></details>
+<details><summary>L'adresse qui finit par .local ne s'ouvre pas ?</summary><p>Utilisez l'adresse chiffrée affichée sur l'écran de l'appareil (comme <span class="ltr">http://192.168.1.50</span>), ou scannez le code QR sur la TV : <span class="path">Réglages → À propos de l'appareil</span>.</p></details>
+<details><summary>La manette ne se connecte pas ?</summary><p><span class="path">Réglages → Manette → Ajouter une manette</span>, puis appuyez sur le bouton d'appairage de la manette jusqu'à ce que sa lumière clignote. Vérifiez qu'elle est dans la liste de celles qui fonctionnent.</p></details>
+<details><summary>Le son sort de l'appareil et pas de la TV ?</summary><p>Réglages de la TV → Son, et choisissez la sortie HDMI.</p></details>
+<details><summary>J'ai un problème, que dois-je envoyer ?</summary><p><span class="path">Panneau de contrôle → Journal d'activité → Exporter un rapport d'assistance</span>. Un petit fichier ZIP se télécharge, sans mots de passe, photos ni fichiers de la famille.</p></details>
+<details><summary>Vous voulez tout transférer vers un nouvel appareil ?</summary><p><span class="path">Panneau de contrôle → Exporter, importer et réinitialiser</span>.</p></details>
+</div>
+</section>
+<section class="alt contact" id="contact">
+<div class="wrap">
+<h2>Contact</h2>
+<div class="card">
+<p>Pour les questions, les codes d'activation et l'assistance :</p>
+<div class="cbtns">
+<a class="cbtn" href="tel:+32494499430"><span>📞</span>Appeler</a>
+<a class="cbtn wa" href="https://wa.me/32494499430"><span>💬</span>WhatsApp</a>
+<a class="cbtn tg" href="https://t.me/+32494499430"><span>✈️</span>Telegram</a>
+<a class="cbtn" href="mailto:info@homeanab.com"><span>✉️</span>E-mail</a>
+</div>
+<p class="phone"><a class="ltr" href="tel:+32494499430">+32 494 49 94 30</a> · <a class="ltr" href="mailto:info@homeanab.com">info@homeanab.com</a></p>
+<div class="qr"><img alt="Code QR pour nous contacter sur WhatsApp" height="168" src="../img/whatsapp-qr.svg" width="168"/><p>Scannez le code avec votre téléphone pour ouvrir une conversation WhatsApp</p></div>
+</div>
+</div>
+</section>
+<footer>
+<div class="wrap">
+<p>Créé par <span class="ltr">SEFRANI HUSSEIN</span> · <a href="https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases">Versions</a> · <a href="https://github.com/HUSSEIN-SEFRANI/hussein-sefrani">GitHub</a></p>
+<p>© 2026 <span class="ltr">SEFRANI HUSSEIN</span>. Tous droits réservés. Ce site n'utilise ni pistage ni cookies.</p>
+</div>
+</footer>
+<script>
+(function () {
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // ظهور تدريجي للبطاقات والأقسام
+  var items = document.querySelectorAll('.card, .flow .arrow, ol.steps li, #faq details, .yes, .need, .zoom');
+  if (!reduce && 'IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+    }, { rootMargin: '0px 0px -8% 0px' });
+    items.forEach(function (el, i) {
+      if (el.classList.contains('zoom')) return;
+      el.classList.add('reveal'); el.style.transitionDelay = (i % 4) * 70 + 'ms'; io.observe(el);
+    });
+  }
+  // الصور: صغيرة ← كبيرة في وسط الشاشة ← تصغر ويظهر الشرح تحتها
+  var zooms = Array.prototype.slice.call(document.querySelectorAll('.zoom'));
+  if (reduce || !zooms.length) return;
+  var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  var ticking = false;
+  function update() {
+    ticking = false;
+    var vh = window.innerHeight;
+    zooms.forEach(function (z) {
+      var r = z.querySelector('.frame').getBoundingClientRect();
+      var p = ((r.top + r.height / 2) - vh / 2) / vh;          // 0 = في الوسط، موجب = تحت، سالب = فوق
+      var s = p > 0 ? 1 - clamp(p, 0, 0.6) / 0.6 * 0.25       // يأتي من تحت: 0.75 ← 1
+                    : 1 - clamp(-p, 0, 0.35) / 0.35 * 0.14;   // يصعد: 1 ← 0.86
+      var t = p > 0.05 ? 0 : clamp((-p + 0.05) / 0.25, 0, 1);  // الشرح بعد الوسط
+      z.style.setProperty('--s', s.toFixed(3));
+      z.style.setProperty('--t', t.toFixed(3));
+    });
+  }
+  function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(update); } }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  update();
+})();
+</script>
+</body>
+</html>

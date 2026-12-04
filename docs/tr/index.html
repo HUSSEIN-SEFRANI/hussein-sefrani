@@ -1,0 +1,404 @@
+<!doctype html>
+
+<!-- البند 89: موقع HOME ANAB (GitHub Pages من مجلد docs/ على main).
+     بلا تتبّع ولا تحليلات ولا مكتبات أو خطوط خارجية. الصور من نظام تجريبي فقط. -->
+<html dir="ltr" lang="tr">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>HOME ANAB | Aile için ev sunucusu: internetsiz fotoğraf, dosya ve TV</title>
+<meta content="HOME ANAB: eski bir bilgisayarı evde aile sunucusuna dönüştürün. Fotoğraflar, dosyalar, TV, eğitici oyunlar ve namaz vakitleri; internetsiz, abonesiz ve bulutsuz." name="description"/>
+<meta content="no-referrer" name="referrer"/>
+<link href="../img/logo.svg" rel="icon" type="image/svg+xml"/>
+<link href="https://homeanab.com/tr/" rel="canonical"/>
+<link href="https://homeanab.com/" hreflang="ar" rel="alternate"/>
+<link href="https://homeanab.com/en/" hreflang="en" rel="alternate"/>
+<link href="https://homeanab.com/fr/" hreflang="fr" rel="alternate"/>
+<link href="https://homeanab.com/nl/" hreflang="nl" rel="alternate"/>
+<link href="https://homeanab.com/tr/" hreflang="tr" rel="alternate"/>
+<link href="https://homeanab.com/es/" hreflang="es" rel="alternate"/>
+<link href="https://homeanab.com/pt/" hreflang="pt" rel="alternate"/>
+<link href="https://homeanab.com/" hreflang="x-default" rel="alternate"/>
+<script>
+/* اللغة: اختيار الزائر المحفوظ، وإلا لغة الهاتف (لصفحة الجذر فقط)، والعربية لغير اللغات السبع */
+(function () {
+  var L = ['ar','en','fr','nl','tr','es','pt'], here = document.documentElement.lang, saved = null;
+  try { saved = localStorage.getItem('hsef-lang'); } catch (e) {}
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[data-lang]');
+    if (a) try { localStorage.setItem('hsef-lang', a.getAttribute('data-lang')); } catch (e2) {}
+    var d = document.querySelector('details.lang');
+    if (d && !(e.target.closest && e.target.closest('details.lang'))) d.removeAttribute('open');
+  });
+  if (here !== 'ar' || /bot|crawl|spider|slurp|google|bing|yandex|lighthouse/i.test(navigator.userAgent)) return;
+  var want = saved;
+  if (!want) {
+    var prefs = navigator.languages || [navigator.language || ''];
+    for (var i = 0; i < prefs.length && !want; i++) { var c = String(prefs[i]).slice(0, 2).toLowerCase(); if (L.indexOf(c) >= 0) want = c; }
+  }
+  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + '/' + location.hash);
+})();
+</script>
+<meta content="HOME ANAB, ev sunucusu, aile sunucusu, ev NAS, NAS, özel bulut, kişisel bulut, fotoğraf yedekleme, aile fotoğrafları, iCloud alternatifi, Google Fotoğraflar alternatifi, Synology alternatifi, eski bilgisayarı sunucuya çevirme, ağ sürücüsü, evde dosya paylaşımı, aile TV, çocuk TV, çocuklar için eğitici oyunlar, Arapça öğrenme, TV'de Kur'an, TV'de namaz vakitleri, TV'de ezan, internetsiz, abonesiz, gizlilik, uzaktan erişim, Tailscale, Belçika, Avrupa" name="keywords"/>
+<meta content="website" property="og:type"/>
+<meta content="HOME ANAB" property="og:site_name"/>
+<meta content="HOME ANAB · Evinizdeki aile sunucusu" property="og:title"/>
+<meta content="Eski bir bilgisayarı aile deposuna dönüştürün: fotoğraflar, dosyalar, TV ve eğitici oyunlar; internetsiz, abonesiz ve bulutsuz." property="og:description"/>
+<meta content="https://homeanab.com/tr/" property="og:url"/>
+<meta content="https://homeanab.com/img/tv-home.jpg" property="og:image"/>
+<meta content="1280" property="og:image:width"/>
+<meta content="720" property="og:image:height"/>
+<meta content="tr_TR" property="og:locale"/>
+<meta content="summary_large_image" name="twitter:card"/>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Ev sunucusu nedir?", "acceptedAnswer": {"@type": "Answer", "text": "Evde duran ve ailenin fotoğraflarını ve dosyalarını tek yerde saklayan bir bilgisayar; telefondan, bilgisayardan ve TV'den erişilir. HOME ANAB eski bir bilgisayarı ev sunucusuna dönüştürür."}}, {"@type": "Question", "name": "iCloud ve Google Fotoğraflar'a alternatif mi?", "acceptedAnswer": {"@type": "Answer", "text": "Evet. Telefon fotoğrafları buluta değil evinizdeki cihaza kendiliğinden yüklenir; aylık ücret yok, disk boyutu dışında sınır yok."}}, {"@type": "Question", "name": "iPhone, Android ve Windows ile çalışır mı?", "acceptedAnswer": {"@type": "Answer", "text": "Evet. Fotoğraflar iPhone ve Android'den yüklenir, dosyalar Windows'ta ve iPhone'da ağ sürücüsü olarak görünür, kontrol paneli her tarayıcıda çalışır."}}, {"@type": "Question", "name": "Dosyalarıma evin dışından erişebilir miyim?", "acceptedAnswer": {"@type": "Answer", "text": "Evet, size özel şifreli bir bağlantıyla (Tailscale); dosyalar evinizde kalır."}}, {"@type": "Question", "name": "Ücretsiz mi?", "acceptedAnswer": {"@type": "Answer", "text": "Deneme 14 gün boyunca tamamen ücretsizdir, ardından etkinleştirme kodu. Aylık abonelik yok."}}, {"@type": "Question", "name": "İnternet gerekir mi?", "acceptedAnswer": {"@type": "Answer", "text": "Hayır. Tamamen internetsiz çalışır; internet yalnızca isterseniz güncelleme içindir."}}, {"@type": "Question", "name": "Fotoğraflarım herhangi bir şirkete gider mi?", "acceptedAnswer": {"@type": "Answer", "text": "Hayır. Tüm veriler evinizdeki cihazdadır. Bulut hesabı, reklam ve takip yok; bu web sitesi de sizi takip etmez."}}, {"@type": "Question", "name": ".local ile biten adres açılmıyor mu?", "acceptedAnswer": {"@type": "Answer", "text": "Cihaz ekranında görünen sayısal adresi kullanın (örneğin http://192.168.1.50) veya TV'deki QR kodunu okutun: Ayarlar → Cihaz hakkında."}}, {"@type": "Question", "name": "Oyun kolu bağlanmıyor mu?", "acceptedAnswer": {"@type": "Answer", "text": "Ayarlar → Oyun kolu → Kol ekle, ardından ışığı yanıp sönene kadar kolun eşleştirme düğmesine basın. Çalışan kollar listesinde olduğundan emin olun."}}, {"@type": "Question", "name": "Ses TV'den değil cihazdan mı geliyor?", "acceptedAnswer": {"@type": "Answer", "text": "TV ayarları → Ses, ve HDMI çıkışını seçin."}}, {"@type": "Question", "name": "Bir sorunum var, ne göndermeliyim?", "acceptedAnswer": {"@type": "Answer", "text": "Kontrol paneli → Etkinlik kaydı → Destek raporunu dışa aktar. Şifre, fotoğraf veya aile dosyası içermeyen küçük bir ZIP dosyası iner."}}, {"@type": "Question", "name": "Her şeyi yeni bir cihaza taşımak mı istiyorsunuz?", "acceptedAnswer": {"@type": "Answer", "text": "Kontrol paneli → Dışa aktar, içe aktar ve sıfırla."}}]}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "HOME ANAB", "alternateName": "منزل العنب", "url": "https://homeanab.com/", "operatingSystem": "Linux (Debian)", "applicationCategory": "UtilitiesApplication", "inLanguage": ["ar", "fr", "nl", "en"], "description": "HOME ANAB: eski bir bilgisayarı evde aile sunucusuna dönüştürün. Fotoğraflar, dosyalar, TV, eğitici oyunlar ve namaz vakitleri; internetsiz, abonesiz ve bulutsuz.", "image": "https://homeanab.com/img/tv-home.jpg", "author": {"@type": "Person", "name": "SEFRANI HUSSEIN"}, "downloadUrl": "https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases/latest"}
+</script>
+<style>
+@font-face { font-family: "Cairo"; src: url("../fonts/cairo-ar.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; font-weight: 200 1000; font-display: swap; }
+@font-face { font-family: "Cairo"; src: url("../fonts/cairo-lat.woff2") format("woff2"); unicode-range: U+0000-024F, U+2000-206F, U+2190-21FF; font-weight: 200 1000; font-display: swap; }
+:root {
+  --bg: #faf7fd; --card: #ffffff; --ink: #1f1630; --muted: #5b5170; --line: #e7def3;
+  --grape: #7e22ce; --grape-d: #581c87; --grape-l: #f3e8ff; --leaf: #15803d; --leaf-l: #ecfdf3;
+  --no: #b91c1c; --no-l: #fef2f2; --shadow: 0 6px 24px rgba(88, 28, 135, .08);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #130d1c; --card: #1d1529; --ink: #f2ecfa; --muted: #b6a9c9; --line: #33274a;
+    --grape: #c084fc; --grape-d: #e9d5ff; --grape-l: #2a1b40; --leaf: #4ade80; --leaf-l: #12261a;
+    --no: #f87171; --no-l: #2a1414; --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Cairo", system-ui, sans-serif; font-size: 17px; line-height: 1.7; }
+a { color: var(--grape); }
+img { max-width: 100%; height: auto; display: block; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+.ltr { direction: ltr; unicode-bidi: isolate; }
+
+/* الشريط العلوي */
+nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+nav .wrap { display: flex; align-items: center; gap: 16px; height: 60px; }
+nav .brand img { height: 34px; width: auto; }
+nav .links { display: flex; gap: 18px; margin-inline-start: auto; font-size: 15px; }
+nav .links a { color: var(--muted); text-decoration: none; font-weight: 600; }
+nav .links a:hover { color: var(--grape); }
+nav .lang { position: relative; font-size: 15px; background: none; border: 0; padding: 0; margin: 0; }
+nav .lang summary { list-style: none; cursor: pointer; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+nav .lang summary::-webkit-details-marker { display: none; }
+nav .langlist { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 6px; display: grid; min-width: 160px; z-index: 10; }
+nav .langlist a { padding: 8px 12px; border-radius: 10px; text-decoration: none; color: var(--ink); font-weight: 600; }
+nav .langlist a:hover, nav .langlist a[aria-current] { background: var(--grape-l); color: var(--grape-d); }
+@media (max-width: 760px) { nav .links { display: none; } nav .lang { margin-inline-start: auto; } }
+
+/* الواجهة */
+.hero { padding: 56px 0 40px; text-align: center; }
+.hero .logo { width: min(440px, 88%); margin: 0 auto 10px; }
+.hero h1 { font-size: clamp(26px, 5vw, 42px); line-height: 1.3; margin: 0 0 10px; color: var(--grape-d); }
+.hero p.lead { font-size: clamp(17px, 2.4vw, 21px); color: var(--muted); max-width: 720px; margin: 0 auto 26px; }
+.btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 14px; font-weight: 800; text-decoration: none; font-size: 17px; border: 2px solid var(--grape); }
+.btn.main { background: var(--grape); color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.main { color: #1d1529; } }
+.btn.alt { color: var(--grape); background: transparent; }
+.pills { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
+.pills span { background: var(--leaf-l); color: var(--leaf); border-radius: 999px; padding: 3px 14px; font-weight: 700; font-size: 15px; }
+
+/* الأقسام */
+section { padding: 46px 0; scroll-margin-top: 60px; }
+section.alt { background: var(--card); border-block: 1px solid var(--line); }
+h2 { font-size: clamp(24px, 3.6vw, 32px); margin: 0 0 6px; color: var(--grape-d); }
+.sub { color: var(--muted); margin: 0 0 24px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; box-shadow: var(--shadow); }
+section.alt .card { background: var(--bg); box-shadow: none; }
+.card .ic { font-size: 30px; line-height: 1; }
+.card h3 { margin: 8px 0 4px; font-size: 19px; }
+.card p { margin: 0; color: var(--muted); font-size: 16px; }
+.note { color: var(--muted); font-size: 14px; text-align: center; margin-top: 12px; }
+
+/* الخطوات */
+ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+ol.steps li { counter-increment: s; position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 18px; padding-inline-start: 62px; }
+section.alt ol.steps li { background: var(--bg); }
+ol.steps li::before { content: counter(s); position: absolute; inset-inline-start: 14px; top: 12px; width: 34px; height: 34px; border-radius: 50%; background: var(--grape); color: #fff; display: grid; place-items: center; font-weight: 800; }
+.path { background: var(--grape-l); color: var(--grape-d); border-radius: 6px; padding: 0 6px; font-weight: 700; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.warn { background: #fef3c7; color: #78350f; border: 2px solid #f59e0b; border-radius: 12px; padding: 10px 16px; font-weight: 700; margin: 16px 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+@media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+ul.need { margin: 0; padding-inline-start: 22px; }
+
+/* القطع */
+.hw { display: grid; gap: 16px; }
+@media (max-width: 640px) { .hw { grid-template-columns: 1fr; } }
+.yes, .no { border-radius: 16px; padding: 14px 18px; }
+.yes { background: var(--leaf-l); border: 2px solid var(--leaf); }
+.no { background: var(--no-l); border: 2px solid var(--no); }
+.yes h3 { color: var(--leaf); margin: 0 0 6px; } .no h3 { color: var(--no); margin: 0 0 6px; }
+.yes ul, .no ul { margin: 0; padding-inline-start: 20px; }
+.hwh { margin: 22px 0 10px; font-size: 20px; }
+
+/* التحميل */
+.dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.dl .card { display: flex; flex-direction: column; gap: 8px; }
+.dl .card .btn { align-self: flex-start; margin-top: auto; }
+
+/* الأسئلة */
+details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 18px; margin-bottom: 10px; }
+section.alt details { background: var(--bg); }
+summary { cursor: pointer; font-weight: 800; }
+details p { margin: 8px 0 0; color: var(--muted); }
+
+
+/* التواصل والتذييل */
+.contact { text-align: center; }
+.contact .card { max-width: 620px; margin: 0 auto; border: 2px dashed var(--grape); }
+footer { padding: 28px 0 40px; color: var(--muted); font-size: 14px; text-align: center; border-top: 1px solid var(--line); }
+footer a { color: var(--muted); }
+
+/* الحركة: الصور تكبر عند وسط الشاشة ثم تصغر ويظهر شرحها (البند 89) */
+.show { display: grid; gap: 28px; }
+.zoom { margin: 0 auto; max-width: 980px; }
+.zoom .frame { border-radius: 18px; overflow: hidden; border: 1px solid var(--line); box-shadow: var(--shadow); transform: scale(var(--s, 1)); transform-origin: center top; will-change: transform; }
+.zoom figcaption { text-align: center; opacity: var(--t, 1); transform: translateY(calc((1 - var(--t, 1)) * 24px)); margin-top: 12px; }
+.zoom figcaption h3 { margin: 0; font-size: clamp(19px, 2.6vw, 24px); color: var(--grape-d); }
+.zoom figcaption p { margin: 2px 0 0; color: var(--muted); }
+.hero-zoom { margin-top: 34px; }
+.reveal { opacity: 0; transform: translateY(28px); transition: opacity .7s ease, transform .7s ease; }
+.reveal.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .zoom .frame, .zoom figcaption { transform: none !important; opacity: 1 !important; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+}
+
+/* حوّل أي كمبيوتر قديم */
+#oldpc h2 { text-align: center; }
+#oldpc .sub { text-align: center; max-width: 720px; margin-inline: auto; }
+.flow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 12px; }
+.flow .step { text-align: center; height: 100%; }
+.flow .step .ic { font-size: 44px; }
+.flow .arrow { font-size: 30px; font-weight: 800; color: var(--grape); }
+[dir="ltr"] .flow .arrow { transform: scaleX(-1); }
+@media (max-width: 760px) {
+  .flow { grid-template-columns: 1fr; }
+  .flow .arrow, [dir="ltr"] .flow .arrow { transform: rotate(-90deg); justify-self: center; line-height: 1; }
+}
+
+/* التواصل */
+.cbtns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+@media (max-width: 560px) { .cbtns { grid-template-columns: 1fr 1fr; } }
+.cbtn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; border-radius: 14px; background: var(--grape-l); color: var(--grape-d); font-weight: 800; text-decoration: none; border: 2px solid transparent; }
+.cbtn span { font-size: 26px; line-height: 1.2; }
+.cbtn:hover { border-color: var(--grape); }
+.cbtn.wa { background: #dcfce7; color: #166534; }
+.cbtn.tg { background: #e0f2fe; color: #075985; }
+.contact .phone { font-weight: 700; margin: 6px 0 14px; }
+.contact .qr { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.contact .qr img { background: #fff; padding: 8px; border-radius: 14px; border: 1px solid var(--line); }
+.contact .qr p { margin: 0; color: var(--muted); font-size: 15px; }
+</style>
+</head>
+<body>
+<nav>
+<div class="wrap">
+<a aria-label="HOME ANAB" class="brand" href="#top"><img alt="HOME ANAB" height="34" src="../img/logo.svg" width="180"/></a>
+<div class="links">
+<a href="#features">Özellikler</a>
+<a href="#hardware">Donanım</a>
+<a href="#install">Kurulum</a>
+<a href="#download">İndir</a>
+<a href="#faq">SSS</a>
+<a href="#contact">İletişim</a>
+</div>
+<details class="lang"><summary aria-label="Dil">🌐 <span>Türkçe</span></summary><div class="langlist"><a data-lang="ar" href="/" hreflang="ar" lang="ar">العربية</a><a data-lang="en" href="/en/" hreflang="en" lang="en">English</a><a data-lang="fr" href="/fr/" hreflang="fr" lang="fr">Français</a><a data-lang="nl" href="/nl/" hreflang="nl" lang="nl">Nederlands</a><a aria-current="true" data-lang="tr" href="/tr/" hreflang="tr" lang="tr">Türkçe</a><a data-lang="es" href="/es/" hreflang="es" lang="es">Español</a><a data-lang="pt" href="/pt/" hreflang="pt" lang="pt">Português</a></div></details>
+</div>
+</nav>
+<header class="hero" id="top">
+<div class="wrap">
+<img alt="HOME ANAB" class="logo" height="85" src="../img/logo.svg" width="440"/>
+<h1>Evinizdeki aile sunucusu</h1>
+<p class="lead">Ailenin fotoğraflarını ve dosyalarını saklayan, televizyonu tüm aile için bir ekrana dönüştüren küçük bir cihaz: fotoğraflar, filmler, Kur'an ve namaz vakitleri, çocuklar için oyunlar ve eğitim uygulamaları. <b>İnternetsiz çalışır ve evinizin dışına hiçbir şey göndermez.</b></p>
+<div class="btns">
+<a class="btn main" href="https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases/latest">⬇️ Son sürümü indir</a>
+<a class="btn alt" href="../guide-ar.pdf">📘 Kullanım kılavuzu (PDF, Arapça)</a>
+</div>
+<div class="pills"><span>Abonelik yok</span><span>Reklam yok</span><span>Bulut yok</span><span>İmzalı güncellemeler</span><span>5 dil</span></div>
+<figure class="zoom hero-zoom"><div class="frame"><img alt="TV'de HOME ANAB: saat, namaz vakitleri ve aile uygulamaları" height="720" src="../img/tv-home.jpg" width="1280"/></div><figcaption><h3>Ana ekran</h3><p>Saat, namaz vakitleri ve günün metni; tüm uygulamalar tek sırada.</p></figcaption></figure>
+</div>
+</header>
+<section class="alt" id="oldpc">
+<div class="wrap">
+<h2>Eski bir bilgisayarı aile deposuna dönüştürün</h2>
+<p class="sub">Artık kullanmadığınız bilgisayar, ailenin fotoğrafları ve dosyaları için tek bir yer olur: evin her yerinden, hatta dışarıdan bile erişin.</p>
+<div class="flow">
+<div class="card step"><div class="ic">💻</div><h3>Eski bir bilgisayar</h3><p>Elinizdeki herhangi bir 64-bit bilgisayar, bir veya daha fazla diskle. Yeni cihaz almanıza gerek yok.</p></div>
+<div aria-hidden="true" class="arrow">←</div>
+<div class="card step"><div class="ic">🏠</div><h3>Evin her yerinde</h3><p>Telefondan, bilgisayardan ve TV'den: Windows'ta ve iPhone'da ağ sürücüsü, fotoğraflar TV'de.</p></div>
+<div aria-hidden="true" class="arrow">←</div>
+<div class="card step"><div class="ic">🌍</div><h3>Hatta evin dışından</h3><p>Size özel şifreli bir bağlantıyla, bulut ve abonelik olmadan. Dosyalarınız evinizde kalır.</p></div>
+</div>
+</div>
+</section>
+<section id="features">
+<div class="wrap">
+<h2>Neler yapar?</h2>
+<p class="sub">Ailenin ihtiyacı olan her şey, evde tek bir cihazda.</p>
+<div class="grid">
+<div class="card"><div class="ic">📷</div><h3>Fotoğraf ve video</h3><p>Telefon fotoğrafları kendiliğinden yüklenir (iPhone ve Android); HEIC ve DNG desteği, yüz tanıma ve “bugün geçmişte”.</p></div>
+<div class="card"><div class="ic">📁</div><h3>Dosyalar</h3><p>Her kişiye bir klasör ve ortak klasörler; Windows'ta ve iPhone'da sürücü olarak görünür, paylaşım bağlantıları.</p></div>
+<div class="card"><div class="ic">📺</div><h3>TV</h3><p>Her kişiye bir sayfa; fotoğraf, film ve ses, ekran koruyucular. Kumanda ya da PlayStation veya Xbox kolu ile.</p></div>
+<div class="card"><div class="ic">🧒</div><h3>Çocuklar</h3><p>Onlarca oyun ve eğitim uygulaması (Arapça, Kur'an, matematik, fen, diller), yıldızlar ve ekran süresi.</p></div>
+<div class="card"><div class="ic">🕌</div><h3>Namaz ve ezan</h3><p>TV'de namaz vakitleri, güzel bir ezan ve sabah için özel ezan, ve Kur'an-ı Kerim.</p></div>
+<div class="card"><div class="ic">💾</div><h3>Yedekleme</h3><p>Günlük veya haftalık USB diske, geri dönüşüm kutusu ve yeni cihaza tam aktarım.</p></div>
+<div class="card"><div class="ic">🔒</div><h3>Gizlilik</h3><p>Tüm veriler evinizde kalır. Bulut hesabı yok, takip yok. Yalnızca siz istediğinizde internete bağlanır.</p></div>
+<div class="card"><div class="ic">✔️</div><h3>İmzalı güncellemeler</h3><p>Her güncelleme dijital olarak imzalıdır; cihaz imzasız güncellemeyi reddeder ve güncelleme başarısız olursa kendiliğinden geri döner.</p></div>
+</div>
+</div>
+</section>
+<section class="alt" id="screens">
+<div class="wrap">
+<h2>Nasıl görünüyor?</h2>
+<p class="sub">Aile için TV, telefon veya bilgisayardan kontrol paneli.</p>
+<div class="show">
+<figure class="zoom"><div class="frame"><img alt="Kim izliyor?" height="720" loading="lazy" src="../img/tv-who.jpg" width="1280"/></div><figcaption><h3>Kim izliyor?</h3><p>Herkes kendi resmini seçer ve TV'de kendi sayfası açılır.</p></figcaption></figure>
+<figure class="zoom"><div class="frame"><img alt="Çocuk sayfası" height="720" loading="lazy" src="../img/tv-kid.jpg" width="1280"/></div><figcaption><h3>Çocuk sayfası</h3><p>Oyunlar, dersler ve yıldızlar; ekran süresini ebeveynler belirler.</p></figcaption></figure>
+<figure class="zoom"><div class="frame"><img alt="TV ayarları" height="720" loading="lazy" src="../img/tv-settings.jpg" width="1280"/></div><figcaption><h3>TV ayarları</h3><p>Her şey kumanda veya oyun koluyla: ekran, ses, namaz ve kollar.</p></figcaption></figure>
+<figure class="zoom"><div class="frame"><img alt="HOME ANAB ev sunucusunun kontrol paneli" height="720" loading="lazy" src="../img/control.jpg" width="1280"/></div><figcaption><h3>Kontrol paneli</h3><p>Telefondan veya bilgisayardan: aile, depolama, yedekleme ve güncellemeler.</p></figcaption></figure>
+<figure class="zoom"><div class="frame"><img alt="Dosyalar ve fotoğraflar" height="720" loading="lazy" src="../img/desktop.jpg" width="1280"/></div><figcaption><h3>Dosyalar ve fotoğraflar</h3><p>Ailenin fotoğrafları ve dosyaları için tarayıcıda bir masaüstü.</p></figcaption></figure>
+</div>
+<p class="note">Ekran görüntüleri örnek isimli bir deneme sisteminden. Gösterilen arayüz Arapçadır.</p>
+</div>
+</section>
+<section id="hardware">
+<div class="wrap">
+<h2>Neye ihtiyacınız var?</h2>
+<ul class="need">
+<li>64-bit işlemcili küçük veya eski bir bilgisayar. <span class="ltr">Lenovo ThinkCentre M720q</span> ve <span class="ltr">HP ProDesk 405 G6 Mini</span> üzerinde denendi.</li>
+<li>Kameralar veya uygulama merkezi için 8 GB bellek.</li>
+<li>8 GB veya daha büyük bir USB bellek.</li>
+<li>Modeme bir ağ kablosu (Wi-Fi'dan daha iyi).</li>
+<li>TV'ye bir HDMI kablosu.</li>
+</ul>
+<h3 class="hwh">🎮 Oyun kolları</h3>
+<div class="hw">
+<div class="yes"><h3>✔ Çalışır</h3><ul><li><b>Orijinal</b> PlayStation 4 ve 5</li><li>Xbox</li><li class="ltr" style="direction:rtl">8BitDo</li></ul></div>
+</div>
+<h3 class="hwh">📶 USB adaptörle Wi-Fi ve Bluetooth</h3>
+<div class="hw">
+<div class="yes"><h3>✔ Çalışır</h3><ul>
+<li><b class="ltr">RTL8821CU</b> (<span class="ltr">AC600 + Bluetooth</span> adıyla satılır): Wi-Fi ve Bluetooth birlikte</li>
+<li><b class="ltr">MT7601U</b> ve <b class="ltr">MT7610U</b> (Wi-Fi)</li>
+<li><b class="ltr">TP-Link UB500</b> (Bluetooth)</li></ul></div>
+</div>
+<p class="note">Cihazda “Bu parça çalışır mı?” kontrolü var; herhangi bir parçayı taktığınızda size söyler.</p>
+</div>
+</section>
+<section class="alt" id="install">
+<div class="wrap">
+<h2>Kurulum</h2>
+<p class="sub">Bir kez, 5 ila 15 dakika.</p>
+<div class="warn">⚠️ Kurulum bilgisayarın dahili diskini tamamen siler.</div>
+<ol class="steps">
+<li><b class="ltr">.iso</b> dosyasını <a href="https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases/latest">son sürüm sayfasından</a> indirin (yaklaşık 1,3 GB).</li>
+<li><b class="ltr">balenaEtcher</b> veya <b class="ltr">Rufus</b> ile USB belleğe yazın (sorulursa <b class="ltr">DD Image</b> seçin).</li>
+<li>Bilgisayarı USB bellekten başlatın (genellikle <b class="ltr">F12</b> veya <b class="ltr">F9</b> tuşu).</li>
+<li>Ekranları izleyin: <span class="path">Dil → Ağ → Disk → Cihaz adı</span>, ardından “Kurulumu başlat”.</li>
+<li>Telefonunuzda <b class="ltr">http://cihaz-adi.local</b> adresini veya ekranda görünen sayısal adresi açın (ya da TV'deki QR kodunu okutun) ve yönetici hesabını oluşturun.</li>
+<li>Cihazı TV'ye bağlayın, arayüzü kendiliğinden açılır. Aile üyelerini <span class="path">Kontrol paneli → Kullanıcılar</span> bölümünden ekleyin.</li>
+</ol>
+<p class="note">Tüm ayrıntılar <a href="../guide-ar.pdf">kullanım kılavuzunda</a> (yazdırılabilir iki sayfa, Arapça).</p>
+</div>
+</section>
+<section id="download">
+<div class="wrap">
+<h2>İndir</h2>
+<div class="dl">
+<div class="card"><div class="ic">💿</div><h3>Kurulum dosyası (ISO)</h3><p>Yeni bir cihaz için son sürüm.</p><a class="btn main" href="https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases/latest">⬇️ İndir</a></div>
+<div class="card"><div class="ic">📘</div><h3>Kullanım kılavuzu</h3><p>Yazdırmak için Arapça iki A4 sayfa.</p><a class="btn alt" href="../guide-ar.pdf">PDF'yi aç</a></div>
+<div class="card"><div class="ic">🔄</div><h3>Güncelleme</h3><p>Cihazın kendisinden: <span class="path">Kontrol paneli → Genel → Sistem güncellemesi</span>. İnternet yok mu? Sürüm sayfasındaki iki dosyayla USB bellekten.</p></div>
+</div>
+<p class="note">14 gün ücretsiz deneme, ardından etkinleştirme kodu.</p>
+</div>
+</section>
+<section class="alt" id="faq">
+<div class="wrap">
+<h2>Sık sorulan sorular</h2>
+<details><summary>Ev sunucusu nedir?</summary><p>Evde duran ve ailenin fotoğraflarını ve dosyalarını tek yerde saklayan bir bilgisayar; telefondan, bilgisayardan ve TV'den erişilir. HOME ANAB eski bir bilgisayarı ev sunucusuna dönüştürür.</p></details>
+<details><summary>iCloud ve Google Fotoğraflar'a alternatif mi?</summary><p>Evet. Telefon fotoğrafları buluta değil evinizdeki cihaza kendiliğinden yüklenir; aylık ücret yok, disk boyutu dışında sınır yok.</p></details>
+<details><summary>iPhone, Android ve Windows ile çalışır mı?</summary><p>Evet. Fotoğraflar iPhone ve Android'den yüklenir, dosyalar Windows'ta ve iPhone'da ağ sürücüsü olarak görünür, kontrol paneli her tarayıcıda çalışır.</p></details>
+<details><summary>Dosyalarıma evin dışından erişebilir miyim?</summary><p>Evet, size özel şifreli bir bağlantıyla (Tailscale); dosyalar evinizde kalır.</p></details>
+<details><summary>Ücretsiz mi?</summary><p>Deneme 14 gün boyunca tamamen ücretsizdir, ardından etkinleştirme kodu. Aylık abonelik yok.</p></details>
+<details><summary>İnternet gerekir mi?</summary><p>Hayır. Tamamen internetsiz çalışır; internet yalnızca isterseniz güncelleme içindir.</p></details>
+<details><summary>Fotoğraflarım herhangi bir şirkete gider mi?</summary><p>Hayır. Tüm veriler evinizdeki cihazdadır. Bulut hesabı, reklam ve takip yok; bu web sitesi de sizi takip etmez.</p></details>
+<details><summary>.local ile biten adres açılmıyor mu?</summary><p>Cihaz ekranında görünen sayısal adresi kullanın (örneğin <span class="ltr">http://192.168.1.50</span>) veya TV'deki QR kodunu okutun: <span class="path">Ayarlar → Cihaz hakkında</span>.</p></details>
+<details><summary>Oyun kolu bağlanmıyor mu?</summary><p><span class="path">Ayarlar → Oyun kolu → Kol ekle</span>, ardından ışığı yanıp sönene kadar kolun eşleştirme düğmesine basın. Çalışan kollar listesinde olduğundan emin olun.</p></details>
+<details><summary>Ses TV'den değil cihazdan mı geliyor?</summary><p>TV ayarları → Ses, ve HDMI çıkışını seçin.</p></details>
+<details><summary>Bir sorunum var, ne göndermeliyim?</summary><p><span class="path">Kontrol paneli → Etkinlik kaydı → Destek raporunu dışa aktar</span>. Şifre, fotoğraf veya aile dosyası içermeyen küçük bir ZIP dosyası iner.</p></details>
+<details><summary>Her şeyi yeni bir cihaza taşımak mı istiyorsunuz?</summary><p><span class="path">Kontrol paneli → Dışa aktar, içe aktar ve sıfırla</span>.</p></details>
+</div>
+</section>
+<section class="alt contact" id="contact">
+<div class="wrap">
+<h2>İletişim</h2>
+<div class="card">
+<p>Sorular, etkinleştirme kodu ve destek için:</p>
+<div class="cbtns">
+<a class="cbtn" href="tel:+32494499430"><span>📞</span>Ara</a>
+<a class="cbtn wa" href="https://wa.me/32494499430"><span>💬</span>WhatsApp</a>
+<a class="cbtn tg" href="https://t.me/+32494499430"><span>✈️</span>Telegram</a>
+<a class="cbtn" href="mailto:info@homeanab.com"><span>✉️</span>E-posta</a>
+</div>
+<p class="phone"><a class="ltr" href="tel:+32494499430">+32 494 49 94 30</a> · <a class="ltr" href="mailto:info@homeanab.com">info@homeanab.com</a></p>
+<div class="qr"><img alt="WhatsApp ile iletişim için QR kodu" height="168" src="../img/whatsapp-qr.svg" width="168"/><p>WhatsApp sohbeti açmak için kodu telefonunuzla okutun</p></div>
+</div>
+</div>
+</section>
+<footer>
+<div class="wrap">
+<p>Yapımcı: <span class="ltr">SEFRANI HUSSEIN</span> · <a href="https://github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases">Sürümler</a> · <a href="https://github.com/HUSSEIN-SEFRANI/hussein-sefrani">GitHub</a></p>
+<p>© 2026 <span class="ltr">SEFRANI HUSSEIN</span>. Tüm hakları saklıdır. Bu web sitesi takip ve çerez kullanmaz.</p>
+</div>
+</footer>
+<script>
+(function () {
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // ظهور تدريجي للبطاقات والأقسام
+  var items = document.querySelectorAll('.card, .flow .arrow, ol.steps li, #faq details, .yes, .need, .zoom');
+  if (!reduce && 'IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+    }, { rootMargin: '0px 0px -8% 0px' });
+    items.forEach(function (el, i) {
+      if (el.classList.contains('zoom')) return;
+      el.classList.add('reveal'); el.style.transitionDelay = (i % 4) * 70 + 'ms'; io.observe(el);
+    });
+  }
+  // الصور: صغيرة ← كبيرة في وسط الشاشة ← تصغر ويظهر الشرح تحتها
+  var zooms = Array.prototype.slice.call(document.querySelectorAll('.zoom'));
+  if (reduce || !zooms.length) return;
+  var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  var ticking = false;
+  function update() {
+    ticking = false;
+    var vh = window.innerHeight;
+    zooms.forEach(function (z) {
+      var r = z.querySelector('.frame').getBoundingClientRect();
+      var p = ((r.top + r.height / 2) - vh / 2) / vh;          // 0 = في الوسط، موجب = تحت، سالب = فوق
+      var s = p > 0 ? 1 - clamp(p, 0, 0.6) / 0.6 * 0.25       // يأتي من تحت: 0.75 ← 1
+                    : 1 - clamp(-p, 0, 0.35) / 0.35 * 0.14;   // يصعد: 1 ← 0.86
+      var t = p > 0.05 ? 0 : clamp((-p + 0.05) / 0.25, 0, 1);  // الشرح بعد الوسط
+      z.style.setProperty('--s', s.toFixed(3));
+      z.style.setProperty('--t', t.toFixed(3));
+    });
+  }
+  function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(update); } }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  update();
+})();
+</script>
+</body>
+</html>
