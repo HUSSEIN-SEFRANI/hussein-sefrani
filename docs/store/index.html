@@ -96,6 +96,7 @@ input:focus, textarea:focus { outline: 2px solid var(--grape); border-color: tra
 .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin-top: 14px; }
 .check input { width: auto; margin-top: 6px; }
 .hp { position: absolute; inset-inline-start: -9999px; }
+.hint { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
 .err { color: var(--sale); font-weight: 700; min-height: 1.7em; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 
@@ -171,9 +172,10 @@ nav .langlist a:hover, nav .langlist a[aria-current] { background: var(--grape-l
       <label for="f-device">رقم الجهاز <small>(لوحة التحكم ← التفعيل ← رقم الجهاز)</small></label>
       <input id="f-device" name="device" dir="ltr" maxlength="60" autocapitalize="characters" spellcheck="false">
     </div>
-    <div id="addr-box" hidden>
-      <label for="f-addr">عنوان التوصيل <small>(أو اكتب «استلام باليد»)</small></label>
-      <textarea id="f-addr" name="address" rows="2" maxlength="200"></textarea>
+    <div id="addr-box">
+      <label for="f-addr">عنوان المنزل <small>(الشارع والرقم، والرمز البريدي والمدينة)</small></label>
+      <textarea id="f-addr" name="address" rows="2" maxlength="200" autocomplete="street-address" required></textarea>
+      <p class="hint" id="addr-hp" hidden>للجهاز: نوصله إلى هذا العنوان، أو اكتب في الملاحظة «استلام باليد».</p>
     </div>
     <label for="f-note">ملاحظة <small>(اختياري)</small></label>
     <input id="f-note" name="note" maxlength="200">
@@ -226,9 +228,8 @@ nav .langlist a:hover, nav .langlist a[aria-current] { background: var(--grape-l
       cur = { id: p.dataset.id, name: p.dataset.name, price: p.dataset.price, device: p.dataset.device === '1' };
       $('#sum').textContent = cur.name + ' · ' + cur.price.replace('.', ',') + ' €';
       $('#dev-box').hidden = !cur.device;
-      $('#addr-box').hidden = cur.device;
+      $('#addr-hp').hidden = cur.device;
       $('#f-device').required = cur.device;
-      $('#f-addr').required = !cur.device;
       $('#form').hidden = false; $('#done').classList.remove('open');
       $('#order').classList.add('open');
       $('#order').scrollIntoView({ behavior: 'smooth' });
@@ -244,7 +245,7 @@ nav .langlist a:hover, nav .langlist a[aria-current] { background: var(--grape-l
 
   function waText(o) {
     return 'طلب ' + o.order + '\n' + o.product_name + ' · ' + o.price + ' €\nالاسم: ' + o.name + '\nالهاتف: ' + o.phone + '\nالبريد: ' + o.email +
-      (o.device ? '\nرقم الجهاز: ' + o.device : '\nالعنوان: ' + o.address) + (o.note ? '\nملاحظة: ' + o.note : '');
+      (o.device ? '\nرقم الجهاز: ' + o.device : '') + '\nالعنوان: ' + o.address + (o.note ? '\nملاحظة: ' + o.note : '');
   }
   function orderNo() {
     var a = new Uint32Array(1); crypto.getRandomValues(a);
@@ -263,7 +264,7 @@ nav .langlist a:hover, nav .langlist a[aria-current] { background: var(--grape-l
     var o = {
       order: orderNo(), product: cur.id, product_name: AR[cur.id], price: cur.price,
       name: f.name.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(),
-      device: cur.device ? f.device.value.trim() : '', address: cur.device ? '' : f.address.value.trim(),
+      device: cur.device ? f.device.value.trim() : '', address: f.address.value.trim(),
       note: f.note.value.trim(), lang: document.documentElement.lang
     };
     var btn = $('#send'); btn.disabled = true;
