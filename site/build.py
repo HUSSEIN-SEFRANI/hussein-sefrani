@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """البند 89: يبني صفحات اللغات من الصفحة العربية docs/index.html (المصدر).
 
-    python3 site/build.py            # يبني docs/<lang>/index.html ويحدّث sitemap.xml
+    python3 site/build.py            # يبني docs/<lang>/index.html وdocs/<lang>/store/index.html ويحدّث sitemap.xml
     python3 site/build.py --missing  # يطبع النصوص العربية التي ليس لها ترجمة
 
 الترجمات في site/i18n.json: قائمة عناصر {"ar": ..., "en": ..., "fr": ..., ...}.
@@ -17,9 +17,10 @@ LANGS = ["en", "fr", "nl", "tr", "es", "pt"]
 LOCALE = {"en": "en_US", "fr": "fr_BE", "nl": "nl_BE", "tr": "tr_TR", "es": "es_ES", "pt": "pt_PT"}
 NAMES = {"ar": "العربية", "en": "English", "fr": "Français", "nl": "Nederlands", "tr": "Türkçe", "es": "Español", "pt": "Português"}
 AR = re.compile(r"[؀-ۿ]")
-UNIT = {"title", "h1", "h2", "h3", "p", "li", "summary", "figcaption", "a", "div", "span", "b"}
+UNIT = {"title", "h1", "h2", "h3", "p", "li", "summary", "figcaption", "a", "div", "span", "b", "label", "button"}
 BLOCK = {"title", "h1", "h2", "h3", "p", "li", "summary", "figcaption"}
-ATTRS = ["alt", "content", "aria-label"]
+ATTRS = ["alt", "content", "aria-label", "data-name"]
+PAGES = ["", "store/"]   # docs/<page>index.html ← docs/<lang>/<page>index.html
 
 def norm(x):
     return re.sub(r"\s+", " ", x).strip()
@@ -58,8 +59,8 @@ def load():
     data = json.loads((ROOT / "site" / "i18n.json").read_text(encoding="utf-8"))
     return {norm(d["ar"]): d for d in data}
 
-def src():
-    return BeautifulSoup((DOCS / "index.html").read_text(encoding="utf-8"), "html.parser")
+def src(page=""):
+    return BeautifulSoup((DOCS / page / "index.html").read_text(encoding="utf-8"), "html.parser")
 
 def keys(soup):
     ks = [norm(u.decode_contents()) for u in units(soup)]
@@ -73,8 +74,8 @@ def keys(soup):
 def text(html):
     return norm(BeautifulSoup(html, "html.parser").get_text())
 
-def build(lang, tr):
-    soup = src()
+def build(lang, tr, page=""):
+    soup = src(page)
     html = soup.html
     html["lang"], html["dir"] = lang, "ltr"
     for u in units(soup):
@@ -87,15 +88,17 @@ def build(lang, tr):
     for el in soup.find_all(["img", "link", "a"]):
         for a in ("src", "href"):
             v = el.get(a)
-            if v and not re.match(r"(https?:|mailto:|tel:|#|/|data:)", v):
+            # الملفات المشتركة (صور، خطوط، PDF) تبقى في docs/: مستوى إضافي؛ روابط الصفحات تبقى نسبية
+            if v and not re.match(r"(https?:|mailto:|tel:|#|/|data:)", v) and re.search(r"(^|/)(img|fonts)/|\.pdf$", v):
                 el[a] = "../" + v
     st = soup.find("style")
-    st.string = st.string.replace('url("fonts/', 'url("../fonts/')
+    st.string = re.sub(r'url\("((?:\.\./)*)fonts/', r'url("../\1fonts/', st.string)
     # الرابط الأساسي ومشاركة الرابط
-    url = f"https://homeanab.com/{lang}/"
+    url = f"https://homeanab.com/{lang}/{page}"
     soup.find("link", rel="canonical")["href"] = url
-    soup.find("meta", property="og:url")["content"] = url
-    soup.find("meta", property="og:locale")["content"] = LOCALE[lang]
+    for prop, val in (("og:url", url), ("og:locale", LOCALE[lang])):
+        m = soup.find("meta", property=prop)
+        if m: m["content"] = val
     # منتقي اللغة
     pick = soup.select_one("details.lang")
     pick.summary.span.string = NAMES[lang]
@@ -114,18 +117,19 @@ def build(lang, tr):
             d["description"] = soup.find("meta", attrs={"name": "description"})["content"]
             d["alternateName"] = "منزل العنب"
         sc.string = "\n" + json.dumps(d, ensure_ascii=False) + "\n"
-    out = DOCS / lang / "index.html"
-    out.parent.mkdir(exist_ok=True)
+    out = DOCS / lang / page / "index.html"
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("<!doctype html>\n" + str(soup).split("\n", 1)[1] if str(soup).lower().startswith("<!doctype") else str(soup), encoding="utf-8")
 
 def sitemap(day):
-    urls = ["https://homeanab.com/"] + [f"https://homeanab.com/{l}/" for l in LANGS] + ["https://homeanab.com/store/", "https://homeanab.com/guide-ar.pdf"]
+    urls = [f"https://homeanab.com/{pg}" for pg in PAGES] + [f"https://homeanab.com/{l}/{pg}" for pg in PAGES for l in LANGS] + ["https://homeanab.com/guide-ar.pdf"]
     body = "".join(f"  <url><loc>{u}</loc><lastmod>{day}</lastmod></url>\n" for u in urls)
     (DOCS / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + body + "</urlset>\n", encoding="utf-8")
 
 def main():
-    soup = src()
-    ks = keys(soup)
+    ks = []
+    for pg in PAGES:
+        ks += [k for k in keys(src(pg)) if k not in ks]
     tr = load() if (ROOT / "site" / "i18n.json").exists() else {}
     missing = [k for k in ks if k not in tr or any(not tr[k].get(l) for l in LANGS)]
     if "--missing" in sys.argv:
@@ -138,7 +142,8 @@ def main():
     if unused:
         print("ترجمات غير مستعملة (احذفها من i18n.json):", *unused, sep="\n  ", file=sys.stderr)
     for l in LANGS:
-        build(l, tr)
+        for pg in PAGES:
+            build(l, tr, pg)
     import datetime
     sitemap(datetime.date.today().isoformat())
     print("بُنيت:", ", ".join(LANGS))

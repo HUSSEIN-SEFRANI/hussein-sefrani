@@ -1159,5 +1159,428 @@
   "tr": "🛒 Mağaza",
   "es": "🛒 Tienda",
   "pt": "🛒 Loja"
+ },
+ {
+  "ar": "المتجر · HOME ANAB",
+  "en": "Shop · HOME ANAB",
+  "fr": "Boutique · HOME ANAB",
+  "nl": "Winkel · HOME ANAB",
+  "tr": "Mağaza · HOME ANAB",
+  "es": "Tienda · HOME ANAB",
+  "pt": "Loja · HOME ANAB"
+ },
+ {
+  "ar": "← الصفحة الرئيسية",
+  "en": "← Home",
+  "fr": "← Accueil",
+  "nl": "← Home",
+  "tr": "← Ana sayfa",
+  "es": "← Inicio",
+  "pt": "← Início"
+ },
+ {
+  "ar": "المتجر",
+  "en": "Shop",
+  "fr": "Boutique",
+  "nl": "Winkel",
+  "tr": "Mağaza",
+  "es": "Tienda",
+  "pt": "Loja"
+ },
+ {
+  "ar": "اختر ما يناسبك. الدفع بتحويل آمن عبر Revolut، ويصلك كود التفعيل على هاتفك وبريدك.",
+  "en": "Choose what suits you. Pay with a secure Revolut transfer, and receive your activation code by phone and email.",
+  "fr": "Choisissez ce qui vous convient. Paiement par virement Revolut sécurisé, et code d'activation par téléphone et e-mail.",
+  "nl": "Kies wat bij je past. Betaal veilig via Revolut en ontvang je activeringscode via telefoon en e-mail.",
+  "tr": "Size uygun olanı seçin. Güvenli Revolut ödemesiyle ödeyin, etkinleştirme kodu telefonunuza ve e-postanıza gelsin.",
+  "es": "Elige lo que te convenga. Paga con una transferencia segura de Revolut y recibe tu código de activación por teléfono y correo.",
+  "pt": "Escolha o que lhe convém. Pague com uma transferência segura Revolut e receba o código de ativação por telefone e e-mail."
+ },
+ {
+  "ar": "🎉 عروض اليوم",
+  "en": "🎉 Today's deals",
+  "fr": "🎉 Offres du jour",
+  "nl": "🎉 Aanbiedingen van vandaag",
+  "tr": "🎉 Günün fırsatları",
+  "es": "🎉 Ofertas de hoy",
+  "pt": "🎉 Ofertas de hoje"
+ },
+ {
+  "ar": "تفعيل لمدة سنة",
+  "en": "1-year activation",
+  "fr": "Activation 1 an",
+  "nl": "Activering 1 jaar",
+  "tr": "1 yıllık etkinleştirme",
+  "es": "Activación 1 año",
+  "pt": "Ativação 1 ano"
+ },
+ {
+  "ar": "وفّر 11 €",
+  "en": "Save 11 €",
+  "fr": "Économisez 11 €",
+  "nl": "Bespaar 11 €",
+  "tr": "11 € tasarruf",
+  "es": "Ahorra 11 €",
+  "pt": "Poupe 11 €"
+ },
+ {
+  "ar": "كل ميزات HOME ANAB لسنة كاملة",
+  "en": "All HOME ANAB features for a full year",
+  "fr": "Toutes les fonctions HOME ANAB pendant un an",
+  "nl": "Alle functies van HOME ANAB, een heel jaar",
+  "tr": "Bir yıl boyunca tüm HOME ANAB özellikleri",
+  "es": "Todas las funciones de HOME ANAB durante un año",
+  "pt": "Todas as funcionalidades HOME ANAB durante um ano"
+ },
+ {
+  "ar": "التحديثات الموقّعة",
+  "en": "Signed updates",
+  "fr": "Mises à jour signées",
+  "nl": "Ondertekende updates",
+  "tr": "İmzalı güncellemeler",
+  "es": "Actualizaciones firmadas",
+  "pt": "Atualizações assinadas"
+ },
+ {
+  "ar": "لجهاز واحد",
+  "en": "For one device",
+  "fr": "Pour un appareil",
+  "nl": "Voor één toestel",
+  "tr": "Tek cihaz için",
+  "es": "Para un equipo",
+  "pt": "Para um equipamento"
+ },
+ {
+  "ar": "اشترِ الآن",
+  "en": "Buy now",
+  "fr": "Acheter",
+  "nl": "Nu kopen",
+  "tr": "Satın al",
+  "es": "Comprar",
+  "pt": "Comprar"
+ },
+ {
+  "ar": "الأكثر توفيراً",
+  "en": "Best value",
+  "fr": "Le plus avantageux",
+  "nl": "Voordeligst",
+  "tr": "En avantajlı",
+  "es": "Más ahorro",
+  "pt": "Mais vantajoso"
+ },
+ {
+  "ar": "تفعيل مدى الحياة",
+  "en": "Lifetime activation",
+  "fr": "Activation à vie",
+  "nl": "Levenslange activering",
+  "tr": "Ömür boyu etkinleştirme",
+  "es": "Activación de por vida",
+  "pt": "Ativação vitalícia"
+ },
+ {
+  "ar": "دفعة واحدة، بلا تجديد أبداً",
+  "en": "One payment, never renew",
+  "fr": "Un seul paiement, jamais de renouvellement",
+  "nl": "Eén betaling, nooit verlengen",
+  "tr": "Tek ödeme, yenileme yok",
+  "es": "Un solo pago, sin renovar nunca",
+  "pt": "Um só pagamento, sem renovação"
+ },
+ {
+  "ar": "كل التحديثات القادمة",
+  "en": "All future updates",
+  "fr": "Toutes les mises à jour futures",
+  "nl": "Alle toekomstige updates",
+  "tr": "Gelecekteki tüm güncellemeler",
+  "es": "Todas las actualizaciones futuras",
+  "pt": "Todas as atualizações futuras"
+ },
+ {
+  "ar": "جهاز HP Mini جاهز",
+  "en": "Ready-to-use HP Mini",
+  "fr": "HP Mini prêt à l'emploi",
+  "nl": "Kant-en-klare HP Mini",
+  "tr": "Kullanıma hazır HP Mini",
+  "es": "HP Mini listo para usar",
+  "pt": "HP Mini pronto a usar"
+ },
+ {
+  "ar": "كمبيوتر HP Mini منصَّب ومفعَّل",
+  "en": "HP Mini computer, installed and activated",
+  "fr": "Ordinateur HP Mini installé et activé",
+  "nl": "HP Mini-computer, geïnstalleerd en geactiveerd",
+  "tr": "Kurulmuş ve etkinleştirilmiş HP Mini bilgisayar",
+  "es": "Ordenador HP Mini instalado y activado",
+  "pt": "Computador HP Mini instalado e ativado"
+ },
+ {
+  "ar": "مع التفعيل مدى الحياة",
+  "en": "With lifetime activation",
+  "fr": "Avec l'activation à vie",
+  "nl": "Met levenslange activering",
+  "tr": "Ömür boyu etkinleştirmeyle",
+  "es": "Con activación de por vida",
+  "pt": "Com ativação vitalícia"
+ },
+ {
+  "ar": "صِله بالتلفاز والراوتر ويعمل",
+  "en": "Connect it to the TV and router, and it works",
+  "fr": "Branchez-le à la TV et au routeur, et c'est prêt",
+  "nl": "Sluit aan op tv en router, en het werkt",
+  "tr": "TV'ye ve modeme bağlayın, çalışır",
+  "es": "Conéctalo a la TV y al router, y funciona",
+  "pt": "Ligue-o à TV e ao router, e funciona"
+ },
+ {
+  "ar": "اكتب كل الحقول المطلوبة، ووافق على شروط البيع.",
+  "en": "Fill in all required fields and accept the terms of sale.",
+  "fr": "Remplissez tous les champs obligatoires et acceptez les conditions de vente.",
+  "nl": "Vul alle verplichte velden in en aanvaard de verkoopvoorwaarden.",
+  "tr": "Tüm zorunlu alanları doldurun ve satış koşullarını kabul edin.",
+  "es": "Rellena todos los campos obligatorios y acepta las condiciones de venta.",
+  "pt": "Preencha todos os campos obrigatórios e aceite as condições de venda."
+ },
+ {
+  "ar": "نتصل بك لترتيب التوصيل بعد وصول الدفع.",
+  "en": "We'll contact you to arrange delivery once the payment arrives.",
+  "fr": "Nous vous contactons pour la livraison dès réception du paiement.",
+  "nl": "We nemen contact op voor de levering zodra de betaling binnen is.",
+  "tr": "Ödeme ulaştığında teslimat için sizinle iletişime geçeceğiz.",
+  "es": "Te contactaremos para la entrega cuando llegue el pago.",
+  "pt": "Contactamo-lo para a entrega assim que o pagamento chegar."
+ },
+ {
+  "ar": "بيانات الطلب",
+  "en": "Order details",
+  "fr": "Détails de la commande",
+  "nl": "Bestelgegevens",
+  "tr": "Sipariş bilgileri",
+  "es": "Datos del pedido",
+  "pt": "Dados da encomenda"
+ },
+ {
+  "ar": "الاسم الكامل",
+  "en": "Full name",
+  "fr": "Nom complet",
+  "nl": "Volledige naam",
+  "tr": "Ad soyad",
+  "es": "Nombre completo",
+  "pt": "Nome completo"
+ },
+ {
+  "ar": "رقم الهاتف <small>(واتساب إن أمكن)</small>",
+  "en": "Phone number <small>(WhatsApp if possible)</small>",
+  "fr": "Téléphone <small>(WhatsApp si possible)</small>",
+  "nl": "Telefoonnummer <small>(liefst WhatsApp)</small>",
+  "tr": "Telefon numarası <small>(mümkünse WhatsApp)</small>",
+  "es": "Teléfono <small>(WhatsApp si es posible)</small>",
+  "pt": "Telefone <small>(WhatsApp se possível)</small>"
+ },
+ {
+  "ar": "البريد الإلكتروني",
+  "en": "Email",
+  "fr": "E-mail",
+  "nl": "E-mail",
+  "tr": "E-posta",
+  "es": "Correo electrónico",
+  "pt": "E-mail"
+ },
+ {
+  "ar": "رقم الجهاز <small>(لوحة التحكم ← التفعيل ← رقم الجهاز)</small>",
+  "en": "Device number <small>(Control panel → Activation → Device number)</small>",
+  "fr": "Numéro de l'appareil <small>(Panneau de contrôle → Activation → Numéro de l'appareil)</small>",
+  "nl": "Toestelnummer <small>(Configuratiescherm → Activering → Toestelnummer)</small>",
+  "tr": "Cihaz numarası <small>(Kontrol paneli → Etkinleştirme → Cihaz numarası)</small>",
+  "es": "Número del equipo <small>(Panel de control → Activación → Número del equipo)</small>",
+  "pt": "Número do equipamento <small>(Painel de controlo → Ativação → Número do equipamento)</small>"
+ },
+ {
+  "ar": "عنوان التوصيل <small>(أو اكتب «استلام باليد»)</small>",
+  "en": "Delivery address <small>(or write “pick up in person”)</small>",
+  "fr": "Adresse de livraison <small>(ou écrivez « retrait en main propre »)</small>",
+  "nl": "Leveringsadres <small>(of schrijf “zelf ophalen”)</small>",
+  "tr": "Teslimat adresi <small>(veya “elden teslim” yazın)</small>",
+  "es": "Dirección de entrega <small>(o escribe «recogida en mano»)</small>",
+  "pt": "Morada de entrega <small>(ou escreva «levantamento em mão»)</small>"
+ },
+ {
+  "ar": "ملاحظة <small>(اختياري)</small>",
+  "en": "Note <small>(optional)</small>",
+  "fr": "Remarque <small>(facultatif)</small>",
+  "nl": "Opmerking <small>(optioneel)</small>",
+  "tr": "Not <small>(isteğe bağlı)</small>",
+  "es": "Nota <small>(opcional)</small>",
+  "pt": "Nota <small>(opcional)</small>"
+ },
+ {
+  "ar": "أوافق على <a href=\"#terms\">شروط البيع</a>، وأطلب بدء التفعيل فور الدفع.",
+  "en": "I accept the <a href=\"#terms\">terms of sale</a> and ask for activation to start as soon as I pay.",
+  "fr": "J'accepte les <a href=\"#terms\">conditions de vente</a> et demande que l'activation commence dès le paiement.",
+  "nl": "Ik aanvaard de <a href=\"#terms\">verkoopvoorwaarden</a> en vraag dat de activering start zodra ik betaal.",
+  "tr": "<a href=\"#terms\">Satış koşullarını</a> kabul ediyorum ve ödeme yapar yapmaz etkinleştirmenin başlamasını istiyorum.",
+  "es": "Acepto las <a href=\"#terms\">condiciones de venta</a> y pido que la activación empiece en cuanto pague.",
+  "pt": "Aceito as <a href=\"#terms\">condições de venda</a> e peço que a ativação comece logo após o pagamento."
+ },
+ {
+  "ar": "أرسل الطلب",
+  "en": "Send order",
+  "fr": "Envoyer la commande",
+  "nl": "Bestelling versturen",
+  "tr": "Siparişi gönder",
+  "es": "Enviar pedido",
+  "pt": "Enviar encomenda"
+ },
+ {
+  "ar": "إلغاء",
+  "en": "Cancel",
+  "fr": "Annuler",
+  "nl": "Annuleren",
+  "tr": "İptal",
+  "es": "Cancelar",
+  "pt": "Cancelar"
+ },
+ {
+  "ar": "✅ وصلنا طلبك",
+  "en": "✅ We got your order",
+  "fr": "✅ Commande reçue",
+  "nl": "✅ Bestelling ontvangen",
+  "tr": "✅ Siparişiniz alındı",
+  "es": "✅ Pedido recibido",
+  "pt": "✅ Encomenda recebida"
+ },
+ {
+  "ar": "رقم طلبك:",
+  "en": "Your order number:",
+  "fr": "Votre numéro de commande :",
+  "nl": "Je bestelnummer:",
+  "tr": "Sipariş numaranız:",
+  "es": "Tu número de pedido:",
+  "pt": "O seu número de encomenda:"
+ },
+ {
+  "ar": "اضغط «ادفع الآن» وادفع <b class=\"ltr\" id=\"amount\"></b> عبر Revolut.",
+  "en": "Tap “Pay now” and pay <b class=\"ltr\" id=\"amount\"></b> with Revolut.",
+  "fr": "Appuyez sur « Payer » et payez <b class=\"ltr\" id=\"amount\"></b> via Revolut.",
+  "nl": "Tik op “Nu betalen” en betaal <b class=\"ltr\" id=\"amount\"></b> via Revolut.",
+  "tr": "“Şimdi öde”ye dokunun ve Revolut ile <b class=\"ltr\" id=\"amount\"></b> ödeyin.",
+  "es": "Pulsa «Pagar ahora» y paga <b class=\"ltr\" id=\"amount\"></b> con Revolut.",
+  "pt": "Toque em «Pagar agora» e pague <b class=\"ltr\" id=\"amount\"></b> com Revolut."
+ },
+ {
+  "ar": "اكتب رقم الطلب <b class=\"ltr\" id=\"num2\"></b> في ملاحظة التحويل.",
+  "en": "Write the order number <b class=\"ltr\" id=\"num2\"></b> in the payment note.",
+  "fr": "Indiquez le numéro de commande <b class=\"ltr\" id=\"num2\"></b> dans la communication du paiement.",
+  "nl": "Vermeld het bestelnummer <b class=\"ltr\" id=\"num2\"></b> in de mededeling van de betaling.",
+  "tr": "Ödeme notuna sipariş numarasını <b class=\"ltr\" id=\"num2\"></b> yazın.",
+  "es": "Escribe el número de pedido <b class=\"ltr\" id=\"num2\"></b> en la nota del pago.",
+  "pt": "Escreva o número da encomenda <b class=\"ltr\" id=\"num2\"></b> na nota do pagamento."
+ },
+ {
+  "ar": "نرسل لك كود التفعيل على هاتفك وبريدك بعد وصول الدفع.",
+  "en": "We send your activation code by phone and email once the payment arrives.",
+  "fr": "Nous envoyons votre code d'activation par téléphone et e-mail dès réception du paiement.",
+  "nl": "We sturen je activeringscode via telefoon en e-mail zodra de betaling binnen is.",
+  "tr": "Ödeme ulaştığında etkinleştirme kodunuzu telefon ve e-postayla göndeririz.",
+  "es": "Te enviamos el código de activación por teléfono y correo cuando llegue el pago.",
+  "pt": "Enviamos o código de ativação por telefone e e-mail assim que o pagamento chegar."
+ },
+ {
+  "ar": "💳 ادفع الآن",
+  "en": "💳 Pay now",
+  "fr": "💳 Payer",
+  "nl": "💳 Nu betalen",
+  "tr": "💳 Şimdi öde",
+  "es": "💳 Pagar ahora",
+  "pt": "💳 Pagar agora"
+ },
+ {
+  "ar": "<b>١. اختر</b><br/>التفعيل لسنة أو مدى الحياة، أو جهازاً جاهزاً.",
+  "en": "<b>1. Choose</b><br/>1-year or lifetime activation, or a ready device.",
+  "fr": "<b>1. Choisissez</b><br/>Activation 1 an ou à vie, ou un appareil prêt.",
+  "nl": "<b>1. Kies</b><br/>Activering voor 1 jaar of levenslang, of een kant-en-klaar toestel.",
+  "tr": "<b>1. Seçin</b><br/>1 yıllık veya ömür boyu etkinleştirme ya da hazır cihaz.",
+  "es": "<b>1. Elige</b><br/>Activación de 1 año o de por vida, o un equipo listo.",
+  "pt": "<b>1. Escolha</b><br/>Ativação de 1 ano ou vitalícia, ou um equipamento pronto."
+ },
+ {
+  "ar": "<b>٢. اطلب وادفع</b><br/>اكتب بياناتك، ثم ادفع بتحويل Revolut آمن.",
+  "en": "<b>2. Order and pay</b><br/>Enter your details, then pay with a secure Revolut transfer.",
+  "fr": "<b>2. Commandez et payez</b><br/>Indiquez vos données, puis payez par virement Revolut sécurisé.",
+  "nl": "<b>2. Bestel en betaal</b><br/>Vul je gegevens in en betaal veilig via Revolut.",
+  "tr": "<b>2. Sipariş verin ve ödeyin</b><br/>Bilgilerinizi yazın, ardından güvenli Revolut ödemesi yapın.",
+  "es": "<b>2. Pide y paga</b><br/>Escribe tus datos y paga con una transferencia segura de Revolut.",
+  "pt": "<b>2. Encomende e pague</b><br/>Escreva os seus dados e pague com uma transferência segura Revolut."
+ },
+ {
+  "ar": "<b>٣. استلم</b><br/>يصلك كود التفعيل على الهاتف والبريد، أو الجهاز جاهزاً.",
+  "en": "<b>3. Receive</b><br/>Your activation code arrives by phone and email, or the device ready to use.",
+  "fr": "<b>3. Recevez</b><br/>Le code d'activation par téléphone et e-mail, ou l'appareil prêt.",
+  "nl": "<b>3. Ontvang</b><br/>Je activeringscode via telefoon en e-mail, of het toestel klaar voor gebruik.",
+  "tr": "<b>3. Teslim alın</b><br/>Etkinleştirme kodu telefon ve e-postayla gelir ya da cihaz hazır gelir.",
+  "es": "<b>3. Recibe</b><br/>El código de activación por teléfono y correo, o el equipo listo.",
+  "pt": "<b>3. Receba</b><br/>O código de ativação por telefone e e-mail, ou o equipamento pronto."
+ },
+ {
+  "ar": "شروط البيع باختصار",
+  "en": "Terms of sale in short",
+  "fr": "Conditions de vente en bref",
+  "nl": "Verkoopvoorwaarden in het kort",
+  "tr": "Kısaca satış koşulları",
+  "es": "Condiciones de venta en resumen",
+  "pt": "Condições de venda em resumo"
+ },
+ {
+  "ar": "الأسعار بالأورو وتشمل كل شيء. كود التفعيل لجهاز واحد (رقم الجهاز المكتوب في الطلب). «لمدة سنة» تبدأ من يوم التفعيل. نرسل الكود عادةً في اليوم نفسه بعد وصول الدفع.",
+  "en": "Prices are in euros, all included. An activation code is for one device (the device number in the order). “1 year” starts on the day of activation. We usually send the code the same day the payment arrives.",
+  "fr": "Prix en euros, tout compris. Un code d'activation vaut pour un appareil (le numéro indiqué dans la commande). « 1 an » commence le jour de l'activation. Nous envoyons le code en général le jour même de la réception du paiement.",
+  "nl": "Prijzen in euro, alles inbegrepen. Een activeringscode geldt voor één toestel (het nummer in de bestelling). “1 jaar” start op de dag van activering. We sturen de code meestal dezelfde dag dat de betaling binnenkomt.",
+  "tr": "Fiyatlar euro cinsindendir, her şey dahildir. Bir etkinleştirme kodu tek cihaz içindir (siparişteki cihaz numarası). “1 yıl” etkinleştirme gününde başlar. Kodu genellikle ödemenin ulaştığı gün göndeririz.",
+  "es": "Precios en euros, todo incluido. Un código de activación es para un equipo (el número indicado en el pedido). «1 año» empieza el día de la activación. Solemos enviar el código el mismo día que llega el pago.",
+  "pt": "Preços em euros, tudo incluído. Um código de ativação é para um equipamento (o número indicado na encomenda). «1 ano» começa no dia da ativação. Normalmente enviamos o código no mesmo dia em que o pagamento chega."
+ },
+ {
+  "ar": "<b>حق التراجع:</b> للجهاز 14 يوماً من الاستلام (يُرجع كما هو). للتفعيل: بطلبك بدء التفعيل فور الدفع، ينتهي حق التراجع عند إرسال الكود، كما ينص القانون الأوروبي للمحتوى الرقمي. إن لم يعمل الكود نصلحه أو نعيد لك المال.",
+  "en": "<b>Right of withdrawal:</b> for the device, 14 days from delivery (returned as received). For activation: by asking for activation to start as soon as you pay, the right of withdrawal ends when the code is sent, as EU law provides for digital content. If the code does not work, we fix it or refund you.",
+  "fr": "<b>Droit de rétractation :</b> pour l'appareil, 14 jours après la livraison (retour en l'état). Pour l'activation : en demandant qu'elle commence dès le paiement, le droit de rétractation prend fin à l'envoi du code, comme le prévoit le droit européen pour le contenu numérique. Si le code ne fonctionne pas, nous le corrigeons ou vous remboursons.",
+  "nl": "<b>Herroepingsrecht:</b> voor het toestel 14 dagen na levering (terug in de staat waarin het geleverd werd). Voor activering: door te vragen dat ze start zodra je betaalt, vervalt het herroepingsrecht bij het versturen van de code, zoals het Europese recht voor digitale inhoud bepaalt. Werkt de code niet, dan lossen we het op of betalen we je terug.",
+  "tr": "<b>Cayma hakkı:</b> cihaz için teslimattan itibaren 14 gün (aldığınız gibi iade). Etkinleştirme için: ödeme yapar yapmaz başlamasını istediğinizde, AB dijital içerik kuralları gereği cayma hakkı kod gönderildiğinde sona erer. Kod çalışmazsa düzeltir veya paranızı iade ederiz.",
+  "es": "<b>Derecho de desistimiento:</b> para el equipo, 14 días desde la entrega (se devuelve tal como llegó). Para la activación: al pedir que empiece en cuanto pagues, el derecho de desistimiento termina al enviar el código, como establece la ley europea para el contenido digital. Si el código no funciona, lo arreglamos o te devolvemos el dinero.",
+  "pt": "<b>Direito de livre resolução:</b> para o equipamento, 14 dias após a entrega (devolvido como foi recebido). Para a ativação: ao pedir que comece logo após o pagamento, o direito termina com o envio do código, como prevê a lei europeia para conteúdo digital. Se o código não funcionar, corrigimos ou devolvemos o dinheiro."
+ },
+ {
+  "ar": "<b>بياناتك:</b> نستعمل الاسم والهاتف والبريد ورقم الجهاز لهذا الطلب فقط، ولا نبيعها ولا نعطيها لأحد. يصلنا الطلب بالبريد عبر خدمة FormSubmit.",
+  "en": "<b>Your data:</b> we use your name, phone, email and device number for this order only, and never sell or share them. Orders reach us by email through the FormSubmit service.",
+  "fr": "<b>Vos données :</b> nous utilisons le nom, le téléphone, l'e-mail et le numéro de l'appareil pour cette commande uniquement, sans jamais les vendre ni les partager. La commande nous parvient par e-mail via le service FormSubmit.",
+  "nl": "<b>Je gegevens:</b> we gebruiken naam, telefoon, e-mail en toestelnummer alleen voor deze bestelling, en verkopen of delen ze nooit. De bestelling bereikt ons per e-mail via de dienst FormSubmit.",
+  "tr": "<b>Verileriniz:</b> ad, telefon, e-posta ve cihaz numarasını yalnızca bu sipariş için kullanırız; asla satmayız veya paylaşmayız. Sipariş bize FormSubmit hizmeti üzerinden e-postayla ulaşır.",
+  "es": "<b>Tus datos:</b> usamos el nombre, teléfono, correo y número del equipo solo para este pedido, y nunca los vendemos ni compartimos. El pedido nos llega por correo a través del servicio FormSubmit.",
+  "pt": "<b>Os seus dados:</b> usamos o nome, telefone, e-mail e número do equipamento só para esta encomenda, e nunca os vendemos nem partilhamos. A encomenda chega-nos por e-mail através do serviço FormSubmit."
+ },
+ {
+  "ar": "للأسئلة: <a href=\"../#contact\">تواصل معنا</a> · © 2026 <span class=\"ltr\">SEFRANI HUSSEIN</span>",
+  "en": "Questions? <a href=\"../#contact\">Contact us</a> · © 2026 <span class=\"ltr\">SEFRANI HUSSEIN</span>",
+  "fr": "Questions ? <a href=\"../#contact\">Contactez-nous</a> · © 2026 <span class=\"ltr\">SEFRANI HUSSEIN</span>",
+  "nl": "Vragen? <a href=\"../#contact\">Neem contact op</a> · © 2026 <span class=\"ltr\">SEFRANI HUSSEIN</span>",
+  "tr": "Sorular için: <a href=\"../#contact\">Bize ulaşın</a> · © 2026 <span class=\"ltr\">SEFRANI HUSSEIN</span>",
+  "es": "¿Preguntas? <a href=\"../#contact\">Contáctanos</a> · © 2026 <span class=\"ltr\">SEFRANI HUSSEIN</span>",
+  "pt": "Perguntas? <a href=\"../#contact\">Contacte-nos</a> · © 2026 <span class=\"ltr\">SEFRANI HUSSEIN</span>"
+ },
+ {
+  "ar": "اشترِ تفعيل HOME ANAB لسنة أو مدى الحياة، أو جهاز HP Mini جاهزاً مع النسخة مدى الحياة.",
+  "en": "Buy HOME ANAB activation for one year or for life, or a ready HP Mini with lifetime activation.",
+  "fr": "Achetez l'activation HOME ANAB pour un an ou à vie, ou un HP Mini prêt avec l'activation à vie.",
+  "nl": "Koop HOME ANAB-activering voor een jaar of levenslang, of een kant-en-klare HP Mini met levenslange activering.",
+  "tr": "HOME ANAB etkinleştirmesini bir yıllık veya ömür boyu satın alın ya da ömür boyu etkinleştirmeli hazır bir HP Mini alın.",
+  "es": "Compra la activación de HOME ANAB por un año o de por vida, o un HP Mini listo con activación de por vida.",
+  "pt": "Compre a ativação HOME ANAB por um ano ou vitalícia, ou um HP Mini pronto com ativação vitalícia."
+ },
+ {
+  "ar": "جهاز HP Mini جاهز + تفعيل مدى الحياة",
+  "en": "Ready HP Mini + lifetime activation",
+  "fr": "HP Mini prêt + activation à vie",
+  "nl": "Kant-en-klare HP Mini + levenslange activering",
+  "tr": "Hazır HP Mini + ömür boyu etkinleştirme",
+  "es": "HP Mini listo + activación de por vida",
+  "pt": "HP Mini pronto + ativação vitalícia"
  }
 ]
