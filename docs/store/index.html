@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- البند 89: المتجر (مسودة). الطلب يُرسل إلى ORDER_URL (Cloudflare Worker في حساب صاحب المشروع، site/worker/order.js)
+<!-- البند 89: المتجر. الطلب يُرسل إلى ORDER_URL (FormSubmit ← info@homeanab.com؛ البديل الخاص: site/worker/order.js)
      فيصل بريد بالطلب؛ والدفع برابط Revolut لكل منتج. بلا تتبّع ولا مكتبات خارجية. -->
 <html lang="ar" dir="rtl">
 <head>
@@ -168,7 +168,7 @@ input:focus, textarea:focus { outline: 2px solid var(--grape); border-color: tra
   <h3>شروط البيع باختصار</h3>
   <p>الأسعار بالأورو وتشمل كل شيء. كود التفعيل لجهاز واحد (رقم الجهاز المكتوب في الطلب). «لمدة سنة» تبدأ من يوم التفعيل. نرسل الكود عادةً في اليوم نفسه بعد وصول الدفع.</p>
   <p><b>حق التراجع:</b> للجهاز 14 يوماً من الاستلام (يُرجع كما هو). للتفعيل: بطلبك بدء التفعيل فور الدفع، ينتهي حق التراجع عند إرسال الكود، كما ينص القانون الأوروبي للمحتوى الرقمي. إن لم يعمل الكود نصلحه أو نعيد لك المال.</p>
-  <p><b>بياناتك:</b> نستعمل الاسم والهاتف والبريد ورقم الجهاز لهذا الطلب فقط، ولا نعطيها لأحد.</p>
+  <p><b>بياناتك:</b> نستعمل الاسم والهاتف والبريد ورقم الجهاز لهذا الطلب فقط، ولا نبيعها ولا نعطيها لأحد. يصلنا الطلب بالبريد عبر خدمة FormSubmit.</p>
   <p>للأسئلة: <a href="../#contact">تواصل معنا</a> · © 2026 <span class="ltr">SEFRANI HUSSEIN</span></p>
 </section>
 </main>
@@ -176,7 +176,7 @@ input:focus, textarea:focus { outline: 2px solid var(--grape); border-color: tra
 <script>
 (function () {
   /* الإعداد: رابط استقبال الطلبات (Cloudflare Worker)، وروابط الدفع في Revolut لكل منتج */
-  var ORDER_URL = '';   // مثل https://homeanab-order.<حسابك>.workers.dev
+  var ORDER_URL = 'https://formsubmit.co/ajax/info@homeanab.com';   // FormSubmit يرسل الطلب بريداً (فُعّل بضغطة Activate في أول بريد)
   var PAY = { year: 'https://checkout.revolut.com/pay/233e3de6-dc8e-4d04-99d6-e38c22e08a60', life: '', hp: '' };   // روابط الدفع من Revolut Business
   var WHATSAPP = '32494499430';                // احتياط إن لم يُضبط ORDER_URL
 
@@ -236,7 +236,14 @@ input:focus, textarea:focus { outline: 2px solid var(--grape); border-color: tra
       window.open('https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(msg), '_blank');
       return done();
     }
-    fetch(ORDER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) })
+    var mail = {
+      _subject: 'طلب ' + o.order + ': ' + o.product_name + ' - ' + o.name,
+      _template: 'table', _captcha: 'false',
+      'رقم الطلب': o.order, 'المنتج': o.product_name, 'المبلغ': o.price + ' €',
+      'الاسم': o.name, 'الهاتف': o.phone, email: o.email,
+      'رقم الجهاز': o.device || '-', 'العنوان': o.address || '-', 'ملاحظة': o.note || '-', 'اللغة': o.lang
+    };
+    fetch(ORDER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(mail) })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(done)
       .catch(function () { btn.disabled = false; err.textContent = 'لم يُرسل الطلب. جرّب مرة أخرى، أو تواصل معنا عبر واتساب.'; });
