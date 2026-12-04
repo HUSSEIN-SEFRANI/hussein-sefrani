@@ -138,6 +138,19 @@ footer a { color: var(--muted); }
   .flow { grid-template-columns: 1fr; }
   .flow .arrow { transform: rotate(-90deg); justify-self: center; line-height: 1; }
 }
+
+/* التواصل */
+.cbtns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+@media (max-width: 560px) { .cbtns { grid-template-columns: 1fr 1fr; } }
+.cbtn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; border-radius: 14px; background: var(--grape-l); color: var(--grape-d); font-weight: 800; text-decoration: none; border: 2px solid transparent; }
+.cbtn span { font-size: 26px; line-height: 1.2; }
+.cbtn:hover { border-color: var(--grape); }
+.cbtn.wa { background: #dcfce7; color: #166534; }
+.cbtn.tg { background: #e0f2fe; color: #075985; }
+.contact .phone { font-weight: 700; margin: 6px 0 14px; }
+.contact .qr { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.contact .qr img { background: #fff; padding: 8px; border-radius: 14px; border: 1px solid var(--line); }
+.contact .qr p { margin: 0; color: var(--muted); font-size: 15px; }
 </style>
 </head>
 <body>
@@ -303,7 +316,14 @@ footer a { color: var(--muted); }
     <h2>تواصل</h2>
     <div class="card">
       <p>للأسئلة وكود التفعيل والدعم:</p>
-      <p><a class="btn main ltr" href="mailto:info@homeanab.com">✉️ info@homeanab.com</a></p>
+      <div class="cbtns">
+        <a class="cbtn" href="tel:+32494499430"><span>📞</span>اتصال</a>
+        <a class="cbtn wa" href="https://wa.me/32494499430"><span>💬</span>واتساب</a>
+        <a class="cbtn tg" href="https://t.me/+32494499430"><span>✈️</span>تلغرام</a>
+        <a class="cbtn" href="mailto:info@homeanab.com"><span>✉️</span>البريد</a>
+      </div>
+      <p class="phone"><a class="ltr" href="tel:+32494499430">+32 494 49 94 30</a> · <a class="ltr" href="mailto:info@homeanab.com">info@homeanab.com</a></p>
+      <div class="qr"><img src="img/whatsapp-qr.svg" alt="رمز QR للتواصل عبر واتساب" width="168" height="168"><p>صوّر الرمز بالهاتف لفتح محادثة واتساب</p></div>
     </div>
   </div>
 </section>
