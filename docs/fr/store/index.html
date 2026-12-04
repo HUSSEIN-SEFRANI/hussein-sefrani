@@ -34,7 +34,7 @@
     var prefs = navigator.languages || [navigator.language || ''];
     for (var i = 0; i < prefs.length && !want; i++) { var c = String(prefs[i]).slice(0, 2).toLowerCase(); if (L.indexOf(c) >= 0) want = c; }
   }
-  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + location.pathname + location.hash);
+  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + location.pathname + location.search + location.hash);
 })();
 </script>
 <link href="../../img/logo.svg" rel="icon" type="image/svg+xml"/>
@@ -231,6 +231,11 @@ nav .langlist a:hover, nav .langlist a[aria-current] { background: var(--grape-l
     });
   });
   $('#cancel').addEventListener('click', function () { $('#order').classList.remove('open'); });
+  // البند 90: من «لوحة التحكم ← التفعيل» يأتي رقم الجهاز في الرابط (?device=…)
+  try {
+    var dv = new URLSearchParams(location.search).get('device');
+    if (dv && /^[A-Za-z0-9-]{4,60}$/.test(dv)) $('#f-device').value = dv.toUpperCase();
+  } catch (e) {}
 
   function waText(o) {
     return 'طلب ' + o.order + '\n' + o.product_name + ' · ' + o.price + ' €\nالاسم: ' + o.name + '\nالهاتف: ' + o.phone + '\nالبريد: ' + o.email +
