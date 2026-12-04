@@ -1,0 +1,247 @@
+<!doctype html>
+<!-- البند 89: المتجر (مسودة). الطلب يُرسل إلى ORDER_URL (Cloudflare Worker في حساب صاحب المشروع، site/worker/order.js)
+     فيصل بريد بالطلب؛ والدفع برابط Revolut لكل منتج. بلا تتبّع ولا مكتبات خارجية. -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>المتجر · HOME ANAB</title>
+<meta name="description" content="اشترِ تفعيل HOME ANAB لسنة أو مدى الحياة، أو جهاز HP Mini جاهزاً مع النسخة مدى الحياة.">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../img/logo.svg" type="image/svg+xml">
+<style>
+@font-face { font-family: "Cairo"; src: url("../fonts/cairo-ar.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; font-weight: 200 1000; font-display: swap; }
+@font-face { font-family: "Cairo"; src: url("../fonts/cairo-lat.woff2") format("woff2"); unicode-range: U+0000-024F, U+2000-206F, U+2190-21FF, U+20AC; font-weight: 200 1000; font-display: swap; }
+:root {
+  --bg: #faf7fd; --card: #ffffff; --ink: #1f1630; --muted: #5b5170; --line: #e7def3;
+  --grape: #7e22ce; --grape-d: #581c87; --grape-l: #f3e8ff; --leaf: #15803d; --leaf-l: #ecfdf3;
+  --sale: #dc2626; --shadow: 0 6px 24px rgba(88, 28, 135, .08);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #130d1c; --card: #1d1529; --ink: #f2ecfa; --muted: #b6a9c9; --line: #33274a;
+    --grape: #c084fc; --grape-d: #e9d5ff; --grape-l: #2a1b40; --leaf: #4ade80; --leaf-l: #12261a;
+    --sale: #f87171; --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Cairo", system-ui, sans-serif; font-size: 17px; line-height: 1.7; }
+a { color: var(--grape); }
+img { max-width: 100%; height: auto; display: block; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+.ltr { direction: ltr; unicode-bidi: isolate; }
+nav { border-bottom: 1px solid var(--line); background: var(--bg); }
+nav .wrap { display: flex; align-items: center; gap: 16px; height: 60px; }
+nav img { height: 34px; width: auto; }
+nav .back { margin-inline-start: auto; font-weight: 700; text-decoration: none; }
+header { text-align: center; padding: 40px 0 10px; }
+h1 { font-size: clamp(28px, 5vw, 40px); margin: 0; color: var(--grape-d); }
+.lead { color: var(--muted); margin: 6px auto 0; max-width: 640px; }
+.badge-sale { display: inline-block; margin-top: 12px; background: var(--sale); color: #fff; border-radius: 999px; padding: 2px 14px; font-weight: 800; }
+
+.products { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px; margin: 28px 0; }
+.prod { position: relative; background: var(--card); border: 2px solid var(--line); border-radius: 20px; padding: 22px 20px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow); }
+.prod.best { border-color: var(--grape); }
+.prod .tag { position: absolute; top: -13px; inset-inline-start: 18px; background: var(--grape); color: #fff; border-radius: 999px; padding: 0 12px; font-size: 14px; font-weight: 800; }
+.prod .ic { font-size: 40px; line-height: 1; }
+.prod h2 { margin: 0; font-size: 21px; }
+.prod .price { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.prod .now { font-size: 34px; font-weight: 800; color: var(--grape-d); }
+.prod .was { color: var(--muted); text-decoration: line-through; font-size: 19px; }
+.prod .off { background: var(--sale); color: #fff; border-radius: 8px; padding: 0 8px; font-weight: 800; font-size: 15px; }
+.prod ul { margin: 0; padding-inline-start: 20px; color: var(--muted); }
+.prod button { margin-top: auto; }
+.btn { font: inherit; display: inline-flex; justify-content: center; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 14px; font-weight: 800; text-decoration: none; font-size: 17px; border: 2px solid var(--grape); background: var(--grape); color: #fff; cursor: pointer; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn { color: #1d1529; } }
+.btn.alt { background: transparent; color: var(--grape); }
+.btn[disabled] { opacity: .5; cursor: wait; }
+
+/* نموذج الطلب */
+#order { display: none; background: var(--card); border: 2px solid var(--grape); border-radius: 20px; padding: 22px 20px; margin: 10px auto 30px; max-width: 620px; scroll-margin-top: 16px; }
+#order.open { display: block; }
+#order h2 { margin: 0 0 4px; color: var(--grape-d); }
+#order .sum { background: var(--grape-l); border-radius: 12px; padding: 8px 14px; font-weight: 700; margin: 8px 0 14px; }
+label { display: block; font-weight: 700; margin: 10px 0 4px; }
+label small { font-weight: 400; color: var(--muted); }
+input, textarea { width: 100%; font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+input:focus, textarea:focus { outline: 2px solid var(--grape); border-color: transparent; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin-top: 14px; }
+.check input { width: auto; margin-top: 6px; }
+.hp { position: absolute; inset-inline-start: -9999px; }
+.err { color: var(--sale); font-weight: 700; min-height: 1.7em; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+
+/* بعد الطلب */
+#done { display: none; text-align: center; }
+#done.open { display: block; }
+#done .num { font-size: 30px; font-weight: 800; color: var(--grape-d); direction: ltr; }
+#done ol { text-align: start; max-width: 480px; margin: 12px auto; }
+
+.how { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 10px 0 30px; }
+.how div { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; }
+.how b { color: var(--grape-d); }
+.terms { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line); padding: 18px 0 40px; }
+.terms h3 { color: var(--ink); font-size: 17px; margin: 0 0 4px; }
+</style>
+</head>
+<body>
+<nav><div class="wrap"><a href="../"><img src="../img/logo.svg" alt="HOME ANAB" width="180" height="34"></a><a class="back" href="../">← الصفحة الرئيسية</a></div></nav>
+
+<main class="wrap">
+<header>
+  <h1>المتجر</h1>
+  <p class="lead">اختر ما يناسبك. الدفع بتحويل آمن عبر Revolut، ويصلك كود التفعيل على هاتفك وبريدك.</p>
+  <span class="badge-sale">🎉 عروض اليوم</span>
+</header>
+
+<section class="products" id="products">
+  <article class="prod" data-id="year" data-name="تفعيل لمدة سنة" data-price="29" data-device="1">
+    <div class="ic">🗓️</div>
+    <h2>تفعيل لمدة سنة</h2>
+    <div class="price"><span class="now ltr">29 €</span><span class="was ltr">40 €</span><span class="off">وفّر 11 €</span></div>
+    <ul><li>كل ميزات HOME ANAB لسنة كاملة</li><li>التحديثات الموقّعة</li><li>لجهاز واحد</li></ul>
+    <button class="btn" type="button">اشترِ الآن</button>
+  </article>
+  <article class="prod best" data-id="life" data-name="تفعيل مدى الحياة" data-price="132.30" data-device="1">
+    <span class="tag">الأكثر توفيراً</span>
+    <div class="ic">♾️</div>
+    <h2>تفعيل مدى الحياة</h2>
+    <div class="price"><span class="now ltr">132,30 €</span><span class="was ltr">189 €</span><span class="off ltr">-30%</span></div>
+    <ul><li>دفعة واحدة، بلا تجديد أبداً</li><li>كل التحديثات القادمة</li><li>لجهاز واحد</li></ul>
+    <button class="btn" type="button">اشترِ الآن</button>
+  </article>
+  <article class="prod" data-id="hp" data-name="جهاز HP Mini جاهز + تفعيل مدى الحياة" data-price="315" data-device="0">
+    <div class="ic">🖥️</div>
+    <h2>جهاز HP Mini جاهز</h2>
+    <div class="price"><span class="now ltr">315 €</span><span class="was ltr">450 €</span><span class="off ltr">-30%</span></div>
+    <ul><li>كمبيوتر HP Mini منصَّب ومفعَّل</li><li>مع التفعيل مدى الحياة</li><li>صِله بالتلفاز والراوتر ويعمل</li></ul>
+    <button class="btn" type="button">اشترِ الآن</button>
+  </article>
+</section>
+
+<section id="order" aria-live="polite">
+  <form id="form" novalidate>
+    <h2>بيانات الطلب</h2>
+    <div class="sum" id="sum"></div>
+    <label for="f-name">الاسم الكامل</label>
+    <input id="f-name" name="name" autocomplete="name" required maxlength="80">
+    <label for="f-phone">رقم الهاتف <small>(واتساب إن أمكن)</small></label>
+    <input id="f-phone" name="phone" type="tel" dir="ltr" autocomplete="tel" required maxlength="30" placeholder="+32 …">
+    <label for="f-email">البريد الإلكتروني</label>
+    <input id="f-email" name="email" type="email" dir="ltr" autocomplete="email" required maxlength="120">
+    <div id="dev-box">
+      <label for="f-device">رقم الجهاز <small>(لوحة التحكم ← التفعيل ← رقم الجهاز)</small></label>
+      <input id="f-device" name="device" dir="ltr" maxlength="60" autocapitalize="characters" spellcheck="false">
+    </div>
+    <div id="addr-box" hidden>
+      <label for="f-addr">عنوان التوصيل <small>(أو اكتب «استلام باليد»)</small></label>
+      <textarea id="f-addr" name="address" rows="2" maxlength="200"></textarea>
+    </div>
+    <label for="f-note">ملاحظة <small>(اختياري)</small></label>
+    <input id="f-note" name="note" maxlength="200">
+    <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <label class="check"><input type="checkbox" id="f-ok" required> <span>أوافق على <a href="#terms">شروط البيع</a>، وأطلب بدء التفعيل فور الدفع.</span></label>
+    <p class="err" id="err"></p>
+    <div class="row"><button class="btn" id="send" type="submit">أرسل الطلب</button><button class="btn alt" type="button" id="cancel">إلغاء</button></div>
+  </form>
+  <div id="done">
+    <h2>✅ وصلنا طلبك</h2>
+    <p>رقم طلبك:</p>
+    <div class="num" id="num"></div>
+    <ol>
+      <li>اضغط «ادفع الآن» وادفع <b class="ltr" id="amount"></b> عبر Revolut.</li>
+      <li>اكتب رقم الطلب <b class="ltr" id="num2"></b> في ملاحظة التحويل.</li>
+      <li id="step3">نرسل لك كود التفعيل على هاتفك وبريدك بعد وصول الدفع.</li>
+    </ol>
+    <div class="row" style="justify-content:center"><a class="btn" id="pay" target="_blank" rel="noopener">💳 ادفع الآن</a></div>
+  </div>
+</section>
+
+<section class="how">
+  <div><b>١. اختر</b><br>التفعيل لسنة أو مدى الحياة، أو جهازاً جاهزاً.</div>
+  <div><b>٢. اطلب وادفع</b><br>اكتب بياناتك، ثم ادفع بتحويل Revolut آمن.</div>
+  <div><b>٣. استلم</b><br>يصلك كود التفعيل على الهاتف والبريد، أو الجهاز جاهزاً.</div>
+</section>
+
+<section class="terms" id="terms">
+  <h3>شروط البيع باختصار</h3>
+  <p>الأسعار بالأورو وتشمل كل شيء. كود التفعيل لجهاز واحد (رقم الجهاز المكتوب في الطلب). «لمدة سنة» تبدأ من يوم التفعيل. نرسل الكود عادةً في اليوم نفسه بعد وصول الدفع.</p>
+  <p><b>حق التراجع:</b> للجهاز 14 يوماً من الاستلام (يُرجع كما هو). للتفعيل: بطلبك بدء التفعيل فور الدفع، ينتهي حق التراجع عند إرسال الكود، كما ينص القانون الأوروبي للمحتوى الرقمي. إن لم يعمل الكود نصلحه أو نعيد لك المال.</p>
+  <p><b>بياناتك:</b> نستعمل الاسم والهاتف والبريد ورقم الجهاز لهذا الطلب فقط، ولا نعطيها لأحد.</p>
+  <p>للأسئلة: <a href="../#contact">تواصل معنا</a> · © 2026 <span class="ltr">SEFRANI HUSSEIN</span></p>
+</section>
+</main>
+
+<script>
+(function () {
+  /* الإعداد: رابط استقبال الطلبات (Cloudflare Worker)، وروابط الدفع في Revolut لكل منتج */
+  var ORDER_URL = '';   // مثل https://homeanab-order.<حسابك>.workers.dev
+  var PAY = { year: '', life: '', hp: '' };   // روابط الدفع من Revolut Business
+  var WHATSAPP = '32494499430';                // احتياط إن لم يُضبط ORDER_URL
+
+  var $ = function (s) { return document.querySelector(s); };
+  var cur = null;
+  document.querySelectorAll('.prod button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var p = b.closest('.prod');
+      cur = { id: p.dataset.id, name: p.dataset.name, price: p.dataset.price, device: p.dataset.device === '1' };
+      $('#sum').textContent = cur.name + ' · ' + cur.price.replace('.', ',') + ' €';
+      $('#dev-box').hidden = !cur.device;
+      $('#addr-box').hidden = cur.device;
+      $('#f-device').required = cur.device;
+      $('#f-addr').required = !cur.device;
+      $('#form').hidden = false; $('#done').classList.remove('open');
+      $('#order').classList.add('open');
+      $('#order').scrollIntoView({ behavior: 'smooth' });
+      setTimeout(function () { $('#f-name').focus(); }, 400);
+    });
+  });
+  $('#cancel').addEventListener('click', function () { $('#order').classList.remove('open'); });
+
+  function orderNo() {
+    var a = new Uint32Array(1); crypto.getRandomValues(a);
+    return 'HA-' + (1000 + a[0] % 9000);
+  }
+  $('#form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target, err = $('#err');
+    err.textContent = '';
+    if (!f.checkValidity() || !$('#f-ok').checked) {
+      err.textContent = 'اكتب كل الحقول المطلوبة، ووافق على شروط البيع.';
+      var bad = f.querySelector(':invalid'); if (bad) bad.focus();
+      return;
+    }
+    if (f.website.value) return;   // روبوت
+    var o = {
+      order: orderNo(), product: cur.id, product_name: cur.name, price: cur.price,
+      name: f.name.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(),
+      device: cur.device ? f.device.value.trim() : '', address: cur.device ? '' : f.address.value.trim(),
+      note: f.note.value.trim(), lang: document.documentElement.lang
+    };
+    var btn = $('#send'); btn.disabled = true;
+    var done = function () {
+      btn.disabled = false;
+      $('#num').textContent = o.order; $('#num2').textContent = o.order;
+      $('#amount').textContent = o.price.replace('.', ',') + ' €';
+      if (!cur.device) $('#step3').textContent = 'نتصل بك لترتيب التوصيل بعد وصول الدفع.';
+      var link = PAY[o.product];
+      $('#pay').hidden = !link; if (link) $('#pay').href = link;
+      $('#form').hidden = true; $('#done').classList.add('open');
+    };
+    if (!ORDER_URL) {
+      // قبل ضبط البريد: الطلب يصل عبر واتساب
+      var msg = 'طلب ' + o.order + '\n' + o.product_name + ' · ' + o.price + ' €\nالاسم: ' + o.name + '\nالهاتف: ' + o.phone + '\nالبريد: ' + o.email +
+        (o.device ? '\nرقم الجهاز: ' + o.device : '\nالعنوان: ' + o.address) + (o.note ? '\nملاحظة: ' + o.note : '');
+      window.open('https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(msg), '_blank');
+      return done();
+    }
+    fetch(ORDER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(done)
+      .catch(function () { btn.disabled = false; err.textContent = 'لم يُرسل الطلب. جرّب مرة أخرى، أو تواصل معنا عبر واتساب.'; });
+  });
+})();
+</script>
+</body>
+</html>
