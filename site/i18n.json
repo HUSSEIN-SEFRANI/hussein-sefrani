@@ -1395,15 +1395,6 @@
   "pt": "Número do equipamento <small>(Painel de controlo → Ativação → Número do equipamento)</small>"
  },
  {
-  "ar": "عنوان التوصيل <small>(أو اكتب «استلام باليد»)</small>",
-  "en": "Delivery address <small>(or write “pick up in person”)</small>",
-  "fr": "Adresse de livraison <small>(ou écrivez « retrait en main propre »)</small>",
-  "nl": "Leveringsadres <small>(of schrijf “zelf ophalen”)</small>",
-  "tr": "Teslimat adresi <small>(veya “elden teslim” yazın)</small>",
-  "es": "Dirección de entrega <small>(o escribe «recogida en mano»)</small>",
-  "pt": "Morada de entrega <small>(ou escreva «levantamento em mão»)</small>"
- },
- {
   "ar": "ملاحظة <small>(اختياري)</small>",
   "en": "Note <small>(optional)</small>",
   "fr": "Remarque <small>(facultatif)</small>",
@@ -1582,5 +1573,23 @@
   "tr": "Hazır HP Mini + ömür boyu etkinleştirme",
   "es": "HP Mini listo + activación de por vida",
   "pt": "HP Mini pronto + ativação vitalícia"
+ },
+ {
+  "ar": "عنوان المنزل <small>(الشارع والرقم، والرمز البريدي والمدينة)</small>",
+  "en": "Home address <small>(street and number, postcode and city)</small>",
+  "fr": "Adresse <small>(rue et numéro, code postal et ville)</small>",
+  "nl": "Adres <small>(straat en nummer, postcode en gemeente)</small>",
+  "tr": "Ev adresi <small>(sokak ve numara, posta kodu ve şehir)</small>",
+  "es": "Dirección <small>(calle y número, código postal y ciudad)</small>",
+  "pt": "Morada <small>(rua e número, código postal e cidade)</small>"
+ },
+ {
+  "ar": "للجهاز: نوصله إلى هذا العنوان، أو اكتب في الملاحظة «استلام باليد».",
+  "en": "For the device: we deliver it to this address, or write “pick up in person” in the note.",
+  "fr": "Pour l'appareil : nous le livrons à cette adresse, ou écrivez « retrait en main propre » dans la remarque.",
+  "nl": "Voor het toestel: we leveren het op dit adres, of schrijf “zelf ophalen” in de opmerking.",
+  "tr": "Cihaz için: bu adrese teslim ederiz veya nota “elden teslim” yazın.",
+  "es": "Para el equipo: lo entregamos en esta dirección, o escribe «recogida en mano» en la nota.",
+  "pt": "Para o equipamento: entregamos nesta morada, ou escreva «levantamento em mão» na nota."
  }
 ]
