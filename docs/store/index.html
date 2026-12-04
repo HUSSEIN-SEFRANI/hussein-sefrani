@@ -177,7 +177,7 @@ input:focus, textarea:focus { outline: 2px solid var(--grape); border-color: tra
 (function () {
   /* الإعداد: رابط استقبال الطلبات (Cloudflare Worker)، وروابط الدفع في Revolut لكل منتج */
   var ORDER_URL = '';   // مثل https://homeanab-order.<حسابك>.workers.dev
-  var PAY = { year: '', life: '', hp: '' };   // روابط الدفع من Revolut Business
+  var PAY = { year: 'https://checkout.revolut.com/pay/cb9aa9cd-a43c-44ce-9e8c-95591cd8e8e7', life: '', hp: '' };   // روابط الدفع من Revolut Business
   var WHATSAPP = '32494499430';                // احتياط إن لم يُضبط ORDER_URL
 
   var $ = function (s) { return document.querySelector(s); };
