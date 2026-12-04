@@ -303,11 +303,20 @@ def whatsapp_url(dev: str) -> str:
     return f"https://wa.me/{SELLER_WHATSAPP}?text=" + urllib.parse.quote(text, safe="")
 
 
+# البند 90: متجر الموقع؛ رقم الجهاز يُكتب في نموذج الطلب وحده (يُفتح في متصفح المستعمل عند الضغط فقط)
+STORE_URL = "https://homeanab.com/store/"
+
+
+def store_url(dev: str = "") -> str:
+    return STORE_URL + ("?device=" + urllib.parse.quote(show_device(dev), safe="") if dev else "")
+
+
 def status(db=None) -> dict:
     db = db or get_db()
     dev = device()
     out = {"device": dev or "", "display": show_device(dev or ""), "seller": SELLER_PHONE, "trial_days": TRIAL_DAYS,
            "whatsapp": whatsapp_url(dev) if dev else f"https://wa.me/{SELLER_WHATSAPP}",
+           "store": store_url(dev or ""),
            "state": "unknown", "days_left": None, "expiry": None, "kind": None, "problem": None,
            "limited": False, "warn": False}
     if not dev:
