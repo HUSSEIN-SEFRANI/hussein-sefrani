@@ -86,13 +86,16 @@ nav .brand img { height: 34px; width: auto; }
 nav .links { display: flex; gap: 18px; margin-inline-start: auto; font-size: 15px; }
 nav .links a { color: var(--muted); text-decoration: none; font-weight: 600; }
 nav .links a:hover { color: var(--grape); }
+nav .shop { margin-inline-start: auto; background: var(--grape); color: #fff; text-decoration: none; font-weight: 800; font-size: 15px; padding: 6px 14px; border-radius: 999px; white-space: nowrap; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) nav .shop { color: #1d1529; } }
+nav .links + .shop { margin-inline-start: 0; }
 nav .lang { position: relative; font-size: 15px; background: none; border: 0; padding: 0; margin: 0; }
 nav .lang summary { list-style: none; cursor: pointer; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-weight: 700; color: var(--muted); white-space: nowrap; }
 nav .lang summary::-webkit-details-marker { display: none; }
 nav .langlist { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 6px; display: grid; min-width: 160px; z-index: 10; }
 nav .langlist a { padding: 8px 12px; border-radius: 10px; text-decoration: none; color: var(--ink); font-weight: 600; }
 nav .langlist a:hover, nav .langlist a[aria-current] { background: var(--grape-l); color: var(--grape-d); }
-@media (max-width: 760px) { nav .links { display: none; } nav .lang { margin-inline-start: auto; } }
+@media (max-width: 760px) { nav .links { display: none; } nav .links + .shop { margin-inline-start: auto; } }
 
 /* الواجهة */
 .hero { padding: 56px 0 40px; text-align: center; }
@@ -214,6 +217,7 @@ footer a { color: var(--muted); }
       <a href="#faq">أسئلة</a>
       <a href="#contact">تواصل</a>
     </div>
+    <a class="shop" href="store/">🛒 المتجر</a>
     <details class="lang"><summary aria-label="اللغة">🌐 <span>العربية</span></summary><div class="langlist"><a href="/" lang="ar" hreflang="ar" data-lang="ar" aria-current="true">العربية</a><a href="/en/" lang="en" hreflang="en" data-lang="en">English</a><a href="/fr/" lang="fr" hreflang="fr" data-lang="fr">Français</a><a href="/nl/" lang="nl" hreflang="nl" data-lang="nl">Nederlands</a><a href="/tr/" lang="tr" hreflang="tr" data-lang="tr">Türkçe</a><a href="/es/" lang="es" hreflang="es" data-lang="es">Español</a><a href="/pt/" lang="pt" hreflang="pt" data-lang="pt">Português</a></div></details>
   </div>
 </nav>

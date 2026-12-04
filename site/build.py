@@ -119,7 +119,7 @@ def build(lang, tr):
     out.write_text("<!doctype html>\n" + str(soup).split("\n", 1)[1] if str(soup).lower().startswith("<!doctype") else str(soup), encoding="utf-8")
 
 def sitemap(day):
-    urls = ["https://homeanab.com/"] + [f"https://homeanab.com/{l}/" for l in LANGS] + ["https://homeanab.com/guide-ar.pdf"]
+    urls = ["https://homeanab.com/"] + [f"https://homeanab.com/{l}/" for l in LANGS] + ["https://homeanab.com/store/", "https://homeanab.com/guide-ar.pdf"]
     body = "".join(f"  <url><loc>{u}</loc><lastmod>{day}</lastmod></url>\n" for u in urls)
     (DOCS / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + body + "</urlset>\n", encoding="utf-8")
 
