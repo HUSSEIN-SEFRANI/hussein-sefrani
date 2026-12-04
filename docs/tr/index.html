@@ -36,7 +36,7 @@
     var prefs = navigator.languages || [navigator.language || ''];
     for (var i = 0; i < prefs.length && !want; i++) { var c = String(prefs[i]).slice(0, 2).toLowerCase(); if (L.indexOf(c) >= 0) want = c; }
   }
-  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + location.pathname + location.hash);
+  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + location.pathname + location.search + location.hash);
 })();
 </script>
 <meta content="HOME ANAB, ev sunucusu, aile sunucusu, ev NAS, NAS, özel bulut, kişisel bulut, fotoğraf yedekleme, aile fotoğrafları, iCloud alternatifi, Google Fotoğraflar alternatifi, Synology alternatifi, eski bilgisayarı sunucuya çevirme, ağ sürücüsü, evde dosya paylaşımı, aile TV, çocuk TV, çocuklar için eğitici oyunlar, Arapça öğrenme, TV'de Kur'an, TV'de namaz vakitleri, TV'de ezan, internetsiz, abonesiz, gizlilik, uzaktan erişim, Tailscale, Belçika, Avrupa" name="keywords"/>

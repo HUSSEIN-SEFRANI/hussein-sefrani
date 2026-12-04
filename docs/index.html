@@ -35,7 +35,7 @@
     var prefs = navigator.languages || [navigator.language || ''];
     for (var i = 0; i < prefs.length && !want; i++) { var c = String(prefs[i]).slice(0, 2).toLowerCase(); if (L.indexOf(c) >= 0) want = c; }
   }
-  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + location.pathname + location.hash);
+  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + location.pathname + location.search + location.hash);
 })();
 </script>
 <meta name="keywords" content="HOME ANAB, منزل العنب, هوم عنب, سيرفر منزلي, سيرفر عائلي, سيرفر للبيت, خادم منزلي, NAS, ناس منزلي, تخزين شبكي, تخزين الصور, حفظ صور العائلة, ألبوم صور العائلة, نسخ احتياطي, نسخ احتياطي للصور, بديل iCloud, بديل Google Photos, بديل Synology, سحابة خاصة, سحابة منزلية, كمبيوتر قديم, تحويل كمبيوتر قديم إلى سيرفر, مشاركة الملفات في البيت, قرص شبكة ويندوز, قرص شبكة آيفون, تلفاز العائلة, تلفاز الأطفال, ألعاب تعليمية للأطفال, تطبيقات تعليمية بالعربية, تعليم العربية للأطفال, القرآن الكريم على التلفاز, مواقيت الصلاة على التلفاز, الأذان على التلفاز, بلا إنترنت, بلا اشتراك, خصوصية العائلة, الوصول عن بعد, Tailscale, بلجيكا, العرب في بلجيكا, العرب في أوروبا, home server, family server, home NAS, private cloud, photo backup, old PC server, serveur familial, serveur maison, NAS maison, sauvegarde photos, gezinsserver, thuisserver, foto back-up, Belgique, België">

@@ -36,7 +36,7 @@
     var prefs = navigator.languages || [navigator.language || ''];
     for (var i = 0; i < prefs.length && !want; i++) { var c = String(prefs[i]).slice(0, 2).toLowerCase(); if (L.indexOf(c) >= 0) want = c; }
   }
-  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + location.pathname + location.hash);
+  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + location.pathname + location.search + location.hash);
 })();
 </script>
 <meta content="HOME ANAB, servidor doméstico, servidor familiar, NAS casero, NAS, nube privada, nube personal, copia de seguridad de fotos, guardar fotos familiares, alternativa a iCloud, alternativa a Google Fotos, alternativa a Synology, ordenador viejo como servidor, reutilizar ordenador viejo, unidad de red, compartir archivos en casa, TV familiar, TV para niños, juegos educativos para niños, aprender árabe, Corán en la TV, horarios de oración en la TV, adhan en la TV, sin internet, sin suscripción, privacidad, acceso remoto, Tailscale, Europa" name="keywords"/>

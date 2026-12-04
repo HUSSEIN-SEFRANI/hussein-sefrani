@@ -36,7 +36,7 @@
     var prefs = navigator.languages || [navigator.language || ''];
     for (var i = 0; i < prefs.length && !want; i++) { var c = String(prefs[i]).slice(0, 2).toLowerCase(); if (L.indexOf(c) >= 0) want = c; }
   }
-  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + location.pathname + location.hash);
+  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + location.pathname + location.search + location.hash);
 })();
 </script>
 <meta content="HOME ANAB, home server, family server, home NAS, NAS, private cloud, home cloud, photo backup, family photo storage, iCloud alternative, Google Photos alternative, Synology alternative, old PC server, turn old computer into server, network drive, file sharing at home, family TV, kids TV, educational games for kids, Arabic learning apps, Quran on TV, prayer times on TV, adhan on TV, offline, no subscription, privacy, remote access, Tailscale, Belgium, Europe" name="keywords"/>
