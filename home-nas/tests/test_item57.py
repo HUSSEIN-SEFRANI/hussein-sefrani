@@ -41,7 +41,19 @@ else:
                           f"http://127.0.0.1:{port}/tv"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(45); p.terminate(); p.wait(20); srv.shutdown()
     t = log.read_text(errors="replace").rstrip()
-    d = json.loads(t if t.endswith("}") else t.rstrip(",") + "]}")
+    try:
+        d = json.loads(t)
+    except ValueError:
+        # Chromium قد يتوقف وهو يكتب السجل فيبقى آخر سطر ناقصاً: نحذف الأسطر الناقصة من الآخر
+        lines = t.split("\n")
+        for k in range(len(lines), 0, -1):
+            try:
+                d = json.loads("\n".join(lines[:k]).rstrip().rstrip(",") + "]}")
+                break
+            except ValueError:
+                continue
+        else:
+            raise
     N = {v: k for k, v in d["constants"]["logEventTypes"].items()}
     out = collections.Counter()
     for e in d["events"]:
