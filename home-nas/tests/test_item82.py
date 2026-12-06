@@ -40,7 +40,7 @@ res.append(ok(all(r["fix"] for r in good.values() if r["state"] in ("warn", "bad
 # 2) DNS لا يعمل والشبكة تعمل (ما حدث في تنصيب جديد عند صديق)
 s = dict(base); s["dns"] = {"ok": False, "host": "raw.githubusercontent.com", "error": "Temporary failure"}; s["https"] = None
 r = st(readiness.evaluate(extras(s)))
-res.append(ok(r["net"]["state"] == "ok" and r["dns"]["state"] == "bad" and "1.1.1.1" in r["dns"]["fix"] and "عنوان السيرفر في الشبكة" in r["dns"]["fix"]
+res.append(ok(r["net"]["state"] == "ok" and r["dns"]["state"] == "bad" and "1.1.1.1" in r["dns"]["fix"] and ("عنوان السيرفر في الشبكة" in r["dns"]["fix"] or "«الشبكة» ← «الاتصال»" in r["dns"]["fix"])
               and r["internet"]["state"] == "none" and r["update"]["state"] == "none",
               f"DNS لا يعمل ← ❌ DNS مع الحل «{r['dns']['fix'][:40]}…»، والإنترنت والتحديث «لم يُفحص»"))
 # 3) وضع بدون إنترنت
@@ -109,7 +109,9 @@ res.append(ok(db.execute("SELECT COUNT(*) FROM logs WHERE action='فحص الج�
 
 # 9) الواجهة: البطاقة في أعلى «نظرة عامة» (Chromium)
 js = (APP / "static/js/apps/system.js").read_text(encoding="utf-8")
-res.append(ok("p.appendChild(readyCard(go));" in js and js.index("p.appendChild(readyCard(go));") < js.index('<div class="ov-grid">')
+# البند 93: «نظرة عامة» الجديدة تضع البطاقة بعد الشريط العلوي والأزرار والدوائر، وزر «افحص الجاهزية» يشغّلها
+ovjs = js[js.index("  async overview(sc, go)"):js.index("  // البند 6 و15 و29")]
+res.append(ok("const rc = readyCard(go);" in ovjs and "$('[data-x=run]', rc).click()" in ovjs
               and "api.post('/api/admin/readiness'" in js and "نسخ النتيجة" in js and "افحص جاهزية الجهاز" in js,
               "البطاقة أول «نظرة عامة»، بزرّي «افحص الآن» و«نسخ النتيجة» ودعوة «افحص جاهزية الجهاز»"))
 node = shutil.which("node")

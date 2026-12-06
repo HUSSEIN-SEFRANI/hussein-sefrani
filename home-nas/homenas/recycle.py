@@ -144,7 +144,7 @@ def alerts(data_paths) -> list[dict]:
     if total >= BIG_BYTES or (du.total and total / du.total >= BIG_SHARE):
         gb = total / 1024 ** 3
         return [{"level": "warn", "title": "سلة المحذوفات كبيرة",
-                 "text": f"الملفات المحذوفة ما زالت تشغل {gb:.1f} غيغا. فرّغها من «إدارة التخزين» لتحرير المساحة.",
+                 "text": f"الملفات المحذوفة ما زالت تشغل {gb:.1f} غيغا. فرّغها من «التخزين» لتحرير المساحة.",
                  "section": "storage"}]
     return []
 

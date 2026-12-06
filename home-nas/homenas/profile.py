@@ -47,7 +47,25 @@ def look(u) -> dict:
     """ما تحتاجه الواجهة: رقم نسخة الصورة (0 = لا صورة) والخلفية، وأيقونات البرامج التي غيّرها (البند 44)."""
     w = u["wallpaper"] if "wallpaper" in u.keys() else None
     return {"photo_v": (u["photo_v"] if "photo_v" in u.keys() else 0) or 0, "wallpaper": w or "preset:default",
-            "wallpaper_css": wall_css(u), "icons": get_icons(u["id"])}
+            "wallpaper_css": wall_css(u), "icons": get_icons(u["id"]), "theme": get_theme(u["id"])}
+
+
+# ------------------------------------------------------------------ البند 93: لون الواجهة والوضع (فاتح/داكن) لكل مستخدم
+# اللون: عنب (الافتراضي) أو أزرق أو أحمر (قرمزي، حتى لا يُخلط بلون الخطأ) أو أخضر. الوضع: تلقائي (حسب الجهاز) أو فاتح أو داكن.
+# يُكتب على <html data-color data-mode> في desktop.html قبل الرسم، فلا وميض.
+THEME_COLORS = ("grape", "blue", "red", "green")
+THEME_MODES = ("auto", "light", "dark")
+
+
+def get_theme(uid: int) -> dict:
+    from .core import get_setting
+    try:
+        d = json.loads(get_setting(f"theme_{uid}") or "{}")
+    except ValueError:
+        d = {}
+    d = d if isinstance(d, dict) else {}
+    return {"color": d.get("color") if d.get("color") in THEME_COLORS else "grape",
+            "mode": d.get("mode") if d.get("mode") in THEME_MODES else "auto"}
 
 
 # ------------------------------------------------------------------ البند 44: أيقونات البرامج لكل مستخدم
@@ -200,6 +218,22 @@ def api_me_wallpaper():
     db.execute("UPDATE users SET wallpaper=? WHERE id=?", (val, uid))
     db.commit()
     return jsonify(ok=True, **look(user_row(uid)))
+
+
+@bp.post("/api/me/theme")
+@login_required
+def api_me_theme():
+    """البند 93: {color?, mode?} — ما لم يُرسل يبقى كما هو."""
+    from .core import set_setting
+    uid, d = current_user()["id"], body()
+    t = get_theme(uid)
+    for k, allowed in (("color", THEME_COLORS), ("mode", THEME_MODES)):
+        if k in d:
+            if d[k] not in allowed:
+                abort(400, "قيمة غير صالحة")
+            t[k] = d[k]
+    set_setting(f"theme_{uid}", json.dumps(t, separators=(",", ":")))
+    return jsonify(ok=True, theme=t)
 
 
 @bp.put("/api/me/icons/<key>")

@@ -55,7 +55,7 @@ addEventListener("resize", fit);
 fit();
 
 // ============================================================== التاريخ والوقت
-// لغة الواجهة يختارها الأبوان (لوحة التحكم ← وضع التلفاز). النصوص العربية تُترجم في i18n.js
+// لغة الواجهة يختارها الأبوان (لوحة التحكم ← التلفاز والشاشة والصوت). النصوص العربية تُترجم في i18n.js
 const AR = !window.I18N || I18N.lang === "ar";
 /** اسم داخل جملة: نعزله (FSI…PDI) ليُترجم ما حوله ويبقى الاسم كما هو، وليُعرض صحيحاً بين الاتجاهين */
 const nm = (s) => `\u2068${s}\u2069`;
@@ -375,7 +375,7 @@ async function starsScreen() {
     el.querySelector(".sp-acts").innerHTML = acts.join("");
     el.querySelector(".sp-log").innerHTML = d.log.length ? `<h3 class="sl-h">السجل</h3>${d.log.map(starsLine).join("")}` : `<p class="set-msg">لا توجد حركات بعد. كل شخص يبدأ بـ ${d.start} نجوم ⭐</p>`;
     el.querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", () => {
-      if (b.dataset.a === "needpin") { toast("لتعطي نجوماً من التلفاز ضع رمز دخول (PIN) لحسابك: لوحة التحكم ← وضع التلفاز. أو من الهاتف: «نجوم العائلة»", 7000); return; }
+      if (b.dataset.a === "needpin") { toast("لتعطي نجوماً من التلفاز ضع رمز دخول (PIN) لحسابك: لوحة التحكم ← التلفاز والشاشة والصوت. أو من الهاتف: «نجوم العائلة»", 7000); return; }
       starFlow(b.dataset.a, r, draw);
     }));
   };
@@ -461,7 +461,7 @@ function prayerCard(p, topPx) {
   if (!p) return "";
   if (!p.times) {
     return `<div class="card glass prayer" style="top:${topPx}px"><h3>مواقيت الصلاة</h3>
-      <div class="cd">اختر مدينتك من لوحة تحكم السيرفر ← وضع التلفاز</div></div>`;
+      <div class="cd">اختر مدينتك من لوحة تحكم السيرفر ← التلفاز والشاشة والصوت</div></div>`;
   }
   const rows = p.times.map((t) => `<div class="row" data-k="${t.key}" data-t="${t.time}" data-n="${esc(t.name)}"><span>${esc(t.name)}</span><span class="ltr">${t.time}</span></div>`).join("");
   return `<div class="card glass prayer" style="top:${topPx}px"><div class="hd"><h3>مواقيت الصلاة</h3><span class="city">${esc(p.city || "")}</span></div>
@@ -509,7 +509,7 @@ function textBody(t) {
   if (t.kind === "ayah") return `<span class="qr">﴿${esc(t.text)}﴾</span>`;
   return t.kind === "hadith" ? `«${esc(t.text)}»` : esc(t.text);
 }
-// البند 63: بطاقات الشاشة الرئيسية للبالغين، يختارها المدير (لوحة التحكم ← وضع التلفاز ← صفحة كل شخص).
+// البند 63: بطاقات الشاشة الرئيسية للبالغين، يختارها المدير (لوحة التحكم ← التلفاز والشاشة والصوت ← صفحة كل شخص).
 // عمودان: الأيسر (48، عرض 340) والأوسط (404، عرض 460)، من 112 حتى 525. كل بطاقة تأخذ مكانها المفضّل، أو الآخر، أو لا تظهر.
 function calendarCard() {
   const now = new Date(), occ = nextOccasions(1)[0];
@@ -611,8 +611,8 @@ async function whoScreen(boot = false) {
         تجربة مجانية ${d.setup.trial_days} يوماً. للتفعيل امسح الرمز وأرسل رقم الجهاز للبائع عبر واتساب<br>` : "للتواصل مع المطوّر عبر واتساب<br>"}<bdi dir="ltr"><b>+32 494 49 94 30</b></bdi></span></div></div>`
     : d.profiles.length ? `<div class="pf-wrap"><div class="profiles">${cards}</div><div class="pf-arrow r">›</div><div class="pf-arrow l">‹</div></div>` : `<div class="empty-who">لا توجد ملفات على التلفاز بعد.<br>من الكمبيوتر افتح لوحة التحكم ← <b>وضع التلفاز</b> واختر نوع كل مستخدم (بالغ أو طفل).</div>`}
     ${d.activation ? `<div class="act-note">${d.activation.state === "expired"
-      ? (d.activation.was === "trial" ? "انتهت التجربة المجانية" : "انتهى تفعيل HOME ANAB") + ": كل شيء يعمل، لكن التحديثات متوقفة. جدّد من لوحة التحكم ← التفعيل"
-      : `باقي ${d.activation.days_left} ${d.activation.days_left === 1 ? "يوم" : "أيام"} على انتهاء التفعيل. جدّد من لوحة التحكم ← التفعيل`}</div>` : ""}
+      ? (d.activation.was === "trial" ? "انتهت التجربة المجانية" : "انتهى تفعيل HOME ANAB") + ": كل شيء يعمل، لكن التحديثات متوقفة. جدّد من لوحة التحكم ← النظام ← التفعيل"
+      : `باقي ${d.activation.days_left} ${d.activation.days_left === 1 ? "يوم" : "أيام"} على انتهاء التفعيل. جدّد من لوحة التحكم ← النظام ← التفعيل`}</div>` : ""}
     ${hints([["← →", "للتنقل"], ["موافق", "للدخول"]])}</div>`);
   if (d.setup && d.setup.whatsapp) {   // رمز QR فيه رقم الجهاز (يُرسم محلياً بدون إنترنت)
     loadQR().then(() => { const q = el.querySelector(".tv-qr"); if (q) { q.innerHTML = window.HSEF_QR(d.setup.whatsapp); const s = q.querySelector("svg"); if (s) { s.style.width = "100%"; s.style.height = "100%"; } } }).catch(() => {});
@@ -761,7 +761,7 @@ function adultHome(d) {
   const bgHtml = wp === "photos" ? `<div class="layer photolayer"></div>` : wp === "dark" ? nightBg() : wp === "cars" ? carsBg()
     : wp === "islamic" ? islamicBg() : wp === "custom" ? customBg("adult") : skyBg();
   const dock = d.tiles.length ? d.tiles.map((t) => `<button class="dk f" data-id="${t.id}"><div class="ic" style="background:${A.gradient(t.color)}">${A.icon(t.icon)}${t.count ? `<b class="tcount">${t.count}</b>` : ""}</div><span>${esc(t.title)}</span></button>`).join("")
-    : `<div class="dock-empty">أضف مربعات لهذا الحساب من لوحة التحكم ← وضع التلفاز</div>`;
+    : `<div class="dock-empty">أضف مربعات لهذا الحساب من لوحة التحكم ← التلفاز والشاشة والصوت</div>`;
   const setTile = `<button class="dk f js-stars"><div class="ic emo" style="background:linear-gradient(135deg,#fef3c7,#f59e0b)">⭐</div><span>النجوم <b class="js-sb"></b></span></button>`
     + `<button class="dk f js-chk"><div class="ic emo" style="background:linear-gradient(135deg,#dcfce7,#22c55e)">✅</div><span>مهام الأطفال <b class="js-chn"></b></span></button>`
     + `<button class="dk f js-theme"><div class="ic emo" style="background:linear-gradient(135deg,#faf5ff,#e9d5ff)">${F.themeOf(u.theme).emoji}</div><span>ثيمي</span></button>`
@@ -1687,7 +1687,7 @@ async function choresScreen(t) {
 async function choresConfirmScreen() {
   let r;
   try { r = await api("/api/tv/chores/pending"); } catch (e) { toast(e.message); return; }
-  if (!r.has_pin) { toast("لتأكيد مهام الأطفال من التلفاز ضع رمز دخول (PIN) لحسابك: لوحة التحكم ← وضع التلفاز", 8000); return; }
+  if (!r.has_pin) { toast("لتأكيد مهام الأطفال من التلفاز ضع رمز دخول (PIN) لحسابك: لوحة التحكم ← التلفاز والشاشة والصوت", 8000); return; }
   if (!r.count) { toast("لا توجد مهام تنتظر التأكيد 👍", 4000); return; }
   pinScreen({ title: "رمزك للتأكيد", sub: "مهام الأطفال", face: face(me.user) }, async (pin) => {
     const first = await api("/api/tv/chores/pending", { json: { pin } });   // يتحقق من الرمز
@@ -1796,7 +1796,7 @@ async function ramadanScreen(t) {
     if (times.maghrib && now < at(times.maghrib)) { label = "🍽️ الإفطار بعد"; target = at(times.maghrib); }
     else if (times.fajr) { label = "🌅 السحور ينتهي (الفجر) بعد"; target = now < at(times.fajr) ? at(times.fajr) : at(times.fajr, 1); }
     el.querySelector(".rcount .lbl").textContent = label || "رمضان كريم 🌙";
-    if (!target) el.querySelector(".clock").innerHTML = `<small style="font-size:20px;color:#e2e8f0;letter-spacing:0">لعرض وقت الإفطار والسحور اضبط أوقات الصلاة من لوحة التحكم ← وضع التلفاز</small>`;
+    if (!target) el.querySelector(".clock").innerHTML = `<small style="font-size:20px;color:#e2e8f0;letter-spacing:0">لعرض وقت الإفطار والسحور اضبط أوقات الصلاة من لوحة التحكم ← التلفاز والشاشة والصوت</small>`;
     if (target) {
       const s = Math.max(0, Math.round((target - now) / 1000));
       el.querySelector(".clock").textContent = `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -2504,7 +2504,7 @@ async function keepAwake() {
   if (!settings.nosleep || !navigator.wakeLock || document.visibilityState !== "visible") return;
   try { if (!wakeLock || wakeLock.released) wakeLock = await navigator.wakeLock.request("screen"); } catch { /* غير متاح */ }
 }
-// وضع خفيف: للأجهزة الضعيفة (تلقائياً) أو من لوحة التحكم ← وضع التلفاز
+// وضع خفيف: للأجهزة الضعيفة (تلقائياً) أو من لوحة التحكم ← التلفاز والشاشة والصوت
 let LITE = false;
 function applyLite() {
   const auto = (navigator.deviceMemory || 8) <= 2 || (navigator.hardwareConcurrency || 8) <= 2;

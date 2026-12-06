@@ -712,7 +712,7 @@ def api_tv_chores_decide():
     u = _tv_parent()
     d = body()
     if not u["tv_pin"]:
-        abort(400, "ضع رمز دخول لحسابك على التلفاز أولاً، من لوحة التحكم ← وضع التلفاز")
+        abort(400, "ضع رمز دخول لحسابك على التلفاز أولاً، من لوحة التحكم ← التلفاز والشاشة والصوت")
     if not check_password_hash(u["tv_pin"], str(d.get("pin") or "")):
         abort(403, "الرمز غير صحيح")
     if d.get("id"):

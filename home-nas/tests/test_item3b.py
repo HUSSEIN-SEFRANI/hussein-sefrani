@@ -72,7 +72,7 @@ data = json.loads(EF.read_text()); data["fails"] = []; EF.write_text(json.dumps(
 rc_rm, _ = cli("update-key-remove", {"password": PW, "key": pub})
 res.append(ok(rc_rm == 0 and hx.sig_state(signed) == "bad", "الإزالة بمفتاح الأمان تلغي المفتاح المضاف (يُرفض توقيعه من جديد)"))
 
-# 4) الخادم: لوحة التحكم ← عام
+# 4) الخادم: لوحة التحكم ← عام (منذ البند 93: الأمان والخصوصية ← مفتاح الأمان للطوارئ)
 os.chdir(APP)
 from homenas import create_app, system
 from homenas.core import connect, Paths
@@ -117,6 +117,6 @@ res.append(ok(any("مفتاح الأمان" in x for x in logs) and any("مفت�
 
 # 5) الواجهة
 sysjs = (APP / "static/js/apps/system.js").read_text(encoding="utf-8")
-res.append(ok("function emergencyCard()" in sysjs and "p.appendChild(emergencyCard());" in sysjs and "/api/admin/update/emergency/key" in sysjs,
+res.append(ok("function emergencyCard()" in sysjs and ("p.appendChild(emergencyCard());" in sysjs or "applianceOnly(section(sc, 'مفتاح الأمان للطوارئ', ''), emergencyCard)" in sysjs) and "/api/admin/update/emergency/key" in sysjs,
               "بطاقة «مفتاح الأمان للطوارئ» تحت «تحديث النظام» في لوحة التحكم ← عام"))
 print(f"\n{sum(res)}/{len(res)} نجح"); sys.exit(0 if all(res) else 1)

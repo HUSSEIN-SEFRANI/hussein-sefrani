@@ -25,7 +25,7 @@ registerApp({
       box.innerHTML = `
         <div class="st-people">${[...d.people].sort((a, b) => b.balance - a.balance).map((p) => `<div class="st-p ${p.id === d.me ? 'me' : ''}">
           ${p.balance === top1 && top1 > 0 ? '<span class="st-crown">👑</span>' : ''}${face(p)}<b translate="no">${esc(p.name)}</b><span class="st-bal" translate="no">⭐ ${p.balance}</span></div>`).join('')
-          || '<p class="muted">لا يوجد أفراد بعد. أضف ملفات العائلة من لوحة التحكم ← وضع التلفاز.</p>'}</div>
+          || '<p class="muted">لا يوجد أفراد بعد. أضف ملفات العائلة من لوحة التحكم ← التلفاز والشاشة والصوت.</p>'}</div>
         <div class="st-acts">
           ${d.can_manage ? '<button class="btn primary" data-a="give">⭐ أعطِ نجوماً</button><button class="btn" data-a="take">➖ اخصم نجوماً</button>' : ''}
           ${d.my_balance != null ? `<button class="btn ${d.can_manage ? '' : 'primary'}" data-a="transfer">🎁 أهدِ من رصيدي (<span translate="no">${d.my_balance}</span>)</button>` : ''}

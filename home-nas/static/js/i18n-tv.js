@@ -1,5 +1,5 @@
 // HOME ANAB — ترجمة واجهة التلفاز: العبارة العربية → [English, Français, Türkçe, Nederlands]
-// تُحمَّل في صفحة التلفاز فقط عندما يختار الأبوان لغة غير العربية (لوحة التحكم ← وضع التلفاز).
+// تُحمَّل في صفحة التلفاز فقط عندما يختار الأبوان لغة غير العربية (لوحة التحكم ← التلفاز والشاشة والصوت).
 Object.assign(window.I18N_DICT = window.I18N_DICT || {}, {
 "افتح لوحة التحكم من هاتفك": ["Open the control panel on your phone", "Ouvrez le panneau de contrôle sur votre téléphone", "Kontrol panelini telefonunuzda açın", "Open het configuratiescherm op je telefoon"],
 "صوّر الرمز بكاميرا الهاتف (على شبكة البيت نفسها) فتُفتح الصفحة فوراً.": ["Scan the code with your phone camera (on the same home network) to open the page.", "Scannez le code avec l'appareil photo du téléphone (même réseau domestique) pour ouvrir la page.", "Sayfayı açmak için kodu telefon kamerasıyla tarayın (aynı ev ağında).", "Scan de code met je telefooncamera (op hetzelfde thuisnetwerk) om de pagina te openen."],

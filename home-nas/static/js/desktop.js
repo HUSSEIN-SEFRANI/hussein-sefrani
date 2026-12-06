@@ -278,7 +278,7 @@ function drawActivation(a) {
   try {
     if ((a.state === 'expired' || a.days_left <= 7) && !sessionStorage.getItem('hsef-act-toast')) {
       sessionStorage.setItem('hsef-act-toast', '1');
-      toast(a.state === 'expired' ? 'انتهى تفعيل HOME ANAB: ملفاتك تعمل كالعادة، لكن التحديثات متوقفة حتى التجديد' : `${text}. جدّد من لوحة التحكم ← التفعيل`, a.state === 'expired' ? 'err' : 'ok');
+      toast(a.state === 'expired' ? 'انتهى تفعيل HOME ANAB: ملفاتك تعمل كالعادة، لكن التحديثات متوقفة حتى التجديد' : `${text}. جدّد من لوحة التحكم ← النظام ← التفعيل`, a.state === 'expired' ? 'err' : 'ok');
     }
   } catch (e) { /* التخزين غير متاح */ }
 }

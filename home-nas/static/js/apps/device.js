@@ -1,14 +1,18 @@
 // ====================================================================
-// لوحة التحكم ← الجهاز ← الشبكة والأجهزة: عنوان IP ثابت، الوايفاي، الوقت، وضع بدون إنترنت، البلوتوث
+// لوحة التحكم: الشبكة (الاتصال، فحص الكابل)، والنظام (الوقت)، والأمان (بدون إنترنت)، والأجهزة (البلوتوث، التشخيص)
 // ====================================================================
 import { $, $$, h, esc, icon, api, guard, toast, confirmBox, modal } from '../core.js';
 
-// البند 91 (طلب صاحب المشروع): «الشبكة والأجهزة» تبويبات: اسم الجهاز (في system.js)، وعنوان السيرفر في الشبكة (part = 'net')،
-// والبلوتوث ويد الألعاب ('bt')، وتشخيص الأجهزة ('hw'). بلا part = كل شيء (كما كان).
+// البند 91 ثم البند 93: كل جزء يظهر في قسمه من لوحة التحكم (part). بلا part = كل شيء (كما كان).
+//   net = الاتصال (العنوان والوايفاي) · cable = فحص الكابل · time = الوقت · privacy = العمل بدون إنترنت والاتصالات الخارجية
+//   bt = البلوتوث والقبضات · hw = التعريفات والتشخيص وسرعة الإقلاع
 const PARTS = {
-  net: ['عنوان السيرفر في الشبكة', 'عنوان الكابل والوايفاي (تلقائي أو ثابت)، وفحص الكابل، والوايفاي، والوقت، ووضع العمل بدون إنترنت.'],
-  bt: ['البلوتوث ويد الألعاب', 'أجهزة البلوتوث مثل يد بلايستيشن والسماعات.'],
-  hw: ['تشخيص الأجهزة', 'التعريفات والقطع الموصولة، وسرعة الإقلاع.'],
+  net: ['الاتصال', 'عنوان السيرفر في الشبكة (تلقائي أو ثابت) والوايفاي.'],
+  cable: ['فحص الكابل', 'هل ينقطع الكابل؟ وسرعة المنفذ ونوع الكرت ورسائل النظام.'],
+  time: ['الوقت', 'وقت السيرفر وضبطه.'],
+  privacy: ['العمل بدون إنترنت', 'ما يتصل به الجهاز وحده بالخارج، ووضع العمل بدون إنترنت.'],
+  bt: ['البلوتوث والقبضات', 'أجهزة البلوتوث مثل يد بلايستيشن والسماعات.'],
+  hw: ['التعريفات والتشخيص', 'التعريفات والقطع الموصولة، وسرعة الإقلاع.'],
 };
 export async function deviceSection(sc, section, part) {
   const [title, desc] = PARTS[part] || ['الشبكة والأجهزة', 'عنوان السيرفر في الشبكة، والوايفاي، والوقت، ووضع العمل بدون إنترنت، وأجهزة البلوتوث مثل يد بلايستيشن.'];
@@ -20,12 +24,11 @@ export async function deviceSection(sc, section, part) {
     return;
   }
   const all = !PARTS[part];
-  if (all || part === 'net') {
-    p.appendChild(netCard(d.net, reload));
-    p.appendChild(cableCard());
-    p.appendChild(wifiCard(d.net.wifi || {}, reload));
-    p.appendChild(timeCard({ ...d.sys, weather: !!d.weather }, reload));
-  }
+  const sys = { ...d.sys, weather: !!d.weather };
+  if (all || part === 'net') { p.appendChild(netCard(d.net, reload)); p.appendChild(wifiCard(d.net.wifi || {}, reload)); }
+  if (all || part === 'cable') p.appendChild(cableCard());
+  if (all || part === 'time') p.appendChild(timeCard(sys, reload));
+  if (all || part === 'privacy') p.appendChild(privacyCard(sys, reload));
   if (all || part === 'bt') p.appendChild(btCard());
   if (all || part === 'hw') { p.appendChild(diagCard()); p.appendChild(bootCard()); }
 }
@@ -60,7 +63,7 @@ function cableCard() {
     // البند 37: جهاز آخر يرد على عنوان هذا الجهاز ← الكابل «يتقطع» لأن الجهازين يتنازعان العنوان
     const cf = (r.ports || []).find((x) => x.conflict && x.conflict.length);
     const same = cf ? `<div class="alert err small" style="margin-top:8px"><b>جهاز آخر في الشبكة يستعمل نفس العنوان <bdi dir="ltr">${esc(cf.ip)}</bdi></b>
-        (<bdi dir="ltr" translate="no">${esc(cf.conflict.join(', '))}</bdi>). هذا سبب الانقطاع. الحل: في «عنوان السيرفر في الشبكة» أعلاه اختر «تلقائي من الراوتر»، أو عنواناً ثابتاً آخر (مثل .200)، وأعطِ الجهاز الآخر عنواناً مختلفاً.</div>`
+        (<bdi dir="ltr" translate="no">${esc(cf.conflict.join(', '))}</bdi>). هذا سبب الانقطاع. الحل: في «الشبكة ← الاتصال» اختر «تلقائي من الراوتر»، أو عنواناً ثابتاً آخر (مثل .200)، وأعطِ الجهاز الآخر عنواناً مختلفاً.</div>`
       : r.same_ip ? '<div class="alert err small" style="margin-top:8px">يبدو أن جهازاً آخر في الشبكة يستعمل نفس العنوان. أطفئ الجهاز الآخر أو أعطِ هذا الجهاز عنواناً ثابتاً مختلفاً.</div>' : '';
     // البند 78: الرسائل بأوقاتها مرتّبة، و«عند التشغيل» للدقيقة الأولى، و«لا يُحسب» لما قبل خط الأساس
     const log = [...(r.log || []), ...(r.dhcp_log || [])].map((e) => (typeof e === 'string' ? { msg: e } : e))
@@ -325,30 +328,34 @@ function wifiCard(w, reload) {
 
 // ------------------------------------------------------------------ الوقت ووضع بدون إنترنت
 function timeCard(s, reload) {
-  const c = h(`<div class="card" style="max-width:640px;margin-top:14px"><h4>${icon('clock')} الوقت والعمل بدون إنترنت</h4>
+  const c = h(`<div class="card" style="max-width:640px;margin-top:14px"><h4>${icon('clock')} الوقت</h4>
     <p class="muted small">وقت السيرفر الآن: <b class="ltr">${esc(s.now)}</b> · ${s.ntp ? 'يُضبط تلقائياً من الإنترنت' : 'يُضبط يدوياً'}</p>
     <button class="btn" data-x="mine">${icon('clock')} خذ الوقت من هذا الجهاز</button>
-    <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><input class="field" type="datetime-local" name="dt" style="max-width:260px"><button class="btn sm" data-x="set">ضبط</button></div>
-    <hr style="border:0;border-top:1px solid var(--border);margin:14px 0">
-    <label class="check"><input type="checkbox" name="off" ${s.offline ? 'checked' : ''}> <b>وضع بدون إنترنت</b></label>
-    <p class="muted small">يوقف كل اتصال يبدؤه السيرفر بالخارج: التحديثات التلقائية، وضبط الوقت من الإنترنت، والبحث عن تحديثات HOME ANAB. التحديث بعدها من فلاشة (لوحة التحكم ← عام).</p>
-    <hr style="border:0;border-top:1px solid var(--border);margin:14px 0">
-    <p class="muted small">${icon('shield')} لا يتصل الجهاز وحده بأي جهة خارجية إلا بما تشغّله هنا. متصفح التلفاز لا يتصل إلا بالسيرفر نفسه.</p>
-    <label class="check"><input type="checkbox" name="au" ${s.auto_updates ? 'checked' : ''}> <b>تحديثات الأمان التلقائية</b></label>
-    <p class="muted small">مرة كل يوم من خوادم ديبيان (تسد ثغرات النظام). لا تُرسل أي بيانات للعائلة. مطفأة افتراضياً.</p>
-    <label class="check"><input type="checkbox" name="wx" ${s.weather ? 'checked' : ''}> <b>الطقس على التلفاز</b></label>
-    <p class="muted small">كل نصف ساعة من Open-Meteo، ويُرسل إحداثيات مدينة المواقيت فقط (لا البيت). مطفأ افتراضياً.</p></div>`);
+    <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><input class="field" type="datetime-local" name="dt" style="max-width:260px"><button class="btn sm" data-x="set">ضبط</button></div></div>`);
   const pad = (x) => String(x).padStart(2, '0');
   const now = new Date();
   $('[name=dt]', c).value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const setTime = async (v) => { if (await guard(() => api.post('/api/admin/time', { datetime: v }))) { toast('تم ضبط الوقت', 'ok'); reload(); } };
   $('[data-x=mine]', c).onclick = () => { const n = new Date(); setTime(`${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())} ${pad(n.getHours())}:${pad(n.getMinutes())}:${pad(n.getSeconds())}`); };
   $('[data-x=set]', c).onclick = () => setTime($('[name=dt]', c).value);
+  return c;
+}
+
+// ------------------------------------------------------------------ وضع بدون إنترنت، والاتصالات التي يبدؤها الجهاز وحده (البند 57)
+function privacyCard(s, reload) {
+  const c = h(`<div class="card" style="max-width:640px;margin-top:14px"><h4>${icon('shield')} العمل بدون إنترنت</h4>
+    <label class="check"><input type="checkbox" name="off" ${s.offline ? 'checked' : ''}> <b>وضع بدون إنترنت</b></label>
+    <p class="muted small">يوقف كل اتصال يبدؤه السيرفر بالخارج: التحديثات التلقائية، وضبط الوقت من الإنترنت، والبحث عن تحديثات HOME ANAB. التحديث بعدها من فلاشة (لوحة التحكم ← النظام ← التحديث).</p>
+    <hr style="border:0;border-top:1px solid var(--border);margin:14px 0">
+    <p class="muted small">${icon('shield')} لا يتصل الجهاز وحده بأي جهة خارجية إلا بما تشغّله هنا. متصفح التلفاز لا يتصل إلا بالسيرفر نفسه.</p>
+    <label class="check"><input type="checkbox" name="au" ${s.auto_updates ? 'checked' : ''}> <b>تحديثات الأمان التلقائية</b></label>
+    <p class="muted small">مرة كل يوم من خوادم ديبيان (تسد ثغرات النظام). لا تُرسل أي بيانات للعائلة. مطفأة افتراضياً.</p>
+    <label class="check"><input type="checkbox" name="wx" ${s.weather ? 'checked' : ''}> <b>الطقس على التلفاز</b></label>
+    <p class="muted small">كل نصف ساعة من Open-Meteo، ويُرسل إحداثيات مدينة المواقيت فقط (لا البيت). مطفأ افتراضياً.</p></div>`);
   $('[name=off]', c).onchange = async (e) => {
     if (await guard(() => api.post('/api/admin/offline', { on: e.target.checked }))) { toast(e.target.checked ? 'وضع بدون إنترنت مفعّل' : 'تم إيقاف وضع بدون إنترنت', 'ok'); reload(); }
     else e.target.checked = !e.target.checked;
   };
-  // البند 57: الاتصالات التي يبدؤها الجهاز وحده (مطفأة افتراضياً)
   const sw = (name, url, onMsg, offMsg) => {
     $(`[name=${name}]`, c).onchange = async (e) => {
       if (await guard(() => api.post(url, { on: e.target.checked }))) toast(e.target.checked ? onMsg : offMsg, 'ok');

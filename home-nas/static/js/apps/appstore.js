@@ -172,7 +172,7 @@ services:
         <div><b translate="no">${esc(a.name)}</b><div class="muted small" translate="no">${esc(tr(a.summary))}</div></div></div>
       ${a.folders.map(f => `<label class="lbl" translate="no">${esc(tr(f.label))}${f.write ? '' : ` <span class="muted">(${({ fr: 'lecture seule', en: 'read only', tr: 'salt okunur', nl: 'alleen-lezen' })[I18N.lang] || 'قراءة فقط'})</span>`}</label>
         <select class="field" name="f_${f.key}">${usable.length ? usable.map(x => `<option value="${x.id}" ${inst && inst.folders[f.key] == x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('') : ''}</select>`).join('')}
-      ${a.folders.length && !usable.length ? '<p class="alert warn small">أنشئ مجلداً مشتركاً أولاً من «لوحة التحكم ← المجلدات المشتركة»، مثل «أفلام» أو «موسيقى».</p>' : ''}
+      ${a.folders.length && !usable.length ? '<p class="alert warn small">أنشئ مجلداً مشتركاً أولاً من «لوحة التحكم ← الملفات والمشاركة ← المجلدات المشتركة»، مثل «أفلام» أو «موسيقى».</p>' : ''}
       ${a.fixed_port ? '' : `<label class="lbl">المنفذ</label><input class="field" name="port" type="number" min="1024" max="65535" value="${inst ? inst.port : a.port}" dir="ltr">`}
       <label class="check"><input type="checkbox" name="show_all" ${!inst || inst.show_all ? 'checked' : ''}> إظهار أيقونة التطبيق لكل المستخدمين</label>
       <p class="muted small" translate="no">💡 ${esc(tr(a.notes))}</p></div>`);
