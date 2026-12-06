@@ -229,6 +229,15 @@ def join_plan(d: dict, system: dict, arrays: list | None = None) -> list[dict]:
     return opts
 
 
+def join_trial() -> bool:
+    """مفتاح «تجريبي» (مطفأ افتراضياً): خيارات الدمج بـ RAID تغيّر الإقلاع، فلا تظهر إلا بعد تفعيله من «التخزين ← متقدم»."""
+    return get_setting("disk_join_trial", "0") == "1"
+
+
+def visible_plan(plan: list[dict]) -> list[dict]:
+    return plan if join_trial() else [o for o in plan if not o["op"].startswith("join-")]
+
+
 def new_disks(info: dict | None = None, arrays: list | None = None, all_: bool = False) -> list[dict]:
     """الأقراص الداخلية الجديدة مع خياراتها. بلا all_: بدون ما ضغط عليه المدير «لاحقاً»."""
     if arrays is None:
@@ -245,7 +254,7 @@ def new_disks(info: dict | None = None, arrays: list | None = None, all_: bool =
             continue
         out.append({"name": d["name"], "model": d.get("model") or "", "size": d.get("size") or 0, "serial": d.get("serial") or "",
                     "key": k, "rota": d.get("rota"), "tran": d.get("tran"), "later": k in later,
-                    "plan": join_plan(d, info["system"], arrays)})
+                    "plan": visible_plan(join_plan(d, info["system"], arrays))})
     return out
 
 
@@ -326,7 +335,17 @@ def api_storage():
             d["plan"] = fresh[d["name"]]["plan"]
     return jsonify(available=available(), disks=disks, arrays=arrays, volumes=_volumes(),
                    usage=usage_result(paths()), usage_running=_usage["running"], op=_op_status(),
-                   confirm_word=CONFIRM_WORD, ops=OP_LABEL, system=info["system"])
+                   confirm_word=CONFIRM_WORD, ops=OP_LABEL, system=info["system"], join_trial=join_trial())
+
+
+@bp.post("/api/admin/storage/join-trial")
+@admin_required
+def api_join_trial():
+    """البند 94: تفعيل/إيقاف خيارات الدمج بـ RAID (تجريبي)."""
+    on = bool(body().get("on"))
+    set_setting("disk_join_trial", "1" if on else "0")
+    log_action("إدارة التخزين", "دمج القرص الجديد بـ RAID (تجريبي): " + ("مفعّل" if on else "متوقف"))
+    return jsonify(ok=True, join_trial=on)
 
 
 @bp.get("/api/admin/storage/new-disks")
@@ -397,6 +416,8 @@ def api_storage_run():
         if not any(not a["healthy"] for a in raid_arrays()):
             abort(400, "لا توجد مرآة RAID متدهورة تحتاج استبدال قرص")
     if op.startswith("join-"):   # البند 94: الخيار مسموح لهذا القرص وهذا الجهاز؟ (الحجم، والتقسيم، وUSB)
+        if not join_trial():
+            abort(400, "الدمج بـ RAID تجريبي: فعّله أولاً من «التخزين ← متقدم»")
         from .health import raid_arrays
         info = _info_cache["v"] or disk_info()
         dd = next((x for x in info["disks"] if x["name"] == devs[0]), None)

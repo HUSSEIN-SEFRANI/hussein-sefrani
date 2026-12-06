@@ -550,6 +550,14 @@ const CP = {
     $$('[data-use]', dc).forEach((b) => (b.onclick = () => useDisk(b.dataset.use)));
     // البند 94: من نافذة «وُجد قرص جديد» في سطح المكتب
     if (window.hsefUseDisk && d.disks.some((k) => k.name === window.hsefUseDisk && k.role === 'new')) { const n = window.hsefUseDisk; window.hsefUseDisk = null; setTimeout(() => useDisk(n), 50); }
+    // ---- البند 94: مفتاح «تجريبي» لدمج قرص جديد بـ RAID (مطفأ افتراضياً لأنه يغيّر الإقلاع)
+    if (d.available) {
+      const jt = h(`<details class="card" style="margin-top:14px"><summary class="small muted">متقدم (تجريبي)</summary>
+        <label class="check" style="margin-top:10px"><input type="checkbox" name="jt" ${d.join_trial ? 'checked' : ''}> <b>دمج القرص الجديد مع القرص الحالي بـ RAID 1 أو RAID 0 (تجريبي)</b></label>
+        <p class="muted small" style="margin:4px 26px 0">يغيّر طريقة إقلاع الجهاز. فعّله على جهاز تجريبي فقط حتى تنجح التجربة.</p></details>`);
+      $('[name=jt]', jt).onchange = async (e) => { if (await guard(() => api.post('/api/admin/storage/join-trial', { on: e.target.checked }))) { sc.innerHTML = ''; CP.storage(sc, go); } };
+      p.appendChild(jt);
+    }
     // ---- المساحة
     p.appendChild(h(`<div class="card" style="margin-top:14px"><h4>${icon('chart')} المساحة</h4>${d.volumes.map((v) => { const pct = v.total ? 100 * v.used / v.total : 0;
       return `<div class="ov-vol"><div class="ov-row"><span translate="no">${esc(v.labels.join('، '))}</span><span class="muted small" dir="ltr" translate="no">${fmtSize(v.used)} / ${fmtSize(v.total)} · ${Math.round(pct)}%</span></div>${bar(pct)}</div>`; }).join('')}</div>`));

@@ -1255,5 +1255,8 @@ window.I18N_DICT = {
 "يمكنك الاختيار لاحقاً من لوحة التحكم ← التخزين.": ["You can choose later in Control Panel → Storage.", "Vous pouvez choisir plus tard dans Panneau de configuration → Stockage.", "Daha sonra Denetim Masası → Depolama'dan seçebilirsiniz.", "U kunt later kiezen in Configuratiescherm → Opslag."],
 "دمج مع القرص الحالي: RAID 1 (مرآة)": ["Join with current disk: RAID 1 (mirror)", "Fusion avec le disque actuel : RAID 1 (miroir)", "Mevcut diskle birleştirme: RAID 1 (ayna)", "Samenvoegen met huidige schijf: RAID 1 (spiegel)"],
 "دمج مع القرص الحالي: RAID 0 (جمع المساحة)": ["Join with current disk: RAID 0 (combined space)", "Fusion avec le disque actuel : RAID 0 (espace cumulé)", "Mevcut diskle birleştirme: RAID 0 (alan birleştirme)", "Samenvoegen met huidige schijf: RAID 0 (ruimte samenvoegen)"],
-"نعم، ادمج": ["Yes, join", "Oui, fusionner", "Evet, birleştir", "Ja, samenvoegen"]
+"نعم، ادمج": ["Yes, join", "Oui, fusionner", "Evet, birleştir", "Ja, samenvoegen"],
+"متقدم (تجريبي)": ["Advanced (experimental)", "Avancé (expérimental)", "Gelişmiş (deneysel)", "Geavanceerd (experimenteel)"],
+"دمج القرص الجديد مع القرص الحالي بـ RAID 1 أو RAID 0 (تجريبي)": ["Join a new disk with the current disk as RAID 1 or RAID 0 (experimental)", "Fusionner un nouveau disque avec le disque actuel en RAID 1 ou RAID 0 (expérimental)", "Yeni diski mevcut diskle RAID 1 veya RAID 0 olarak birleştir (deneysel)", "Nieuwe schijf samenvoegen met de huidige als RAID 1 of RAID 0 (experimenteel)"],
+"يغيّر طريقة إقلاع الجهاز. فعّله على جهاز تجريبي فقط حتى تنجح التجربة.": ["Changes how the device boots. Turn it on only on a test device until testing succeeds.", "Modifie le démarrage de l'appareil. À activer seulement sur un appareil de test.", "Cihazın açılışını değiştirir. Yalnızca test cihazında açın.", "Wijzigt hoe het apparaat opstart. Alleen inschakelen op een testapparaat."]
 };

@@ -40,6 +40,15 @@ c = app.test_client()
 with c.session_transaction() as s: s["uid"] = 1; s["pwv"] = db.execute("SELECT password_hash FROM users WHERE id=1").fetchone()[0][-12:]
 plan = lambda d: {o["op"]: o for o in d["plan"]}
 
+# ---- مفتاح «تجريبي» مطفأ افتراضياً: لا خيارات دمج، والتشغيل مرفوض
+r = c.get("/api/admin/storage/new-disks").get_json()
+p0 = [o["op"] for o in r["disks"][0]["plan"]]
+r0 = c.post("/api/admin/storage/run", json={"password": "pass1234", "confirm": "123", "op": "join-mirror", "devs": ["sdb"]})
+res.append(ok(p0 == ["add", "backup-disk"] and r0.status_code == 400 and "تجريبي" in r0.get_json()["error"],
+              f"«تجريبي» مطفأ: الخيارات {p0} والدمج مرفوض"))
+r = c.post("/api/admin/storage/join-trial", json={"on": True})
+res.append(ok(r.status_code == 200 and c.get("/api/admin/storage").get_json()["join_trial"], "تفعيل «تجريبي» من «التخزين ← متقدم»"))
+
 # ---- الاكتشاف
 info = disks()
 fresh = [d["name"] for d in info["disks"] if storage.is_fresh(d)]
@@ -203,7 +212,7 @@ res.append(ok(order(calls, "parted -s /dev/sda mklabel gpt", "mdadm --manage /de
 # ---- الواجهة والترجمات
 js = (APP / "static/js/apps/system.js").read_text(encoding="utf-8")
 dk = (APP / "static/js/desktop.js").read_text(encoding="utf-8")
-res.append(ok(all(x in js for x in ("join-mirror", "join-stripe", "op-stripe", "data-x=\"backup\"", "hsefUseDisk", "المساحة بعد الدمج")),
+res.append(ok(all(x in js for x in ("join-mirror", "join-stripe", "op-stripe", "data-x=\"backup\"", "hsefUseDisk", "المساحة بعد الدمج", "join-trial")),
               "نافذة «التخزين»: RAID 1 وRAID 0 مع الشرح والتحذير الأحمر ورابط النسخ الاحتياطي والحجم الناتج"))
 res.append(ok("/api/admin/storage/new-disks" in dk and "/new-disks/later" in dk and "اختر الآن" in dk, "نافذة سطح المكتب للمدير: «اختر الآن» و«لاحقاً»"))
 dd = (APP / "static/js/i18n-dict.js").read_text(encoding="utf-8")
