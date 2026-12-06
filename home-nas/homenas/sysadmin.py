@@ -153,13 +153,19 @@ def api_net_set():
         abort(400, "منفذ غير صحيح")
     extra = [port] if port else []
     if d.get("mode") == "dhcp":
-        helper("net-set", "dhcp", *extra)
+        # البند 91: «تلقائي» مع DNS يدوي (مثل 1.1.1.1)، أو DNS من الراوتر
+        dns = ",".join(x.strip() for x in str(d.get("dns") or "").split(",") if IP.match(x.strip())) if d.get("dns_mode") == "manual" else ""
+        if d.get("dns_mode") == "manual" and not (dns and port):
+            abort(400, "اكتب عنوان DNS صحيحاً، مثل 1.1.1.1")
+        helper("net-set", "dhcp", *extra, *([dns] if dns else []))
     else:
         ip, gw = str(d.get("ip", "")).strip(), str(d.get("gateway", "")).strip()
         prefix = str(d.get("prefix") or "24").strip()
         dns = ",".join(x.strip() for x in str(d.get("dns") or "").split(",") if IP.match(x.strip()))
         if not (IP.match(ip) and IP.match(gw) and prefix.isdigit()):
             abort(400, "تحقق من العنوان والبوابة")
+        if d.get("dns_mode") == "router":   # البند 91: الراوتر نفسه هو DNS
+            dns = gw
         helper("net-set", "static", ip, prefix, gw, dns or gw, *extra)
     log_action("تغيير إعدادات الشبكة", " ".join(x for x in (d.get("mode", "static"), port) if x))
     return jsonify(ok=True)

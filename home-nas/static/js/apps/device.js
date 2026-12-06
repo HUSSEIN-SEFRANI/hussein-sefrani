@@ -193,6 +193,8 @@ function netCard(n, reload) {
       <b>العنوان الجديد يعمل؟</b> اضغط «تأكيد» خلال 3 دقائق، وإلا يعود الإعداد القديم تلقائياً.
       ${pendURL ? `<div style="margin-top:6px">العنوان الجديد: <a class="ltr" href="${esc(pendURL)}">${esc(pendURL)}</a></div>` : ''}
       <div style="margin-top:8px"><button class="btn primary sm" data-x="confirm">${icon('check')} تأكيد العنوان</button></div></div>` : ''}
+    ${n.resolv && n.resolv.servers ? `<p class="small np-resolv">DNS المستعمل الآن: <b class="ltr">${esc(n.resolv.servers.join(', ') || '—')}</b>
+      <span class="muted">${n.resolv.by === 'dhcpcd' ? '(من الراوتر)' : n.resolv.by === 'homeanab' ? '(من HOME ANAB)' : ''}</span></p>` : ''}
     <div class="np-list"></div>
     <p class="muted small">${icon('info')} الطريقة الأفضل: <b>حجز العنوان في الراوتر</b> (DHCP Reservation) لعنوان MAC الظاهر هنا، وتبقى الطريقة هنا «تلقائي». العنوان الثابت هنا يفيد إن لم يكن في الراوتر هذا الخيار.</p></div>`);
   const conf = $('[data-x=confirm]', c);
@@ -215,7 +217,7 @@ function portBox(p, n) {
       ${row('العنوان', p.ip ? `<span class="ltr">${esc(p.ip)}</span>` : '<span class="badge warn">بلا عنوان</span>')}
       ${row('القناع', p.ip ? `<span class="ltr">${esc(p.mask || maskOf(p.prefix))}</span>` : '')}
       ${row('البوابة (الراوتر)', p.gateway ? `<span class="ltr">${esc(p.gateway)}</span>` : '')}
-      ${row('DNS', (p.dns || []).length ? `<span class="ltr">${esc(p.dns.join(', '))}</span>` : '')}
+      ${row('DNS', (p.dns || []).length ? `<span class="ltr">${esc(p.dns.join(', '))}</span> <span class="muted">${p.dns_mode === 'manual' ? '(يدوي)' : '(من الراوتر)'}</span>` : '')}
       ${row('MAC', p.mac ? `<span class="ltr">${esc(p.mac)}</span>` : '')}
       ${wifi ? row('الإشارة', signalText(p.signal)) : ''}
     </table>
@@ -227,7 +229,13 @@ function portBox(p, n) {
         <label>العنوان<input class="field" name="ip" dir="ltr" placeholder="192.168.1.50"></label>
         <label>البادئة (24 = 255.255.255.0)<input class="field" name="prefix" dir="ltr" value="24"></label>
         <label>البوابة (الراوتر)<input class="field" name="gateway" dir="ltr"></label>
-        <label>DNS (اختياري)<input class="field" name="dns" dir="ltr"></label>
+      </div>
+      <div class="np-dns" style="margin:8px 0">
+        <b class="small">DNS (ترجمة الأسماء)</b>
+        <label class="check"><input type="radio" name="d-${esc(p.iface)}" value="router"> من الراوتر</label>
+        <label class="check"><input type="radio" name="d-${esc(p.iface)}" value="manual"> يدوي</label>
+        <input class="field dnsf" name="dns" dir="ltr" placeholder="1.1.1.1, 8.8.8.8" style="max-width:260px">
+        <p class="muted small" style="margin:4px 0 0">إن لم تعمل الأسماء (والشبكة تعمل) اختر «يدوي» واكتب 1.1.1.1.</p>
       </div>
       <p class="muted small">اختر عنواناً خارج نطاق التوزيع التلقائي في الراوتر (مثل .50 أو .200).
         ${here ? '<b>أنت متصل عبر هذا المنفذ:</b> بعد الحفظ تنقطع الصفحة لحظات؛ افتح العنوان الجديد واضغط «تأكيد» خلال 3 دقائق.' : 'بعد الحفظ اضغط «تأكيد» خلال 3 دقائق، وإلا يعود الإعداد القديم.'}
@@ -237,14 +245,20 @@ function portBox(p, n) {
   if (p.supported === false) return b;
   const f = (k) => $(`[name=${k}]`, b);
   f('ip').value = p.ip || ''; f('prefix').value = p.prefix || 24; f('gateway').value = p.gateway || n.gateway || ''; f('dns').value = (p.dns || []).join(', ');
-  const radios = $$('input[type=radio]', b);
+  const radios = $$(`input[name="m-${CSS.escape(p.iface)}"]`, b);
+  const dradios = $$(`input[name="d-${CSS.escape(p.iface)}"]`, b);
+  const dmode = () => dradios.find(r => r.checked)?.value || 'router';
+  dradios.forEach(r => { r.checked = r.value === (p.dns_mode || 'router'); r.onchange = sync; });
+  if (p.dns_mode !== 'manual') f('dns').value = '';
   const mode = () => radios.find(r => r.checked)?.value || 'dhcp';
   radios.forEach(r => { r.checked = r.value === (p.mode || 'dhcp'); r.onchange = sync; });
-  function sync() { $('.st', b).style.display = mode() === 'static' ? '' : 'none'; }
+  function sync() { $('.st', b).style.display = mode() === 'static' ? '' : 'none'; $('.dnsf', b).style.display = dmode() === 'manual' ? '' : 'none'; }
   sync();
   $('[data-x=save]', b).onclick = async () => {
     const m = mode();
-    const data = { iface: p.iface, mode: m, ip: f('ip').value.trim(), prefix: f('prefix').value.trim(), gateway: f('gateway').value.trim(), dns: f('dns').value };
+    const data = { iface: p.iface, mode: m, ip: f('ip').value.trim(), prefix: f('prefix').value.trim(), gateway: f('gateway').value.trim(),
+      dns_mode: dmode(), dns: dmode() === 'manual' ? f('dns').value : '' };
+    if (data.dns_mode === 'manual' && !/\d+\.\d+\.\d+\.\d+/.test(data.dns)) { toast('اكتب عنوان DNS، مثل 1.1.1.1', 'err'); return; }
     const target = m === 'static' ? data.ip : null;
     const url = target ? `http://${target}${location.port ? ':' + location.port : ''}/` : '';
     const name = wifi ? 'الوايفاي' : 'الكابل';
