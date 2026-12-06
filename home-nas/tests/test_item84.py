@@ -21,7 +21,7 @@ res.append(ok(b"Cairo" in data, "الخط Cairo مضمّن في الـPDF"))
 html = src.read_text(encoding="utf-8") if src.exists() else ""
 res.append(ok('dir="rtl"' in html and 'lang="ar"' in html, "المصدر HTML عربي RTL"))
 need = ["التنصيب", "أول تشغيل", "إضافة قبضة", "Battletron", "RTL8821CU", "MT7601U", "TP-Link UB500",
-        "AIC8800", "Archer T2U", "تحديث النظام", "✔ التحديث موقّع", "latest.json", "hsef-app-", "تقرير للدعم",
+        "AIC8800", "Archer T2U", "النظام ← التحديث", "✔ التحديث موقّع", "latest.json", "hsef-app-", "تقرير للدعم",
         "الكابل أفضل من الوايفاي", "للتواصل:", "releases/latest"]
 miss = [w for w in need if w not in html]
 res.append(ok(not miss, "الأقسام الستة كلها في الدليل" + (f" (ناقص: {miss})" if miss else "")))

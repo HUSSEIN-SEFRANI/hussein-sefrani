@@ -162,44 +162,61 @@ function logTable(rows) {
 }
 
 // --------------------------------------------------------------------- لوحة التحكم
-// البند 29 (v1.9.9): قائمة واحدة بترتيب صاحب المشروع (بلا مجموعات). القسم الذي فيه tabs يعرض أجزاءه تبويبات في أعلى الصفحة،
-// وأسماء الأجزاء القديمة (folders، photos، network) تبقى تعمل في openApp('control', { section }) فتفتح القسم على تبويبها.
-// keys: كلمات إضافية للبحث
-const SECTIONS = [
-  { id: 'overview', label: 'نظرة عامة', icon: 'grid', admin: true, keys: 'الحالة ملخص تنبيهات' },
-  { id: 'general', label: 'عام', icon: 'sliders', admin: true, keys: 'المنطقة الزمنية تحديث إصدار بدون إنترنت دليل الاستخدام' },
-  { id: 'account', label: 'حسابي', icon: 'user', keys: 'كلمة المرور الخلفية الصورة اللغة خروج' },
-  { id: 'users', label: 'المستخدمون', icon: 'users', admin: true, keys: 'حساب مستخدم جديد صلاحيات أطفال' },
-  { id: 'files', label: 'الملفات والصور', icon: 'image', tabs: [
-    { id: 'folders', label: 'المجلدات المشتركة', admin: true, keys: 'مشاركة صلاحيات الألعاب التعليم' },
-    { id: 'photos', label: 'إعدادات الصور', admin: true, keys: 'الوجوه الأشخاص تمييز فهرسة' }] },
-  { id: 'phone', label: 'ربط الآيفون والأندرويد', icon: 'phone', keys: 'هاتف صور آيفون أندرويد اندرويد سامسونج مزامنة' },
-  { id: 'backup', label: 'النسخ الاحتياطي', icon: 'save', admin: true, keys: 'قرص خارجي نسخة استعادة استرجاع يومي أسبوعي شهري usb فلاشة' },
-  { id: 'tv', label: 'وضع التلفاز', icon: 'video', admin: true, keys: 'شاشة مربعات ألعاب تعليم أذان مواقيت الصلاة خلفية شاشة التوقف' },
-  // البند 91: «اسم الجهاز على الشبكة» صار تبويباً في «الشبكة والأجهزة» (للمدير). المستخدم العادي يرى «قرص الشبكة» وحده (user: للمستخدم العادي فقط)
-  { id: 'network', label: 'قرص الشبكة والتلفاز الذكي', icon: 'wifi', user: true, keys: 'SMB DLNA ويندوز سامبا ماك قرص الشبكة التلفاز الذكي' },
-  { id: 'remote', label: 'من خارج المنزل', icon: 'shield', admin: true, keys: 'إنترنت وصول بعيد tailscale البيت' },
-  { id: 'support', label: 'مساعدة عن بُعد', icon: 'phone', admin: true, keys: 'دعم مساعدة عن بعد صديق مشكلة رمز مفتاح tailscale' },
-  { id: 'activation', label: 'التفعيل', icon: 'key', admin: true, keys: 'كود رقم الجهاز تجربة' },
-  { id: 'transfer', label: 'التصدير والاستيراد وإعادة الضبط', icon: 'refresh', admin: true, keys: 'تصدير استيراد نقل جهاز جديد ملف anab إعادة ضبط المصنع مسح بداية جديدة' },
-  // البند 91: «معلومات الجهاز» (كانت «المعالج») بتبويبات، و«إدارة التخزين» صارت تبويباً فيها (الروابط القديمة cpu وstorage تعمل)
-  { id: 'devinfo', label: 'معلومات الجهاز', icon: 'cpu', admin: true, tabs: [
+// البند 93: 12 قسماً في 4 مجموعات (group)، ولكل قسم لون ثابت لمربع أيقونته (color). الأقسام الكبيرة تبويبات (tabs).
+// كل الأسماء القديمة تبقى تعمل في openApp('control', { section }) و/?app=control&section=…: اسم التبويب يفتح قسمه (TAB_PARENT)،
+// وأسماء الأقسام القديمة التي لم تعد موجودة في OLD_SECTIONS. keys: كلمات إضافية للبحث.
+// admin: للمدير فقط. غير المدير يرى: حسابي، وقرص الشبكة، وربط الهاتف.
+export const SECTION_GROUPS = [['', 'overview'], ['الجهاز', 'system net storage hw'], ['العائلة', 'tv people share backup'], ['المزيد', 'security addons support']];
+export const SECTIONS = [
+  { id: 'overview', label: 'نظرة عامة', icon: 'grid', color: 'var(--accent)', admin: true, keys: 'الحالة ملخص تنبيهات فحص الجاهزية' },
+  { id: 'system', label: 'النظام', icon: 'monitor', color: '#64748b', admin: true, tabs: [
+    { id: 'general', label: 'حول الجهاز', admin: true, keys: 'عام إصدار معلومات مجلد البيانات المنفذ دليل الاستخدام' },
+    { id: 'hostname', label: 'اسم الجهاز', admin: true, keys: 'hsef local اسم الشبكة اسم السيرفر اسم الجهاز ويندوز netbios جهازين' },
+    { id: 'update', label: 'التحديث', admin: true, keys: 'تحديث النظام إصدار جديد فلاشة توقيع موقّع الرجوع' },
+    { id: 'activation', label: 'التفعيل', admin: true, keys: 'كود رقم الجهاز تجربة المتجر شراء' },
+    { id: 'time', label: 'الوقت والتشغيل', admin: true, keys: 'الوقت الساعة التاريخ المنطقة الزمنية إعادة التشغيل إيقاف التشغيل إطفاء' }] },
+  { id: 'net', label: 'الشبكة', icon: 'wifi', color: '#2563eb', admin: true, tabs: [
+    { id: 'netaddr', label: 'الاتصال', admin: true, keys: 'IP عنوان ثابت كابل وايفاي wifi DHCP راوتر DNS خصائص الشبكة' },
+    { id: 'cable', label: 'فحص الكابل', admin: true, keys: 'كابل ينقطع انقطاع سرعة المنفذ EEE' },
+    { id: 'remote', label: 'من خارج المنزل', admin: true, keys: 'إنترنت وصول بعيد tailscale البيت' }] },
+  { id: 'storage', label: 'التخزين', icon: 'hdd', color: '#f59e0b', admin: true, keys: 'إدارة التخزين قرص اقراص هارد RAID مرآة مساحة ممتلئ SMART صحة حرارة سلة المحذوفات' },
+  { id: 'hw', label: 'الأجهزة والملحقات', icon: 'gamepad', color: '#ea580c', admin: true, tabs: [
+    { id: 'bt', label: 'البلوتوث والقبضات', admin: true, keys: 'بلوتوث قبضة يد تحكم سماعة بلايستيشن ريموت' },
+    { id: 'hwdiag', label: 'التعريفات والتشخيص', admin: true, keys: 'تشخيص الأجهزة تعريفات عتاد صوت قطعة usb وايفاي سرعة الإقلاع' },
     { id: 'cpu', label: 'المعالج', admin: true, keys: 'معالج حرارة ساخن مروحة بطء استهلاك intel amd' },
     { id: 'ram', label: 'الرام', admin: true, keys: 'رام رامات ذاكرة RAM DDR4 DDR5 شريحة منفذ' },
-    { id: 'storage', label: 'إدارة التخزين', admin: true, keys: 'قرص اقراص هارد RAID مرآة مساحة ممتلئ SMART صحة حرارة سلة' },
     { id: 'board', label: 'الجهاز واللوحة الأم', admin: true, keys: 'موديل الشركة اللوحة الأم BIOS نواة النظام مدة التشغيل' }] },
-  { id: 'device', label: 'الشبكة والأجهزة', icon: 'server', admin: true, tabs: [
-    { id: 'hostname', label: 'اسم الجهاز على الشبكة', admin: true, keys: 'hsef local اسم الشبكة اسم السيرفر اسم الجهاز ويندوز netbios جهازين SMB DLNA سامبا قرص الشبكة التلفاز الذكي' },
-    { id: 'netaddr', label: 'عنوان السيرفر في الشبكة', admin: true, keys: 'IP عنوان ثابت كابل وايفاي wifi DHCP راوتر فحص الكابل الوقت بدون إنترنت' },
-    { id: 'bt', label: 'البلوتوث ويد الألعاب', admin: true, keys: 'بلوتوث قبضة يد تحكم سماعة بلايستيشن' },
-    { id: 'hwdiag', label: 'تشخيص الأجهزة', admin: true, keys: 'تعريفات عتاد صوت قطعة usb سرعة الإقلاع' }] },
-  { id: 'addons', label: 'الإضافات', icon: 'store', admin: true, keys: 'إضافة اضافة تطبيق جانبي zip واتساب واتس' },
-  { id: 'logs', label: 'سجل النشاط', icon: 'clock', admin: true, keys: 'سجل من فعل ماذا تقرير للدعم تصدير مشكلة' },
+  { id: 'tv', label: 'التلفاز والشاشة والصوت', icon: 'tv', color: '#db2777', admin: true, keys: 'وضع التلفاز شاشة صوت مربعات ألعاب تعليم أذان مواقيت الصلاة خلفية شاشة التوقف' },
+  { id: 'people', label: 'المستخدمون', icon: 'users', color: '#16a34a', tabs: [
+    { id: 'users', label: 'المستخدمون', admin: true, keys: 'حساب مستخدم جديد صلاحيات أطفال' },
+    { id: 'account', label: 'حسابي', keys: 'كلمة المرور الخلفية الصورة اللغة خروج اللون الوضع الداكن الفاتح سمة أزرق أحمر أخضر' }] },
+  { id: 'security', label: 'الأمان والخصوصية', icon: 'lock', color: '#dc2626', admin: true, tabs: [
+    { id: 'privacy', label: 'العمل بدون إنترنت', admin: true, keys: 'بدون إنترنت تحديثات الأمان التلقائية الطقس خصوصية اتصال خارجي' },
+    { id: 'emergency', label: 'مفتاح الأمان للطوارئ', admin: true, keys: 'مفتاح الأمان طوارئ توقيع' }] },
+  { id: 'share', label: 'الملفات والمشاركة', icon: 'folder', color: '#0ea5e9', tabs: [
+    { id: 'folders', label: 'المجلدات المشتركة', admin: true, keys: 'مشاركة صلاحيات الألعاب التعليم' },
+    { id: 'photos', label: 'الصور والوجوه', admin: true, keys: 'إعدادات الصور الوجوه الأشخاص تمييز فهرسة' },
+    { id: 'network', label: 'قرص الشبكة والتلفاز الذكي', keys: 'SMB DLNA ويندوز سامبا ماك قرص الشبكة التلفاز الذكي' }] },
+  { id: 'addons', label: 'التطبيقات', icon: 'layers', color: '#9333ea', admin: true, keys: 'الإضافات إضافة اضافة تطبيق جانبي zip واتساب واتس مركز التطبيقات' },
+  { id: 'backup', label: 'النسخ الاحتياطي', icon: 'save', color: '#0d9488', tabs: [
+    { id: 'backup', label: 'النسخ الاحتياطي', admin: true, keys: 'قرص خارجي نسخة استعادة استرجاع يومي أسبوعي شهري usb فلاشة' },
+    { id: 'phone', label: 'ربط الهاتف', keys: 'ربط الآيفون والأندرويد هاتف صور آيفون أندرويد اندرويد سامسونج مزامنة' },
+    { id: 'transfer', label: 'النقل وإعادة الضبط', admin: true, keys: 'التصدير والاستيراد تصدير استيراد نقل جهاز جديد ملف anab إعادة ضبط المصنع مسح بداية جديدة' }] },
+  { id: 'support', label: 'الدعم', icon: 'help', color: '#0891b2', admin: true, tabs: [
+    { id: 'support', label: 'مساعدة عن بُعد', admin: true, keys: 'دعم مساعدة عن بعد صديق مشكلة رمز مفتاح tailscale' },
+    { id: 'logs', label: 'سجل النشاط', admin: true, keys: 'سجل من فعل ماذا تقرير للدعم تصدير مشكلة' },
+    { id: 'guide', label: 'دليل الاستخدام', admin: true, keys: 'دليل الاستخدام pdf طباعة شرح' }] },
 ];
 // القسم الأب لكل تبويب (لفتح الروابط القديمة على التبويب الصحيح)
-const TAB_PARENT = Object.fromEntries(SECTIONS.flatMap((s) => (s.tabs || []).map((t) => [t.id, s.id])));
-// البند 91: للمدير «قرص الشبكة» داخل تبويب «اسم الجهاز على الشبكة»
-const TAB_ALIAS = { network: 'hostname' };
+export const TAB_PARENT = Object.fromEntries(SECTIONS.flatMap((s) => (s.tabs || []).map((t) => [t.id, s.id])));
+// أسماء أقسام قديمة لم تعد موجودة ← التبويب الذي يحل محلها (قبل البند 93 وفي البند 91)
+export const OLD_SECTIONS = { device: 'netaddr', devinfo: 'cpu', files: 'folders' };
+// القسم والتبويب لاسم قديم أو جديد (للاختبار وللروابط)
+export function resolveSection(id) {
+  const t = OLD_SECTIONS[id] || id;
+  const sec = TAB_PARENT[t] || t;
+  return SECTIONS.some((s) => s.id === sec) ? [sec, TAB_PARENT[t] ? t : null] : [null, null];
+}
 
 // رموز QR محلية (بدون إنترنت): تُحمَّل عند الحاجة فقط
 let qrReady = null;
@@ -258,46 +275,62 @@ function activationSection(sc) {
 }
 
 registerApp({
-  id: 'control', title: 'لوحة التحكم', icon: 'sliders', color: 'linear-gradient(135deg,#536976,#292e49)', width: 980, height: 640,
+  id: 'control', title: 'لوحة التحكم', icon: 'sliders', color: 'linear-gradient(135deg,#536976,#292e49)', width: 1080, height: 700,
   open(win, opts) {
-    win.body.innerHTML = `<div class="app"><aside class="app-side"></aside><section class="app-main">
+    win.body.innerHTML = `<div class="app cp"><aside class="app-side"></aside><section class="app-main">
       <div class="toolbar side-toggle-bar" style="display:none"><button class="btn ghost icon side-toggle">${icon('menu')}</button><strong class="st"></strong></div>
       <div class="scroll"></div></section></div>`;
     const side = $('.app-side', win.body), sc = $('.scroll', win.body);
     $('.side-toggle', win.body).onclick = () => side.classList.toggle('open');
     if (matchMedia('(max-width:760px)').matches) $('.side-toggle-bar', win.body).style.display = '';
     // للمستخدم العادي: الأقسام والتبويبات المسموحة فقط (القسم الذي لم يبق فيه تبويب يختفي)
-    const ok = (x) => (!x.admin || ME.is_admin) && !(x.user && ME.is_admin);
-    const mine = SECTIONS.filter(ok).map((s) => (s.tabs ? { ...s, tabs: s.tabs.filter(ok) } : s)).filter((s) => !s.tabs || s.tabs.length);
+    const ok = (x) => !x.admin || ME.is_admin;
+    const mine = SECTIONS.filter((s) => s.tabs ? true : ok(s)).map((s) => (s.tabs ? { ...s, tabs: s.tabs.filter(ok) } : s)).filter((s) => !s.tabs || s.tabs.length)
+      // قسم بقي فيه تبويب واحد من عدة (غير المدير): يأخذ اسم التبويب (حسابي، قرص الشبكة، ربط الهاتف)
+      .map((s) => (s.tabs && s.tabs.length === 1 && SECTIONS.find((x) => x.id === s.id).tabs.length > 1 ? { ...s, label: s.tabs[0].label } : s));
     const show = (id) => {
-      if (!mine.some((x) => x.id === id) && TAB_ALIAS[id]) id = TAB_ALIAS[id];
+      id = OLD_SECTIONS[id] || id;
       const s = mine.find(x => x.id === (TAB_PARENT[id] || id)) || mine[0];
       $$('.side-item', side).forEach(b => b.classList.toggle('active', b.dataset.s === s.id));
       $('.st', win.body).textContent = s.label; side.classList.remove('open');
       sc.innerHTML = ''; sc.scrollTop = 0;
-      if (!s.tabs) { CP[s.id](sc, show); return; }
-      // قسم بتبويبات: شريط في الأعلى، والجزء المختار تحته
+      sc.classList.remove('cp-in'); void sc.offsetWidth; sc.classList.add('cp-in');   // حركة خفيفة عند فتح قسم
+      sc.dataset.s = s.id;
+      const head = h(`<div class="cp-head"><span class="cp-ic" style="background:${s.color}">${icon(s.icon)}</span><h1>${esc(s.label)}</h1></div>`);
+      if (!s.tabs) {
+        if (s.id === 'overview') { CP.overview(sc, show); return; }   // الشريط العلوي يحل محل العنوان
+        const body = h('<div></div>'); sc.append(head, body); CP[s.id](body, show); return;
+      }
+      // قسم بتبويبات: عنوان القسم وشريط في الأعلى، والجزء المختار تحته
       const tab = s.tabs.find((t) => t.id === id) || s.tabs[0];
       const bar = h(`<div class="cp-tabs" role="tablist">${s.tabs.map((t) => `<button role="tab" class="${t.id === tab.id ? 'on' : ''}" data-t="${t.id}">${esc(t.label)}</button>`).join('')}</div>`);
       const body = h('<div></div>');
-      sc.appendChild(bar); sc.appendChild(body);
+      sc.appendChild(head); if (s.tabs.length > 1) sc.appendChild(bar); sc.appendChild(body);
+      body.dataset.t = tab.id;
       $$('[data-t]', bar).forEach((b) => (b.onclick = () => {
         $$('[data-t]', bar).forEach((x) => x.classList.toggle('on', x === b));
-        body.innerHTML = ''; CP[b.dataset.t](body, show);
+        body.innerHTML = ''; body.dataset.t = b.dataset.t; CP[b.dataset.t](body, show);
       }));
       CP[tab.id](body, show);
     };
-    // مربع البحث: يُظهر الأقسام التي في اسمها أو كلماتها ما كُتب، و Enter يفتح أولها
+    // الشعار، ثم مربع البحث: يُظهر الأقسام التي في اسمها أو كلماتها ما كُتب، و Enter يفتح أولها
+    side.appendChild(h(`<div class="cp-brand"><img src="/static/img/grape.svg" alt=""><div><b>لوحة التحكم</b><small translate="no">HOME ANAB</small></div></div>`));
     const search = h(`<div class="side-search"><input class="field" type="search" placeholder="بحث في الإعدادات…" aria-label="بحث في الإعدادات"></div>`);
     side.appendChild(search);
     const norm = (t) => String(t).toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
     const words = (s) => [s.label, s.keys || '', ...(s.tabs || []).map((t) => `${t.label} ${t.keys || ''}`)].join(' ');
-    const item = (s) => { const b = h(`<button class="side-item" data-s="${s.id}" data-q="${esc(norm(words(s)))}">${icon(s.icon)}<span>${s.label}</span></button>`); b.onclick = () => show(s.id); return b; };
-    for (const s of mine) side.appendChild(item(s));
+    const item = (s) => { const b = h(`<button class="side-item" data-s="${s.id}" data-q="${esc(norm(words(s)))}"><span class="cp-ic" style="background:${s.color}">${icon(s.icon)}</span><span>${s.label}</span></button>`); b.onclick = () => show(s.id); return b; };
+    for (const [g, ids] of SECTION_GROUPS) {
+      const list = ids.split(' ').map((id) => mine.find((s) => s.id === id)).filter(Boolean);
+      if (!list.length) continue;
+      if (g) side.appendChild(h(`<div class="side-group">${esc(g)}</div>`));
+      list.forEach((s) => side.appendChild(item(s)));
+    }
     const inp = $('input', search);
     inp.oninput = () => {
       const q = norm(inp.value.trim());
       $$('.side-item', side).forEach(b => b.hidden = !!q && !b.dataset.q.includes(q));
+      $$('.side-group', side).forEach(g => g.hidden = !!q);
     };
     inp.onkeydown = (e) => { if (e.key === 'Enter') { const b = $$('.side-item', side).find(x => !x.hidden); if (b) { show(b.dataset.s); inp.value = ''; inp.oninput(); } } };
     win.reopen = (o) => o.section && show(o.section);
@@ -324,8 +357,8 @@ function ioHtml(d, n = 8) {
 // ------------------------------------------------------------------ البند 82: فحص الجاهزية
 // لا اتصال خارجي إلا عند ضغط «افحص الآن». بعد التنصيب الأول (لم يُفحص بعد) تظهر دعوة واحدة.
 const READY_ICON = { ok: '✅', warn: '⚠️', bad: '❌', none: '▫️' };
-const READY_GO = { net: 'netaddr', dns: 'netaddr', internet: 'netaddr', clock: 'netaddr', offline: 'netaddr', wifi: 'netaddr', bt: 'bt',
-  hw: 'hwdiag', pads: 'bt', audio: 'tv', update: 'general', disks: 'storage', backup: 'backup', activation: 'activation' };
+const READY_GO = { net: 'netaddr', dns: 'netaddr', internet: 'netaddr', clock: 'time', offline: 'privacy', wifi: 'netaddr', bt: 'bt',
+  hw: 'hwdiag', pads: 'bt', audio: 'tv', update: 'update', disks: 'storage', backup: 'backup', activation: 'activation' };
 const readyText = (d) => `فحص الجاهزية · HOME ANAB · ${d.t.replace('T', ' ')}\n`
   + d.rows.map((r) => `${READY_ICON[r.state]} ${r.label}: ${r.text}${r.fix ? ` ← ${r.fix}` : ''}`).join('\n');
 function readyCard(go) {
@@ -365,69 +398,185 @@ function readyCard(go) {
   return c;
 }
 
+// البند 93: لون الواجهة والوضع لكل مستخدم. يُطبَّق فوراً على <html> ويُحفظ في السيرفر (desktop.html يكتبه قبل الرسم)
+export const THEME_COLORS = [['grape', 'عنب', '#7c3aed'], ['blue', 'أزرق', '#2563eb'], ['red', 'أحمر', '#be123c'], ['green', 'أخضر', '#15803d']];
+export const THEME_MODES = [['auto', 'تلقائي'], ['light', 'فاتح'], ['dark', 'داكن']];
+function themeCard() {
+  const t = ME.theme || { color: 'grape', mode: 'auto' };
+  const c = h(`<div class="card theme-card" style="max-width:640px;margin-top:14px"><h4>${icon('image')} لون الواجهة والوضع</h4>
+    <label class="lbl">اللون</label><div class="theme-colors">${THEME_COLORS.map(([id, label, hex]) =>
+      `<button class="${t.color === id ? 'on' : ''}" data-color="${id}" aria-label="${label}"><i style="background:${hex}"></i>${label}</button>`).join('')}</div>
+    <label class="lbl">الوضع</label><div class="seg theme-modes">${THEME_MODES.map(([id, label]) =>
+      `<button class="${t.mode === id ? 'on' : ''}" data-mode="${id}">${label}</button>`).join('')}</div>
+    <p class="muted small" style="margin:8px 0 0">«تلقائي» يتبع إعداد الجهاز (نهاراً فاتح وليلاً داكن إن كان الجهاز هكذا). لكل فرد لونه ووضعه.</p></div>`);
+  const save = async (patch) => {
+    const html = document.documentElement;
+    if (patch.color) html.dataset.color = patch.color;
+    if (patch.mode) html.dataset.mode = patch.mode;
+    const r = await guard(() => api.post('/api/me/theme', patch));
+    if (r) ME.theme = r.theme;
+  };
+  $$('[data-color]', c).forEach((b) => (b.onclick = () => { $$('[data-color]', c).forEach((x) => x.classList.toggle('on', x === b)); save({ color: b.dataset.color }); }));
+  $$('[data-mode]', c).forEach((b) => (b.onclick = () => { $$('[data-mode]', c).forEach((x) => x.classList.toggle('on', x === b)); save({ mode: b.dataset.mode }); }));
+  return c;
+}
+
+// «منذ 3 ساعات» (للشارات في «نظرة عامة»)
+function agoText(t) {
+  const d = new Date(t), sec = (Date.now() - d.getTime()) / 1000;
+  if (!isFinite(sec)) return '—';
+  if (sec < 90) return 'الآن';
+  if (sec < 3600) return `منذ ${Math.round(sec / 60)} دقيقة`;
+  if (sec < 86400) return `منذ ${Math.round(sec / 3600)} ساعة`;
+  return `منذ ${Math.round(sec / 86400)} يوم`;
+}
+
+// بطاقات تعمل على جهاز HOME ANAB المخصص فقط (المثبّت من ISO)
+async function applianceOnly(p, make) {
+  const s = await api.get('/api/admin/settings').catch(() => null);
+  p.appendChild(s && s.appliance ? make() : h(`<div class="card">${icon('info')} هذه الإعدادات متاحة على جهاز HOME ANAB المخصص (المثبّت من ملف ISO).</div>`));
+}
+
+// إعادة التشغيل أو الإيقاف بعد تأكيد (من «الوقت والتشغيل» ومن أزرار «نظرة عامة»)
+async function powerAsk(action) {
+  const off = action === 'poweroff';
+  if (!await confirmBox(off ? 'إيقاف تشغيل جهاز السيرفر؟ لن يمكن الوصول إليه حتى تشغّله يدوياً.' : 'إعادة تشغيل جهاز السيرفر؟ سيعود خلال دقيقة أو دقيقتين.',
+    { ok: off ? 'إيقاف' : 'إعادة التشغيل', danger: off })) return;
+  if (await guard(() => api.post('/api/admin/power', { action }))) toast(off ? 'جارِ إيقاف التشغيل…' : 'جارِ إعادة التشغيل…', 'ok');
+}
+
 const CP = {
-  // نظرة عامة: حالة كل شيء بنظرة واحدة، وكل بطاقة تفتح قسمها
+  // البند 93: «نظرة عامة» الجديدة: شريط علوي بلون السمة (الاسم والإصدار والمدة والعنوان وشارات، ودائرة الحالة من آخر فحص جاهزية)،
+  // وأزرار سريعة، و4 بطاقات بدوائر، والتنبيهات، و«فحص الجاهزية» (البند 82)، و«مساحة كل فرد» (البند 67) و«آخر النشاطات».
+  // كله من الواجهات الموجودة: لا اتصال خارجي ولا فحص يبدأ وحده (المساحة = آخر حساب محفوظ فقط).
   async overview(sc, go) {
-    const p = section(sc, 'نظرة عامة', 'حالة الجهاز بنظرة واحدة. اضغط أي بطاقة لتفتح قسمها.');
-    p.appendChild(readyCard(go));   // البند 82
-    const box = h('<div class="ov-grid"><div class="muted">جارٍ القراءة…</div></div>');
-    p.appendChild(box);
-    const [st, he, ac] = await Promise.all([api.get('/api/system/status').catch(() => null),
-      api.get('/api/system/health').catch(() => null), api.get('/api/activation').catch(() => null)]);
-    const card = (to, ic, title, body, cls = '') => `<button class="card ov-card ${cls}" data-go="${to}"><div class="ov-h">${icon(ic)} ${title}</div>${body}</button>`;
-    const bar = (pct, warn) => `<div class="ov-bar"><i style="width:${Math.min(100, Math.max(1, pct))}%" class="${warn ? 'warn' : ''}"></i></div>`;
+    const root = h('<div class="ov2"><div class="muted" style="padding:20px">جارٍ القراءة…</div></div>');
+    sc.appendChild(root);
+    const [st, he, ac, rd, set] = await Promise.all([api.get('/api/system/status').catch(() => null),
+      api.get('/api/system/health').catch(() => null), api.get('/api/activation').catch(() => null),
+      api.get('/api/admin/readiness').catch(() => null), api.get('/api/admin/settings').catch(() => null)]);
+    if (!st) { root.innerHTML = '<p class="muted" style="padding:20px">تعذر الاتصال بالسيرفر</p>'; return; }
+    const last = rd && rd.last;
     const alerts = he ? he.alerts || [] : [];
-    const cards = [];
-    cards.push(card(alerts.length ? (alerts.some(a => a.level === 'err') ? 'backup' : (alerts.find(a => a.go) || {}).go || 'hwdiag') : 'overview', alerts.length ? 'info' : 'check',
-      alerts.length ? `تنبيهات (${alerts.length})` : 'كل شيء سليم',
-      alerts.length ? `<ul class="ov-list">${alerts.slice(0, 4).map(a => `<li class="${a.level === 'err' ? 'err' : 'warn'}"><b>${esc(a.title)}</b><span>${esc(a.text)}</span></li>`).join('')}</ul>`
-        : '<p class="muted small">لا توجد مشاكل في الأقراص أو المساحة أو النسخ الاحتياطي.</p>', alerts.some(a => a.level === 'err') ? 'err' : alerts.length ? 'warn' : 'ok'));
-    if (st) {
-      const vols = (st.volumes || []).map(v => { const pct = v.total ? (100 * v.used) / v.total : 0;
-        return `<div class="ov-vol"><div class="ov-row"><span translate="no">${esc(v.labels.slice(0, 3).join('، '))}${v.labels.length > 3 ? '…' : ''}</span>
-          <span class="muted small" translate="no" dir="ltr">${fmtSize(v.used)} / ${fmtSize(v.total)}</span></div>${bar(pct, pct > 90)}</div>`; }).join('');
-      const raid = he && he.arrays && he.arrays.length ? `<p class="small" style="margin:8px 0 0">RAID: ${he.arrays.map(a => `<span class="badge ${a.healthy ? 'ok' : 'err'}" translate="no">${esc(a.name)} ${a.healthy ? 'سليم' : 'متدهور'}</span>`).join(' ')}</p>` : '';
-      cards.push(card('storage', 'hdd', 'التخزين', (vols || '<p class="muted small">لا توجد معلومات</p>') + raid));
-      cards.push(card('cpu', 'cpu', 'الجهاز', `
-        ${st.cpu != null ? `<div class="ov-row"><span>المعالج</span><span translate="no" dir="ltr">${Math.round(st.cpu)}%</span></div>${bar(st.cpu, st.cpu > 85)}` : ''}
-        ${st.mem ? `<div class="ov-row"><span>الذاكرة</span><span translate="no" dir="ltr">${Math.round(st.mem.percent)}%</span></div>${bar(st.mem.percent, st.mem.percent > 90)}` : ''}
-        <p class="muted small" style="margin:8px 0 0">${st.uptime ? `يعمل منذ ${esc(fmtDuration(st.uptime))} · ` : ''}الإصدار <span translate="no">${esc(st.version)}</span></p>`));
+    // دائرة الحالة: آخر فحص جاهزية، ومعه تنبيهات الصحة الحالية
+    const bad = (last ? last.bad : 0) + alerts.filter((a) => a.level === 'err').length;
+    const warn = (last ? last.warn : 0) + alerts.filter((a) => a.level !== 'err').length;
+    const state = bad ? 'bad' : warn ? 'warn' : 'ok';
+    const stateText = bad ? 'يحتاج انتباهاً' : warn ? 'تنبيهات بسيطة' : 'كل شيء سليم';
+    const stateSub = last ? `فحص الجاهزية · ${esc(last.t.replace('T', ' ').slice(0, 16))}` : 'لم يُفحص بعد';
+    // الشارات
+    const chips = [];
+    if (he) {
+      const arraysBad = (he.arrays || []).some((x) => !x.healthy), disksBad = (he.disks || []).some((d) => d.passed === false);
+      chips.push([arraysBad || disksBad ? 'warn' : 'ok', arraysBad || disksBad ? 'مشكلة في الأقراص' : 'الأقراص سليمة']);
+      const b = he.backup || {};
+      chips.push(!b.enabled && !b.last_success ? ['warn', 'النسخ الاحتياطي متوقف']
+        : [b.last && b.last.ok === false ? 'warn' : 'ok', b.last_success ? `آخر نسخة: ${agoText(b.last_success)}` : 'لا توجد نسخة بعد']);
     }
-    if (he && he.backup) {
-      const b = he.backup;
-      cards.push(card('backup', 'save', 'النسخ الاحتياطي', !b.enabled ? '<p class="small"><span class="badge warn">متوقف</span></p><p class="muted small">فعّله لتحفظ نسخة من ملفاتك على قرص خارجي.</p>'
-        : `<p class="small" style="margin:0 0 6px">${b.running ? '<span class="badge accent">يعمل الآن</span>' : b.connected ? '<span class="badge ok">القرص موصول</span>' : '<span class="badge warn">قرص النسخ غير موصول</span>'}</p>
-           <p class="muted small" style="margin:0">آخر نسخة ناجحة: ${b.last_success ? `<bdi>${esc(fmtDateTime(b.last_success))}</bdi>` : 'لا توجد بعد'}</p>`));
+    const upd = last && last.rows.find((r) => r.key === 'update');
+    if (upd && upd.state !== 'none') chips.push([upd.state === 'ok' ? 'ok' : 'warn', upd.text]);
+    if (ac && ac.state && ac.state !== 'free' && ac.state !== 'active') chips.push(['warn', ac.state === 'trial' ? `تجربة: باقي ${ac.days_left} يوماً` : 'التفعيل منتهٍ']);
+    const ip = (st.urls || []).map((u) => u.replace(/^https?:\/\//, '').replace(/\/$/, '')).find((u) => /^\d/.test(u)) || '';
+    const mark = { ok: icon('check'), warn: '!', bad: '✕' };
+    root.innerHTML = `
+      <div class="ov-hero ${state}">
+        <img src="/static/img/grape.svg" alt="">
+        <div class="t"><h1 translate="no">${esc(st.server_name)}</h1>
+          <p><span translate="no">HOME ANAB ${esc(st.version)}</span>${st.uptime ? ` · يعمل منذ ${esc(fmtDuration(st.uptime))}` : ''}${ip ? ` · <bdi dir="ltr" translate="no">${esc(ip)}</bdi>` : ''}</p>
+          <div class="chips">${chips.map(([k, t]) => `<span class="chip ${k}">${k === 'ok' ? icon('check') : '⚠'} ${esc(t)}</span>`).join('')}</div></div>
+        <button class="ov-state" data-x="ready"><span class="big">${mark[state]}</span><b>${stateText}</b><small>${stateSub}</small></button>
+      </div>
+      <div class="ov-qa">
+        <button data-q="ready"><span class="cp-ic" style="background:var(--accent)">${icon('check')}</span>افحص الجاهزية</button>
+        <button data-q="backup"><span class="cp-ic" style="background:#0d9488">${icon('save')}</span>انسخ الآن</button>
+        <button data-q="update"><span class="cp-ic" style="background:#2563eb">${icon('refresh')}</span>فحص التحديث</button>
+        ${set && set.appliance ? `<button data-q="reboot"><span class="cp-ic" style="background:#64748b">${icon('power')}</span>إعادة التشغيل</button>` : ''}
+      </div>
+      <div class="ov-gauges"></div>
+      <div class="ov-alerts"></div>
+      <div class="ov-ready"></div>
+      <div class="ov-two">
+        <div class="card ov-fam"><h4><span class="cp-ic" style="background:#16a34a">${icon('users')}</span> مساحة كل فرد</h4><div class="fam muted small">جارٍ القراءة…</div></div>
+        <div class="card ov-recent"><h4><span class="cp-ic" style="background:#0891b2">${icon('clock')}</span> آخر النشاطات</h4><div class="tl"></div></div>
+      </div>`;
+    // فحص الجاهزية (البند 82)
+    const rc = readyCard(go);
+    $('.ov-ready', root).appendChild(rc);
+    const runReady = () => { rc.scrollIntoView({ behavior: 'smooth', block: 'start' }); $('[data-x=run]', rc).click(); };
+    $('[data-x=ready]', root).onclick = () => rc.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('[data-q=ready]', root).onclick = runReady;
+    $('[data-q=update]', root).onclick = () => go('update');
+    const rb = $('[data-q=reboot]', root); if (rb) rb.onclick = () => powerAsk('reboot');
+    $('[data-q=backup]', root).onclick = async (e) => {
+      const b = he && he.backup;
+      if (!b || !b.enabled || !b.connected) { go('backup'); return; }
+      e.currentTarget.disabled = true;
+      if (await guard(() => api.post('/api/backup/run', {}))) toast('بدأ النسخ الاحتياطي', 'ok');
+      e.currentTarget.disabled = false;
+    };
+    // التنبيهات
+    if (alerts.length) {
+      const al = $('.ov-alerts', root);
+      al.innerHTML = `<div class="card"><h4>${icon('info')} تنبيهات (${alerts.length})</h4><ul class="ov-list">${alerts.slice(0, 5).map((a) =>
+        `<li class="${a.level === 'err' ? 'err' : 'warn'}"><b>${esc(a.title)}</b><span>${esc(a.text)}</span>${a.go ? `<a href="#" data-go="${esc(a.go)}" class="small">فتح ←</a>` : ''}</li>`).join('')}</ul></div>`;
+      $$('[data-go]', al).forEach((x) => (x.onclick = (e) => { e.preventDefault(); go(x.dataset.go); }));   // البند 94: التنبيه يفتح قسمه
     }
-    if (st) cards.push(card('users', 'users', 'العائلة والملفات', `<div class="ov-row"><span>المستخدمون</span><b translate="no">${st.users}</b></div>
-      <div class="ov-row"><span>الصور والفيديو</span><b translate="no">${(st.media_count || 0).toLocaleString('en')}</b></div>
-      <div class="ov-row"><span>روابط المشاركة</span><b translate="no">${st.links || 0}</b></div>`));
-    if (ac) cards.push(card('activation', 'key', 'التفعيل', `<p class="small" style="margin:0">${ac.state === 'free' ? '<span class="badge ok">مفعّل</span>'
-      : ac.state === 'active' ? `<span class="badge ${ac.warn ? 'warn' : 'ok'}">مفعّل · باقي ${ac.days_left} يوماً</span>`
-      : ac.state === 'trial' ? `<span class="badge warn">تجربة: باقي ${ac.days_left} يوماً</span>`
-      : ac.state === 'expired' ? '<span class="badge err">منتهٍ</span>' : '<span class="badge">—</span>'}</p>`));
-    if (st) cards.push(card('storage', 'activity', 'القرص الآن', '<div class="ov-io muted small">جارٍ القياس…</div>'));
-    box.innerHTML = cards.join('') || '<p class="muted">تعذر الاتصال بالسيرفر</p>';
-    $$('[data-go]', box).forEach(b => { if (b.dataset.go === 'overview') b.disabled = true; else b.onclick = () => go(b.dataset.go); });
-    // البند 22: القراءة والكتابة على القرص، ومن يستعمله (يُقاس ثانيتين، فلا يؤخر بقية البطاقات)
-    const io = $('.ov-io', box);
-    if (io) {
-      const loadIo = async () => {
-        const d = await api.get('/api/admin/disk-io').catch(() => null);
-        if (!io.isConnected) return;
-        if (!d || !d.available) { io.textContent = 'غير متاح على هذا الجهاز.'; return; }
-        io.classList.remove('muted', 'small');
-        io.innerHTML = ioHtml(d, 3);
-        setTimeout(loadIo, 5000);
-      };
-      loadIo();
-    }
+    // البطاقات الأربع بدوائر: التخزين، المعالج (والحرارة)، الذاكرة، الشبكة الآن
+    const ring = (pct, col) => `<svg viewBox="0 0 36 36" class="ring"><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--track)" stroke-width="4"/>
+      <circle cx="18" cy="18" r="15.5" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${Math.max(0.5, Math.min(100, pct)) * 0.974} 100"/></svg>`;
+    const vol = (st.volumes || []).reduce((m, v) => (!m || v.total > m.total ? v : m), null);
+    const gauge = (go_, ic, col, title, pct, big, small) => `<button class="card ov-g" data-go="${go_}"><h4><span class="cp-ic" style="background:${col}">${icon(ic)}</span>${title}</h4>
+      <div class="g">${ring(pct, pct > 90 ? 'var(--err)' : col)}<div><b>${big}</b><small>${small}</small></div></div></button>`;
+    const g = $('.ov-gauges', root);
+    let prev = st, cpuInfo = null;
+    const drawGauges = (s) => {
+      const cards = [];
+      if (vol) { const pct = vol.total ? (100 * vol.used) / vol.total : 0;
+        cards.push(gauge('storage', 'hdd', '#f59e0b', 'التخزين', pct, `${Math.round(pct)}%`, `<bdi dir="ltr">${fmtSize(vol.used)}</bdi> من <bdi dir="ltr">${fmtSize(vol.total)}</bdi>`)); }
+      if (s.cpu != null) { const t = cpuInfo && cpuInfo.temp && cpuInfo.temp.current;
+        cards.push(gauge('cpu', 'cpu', '#64748b', 'المعالج', s.cpu, `${Math.round(s.cpu)}%`, `${s.cpu_count || ''} ${s.cpu_count ? 'أنوية' : ''}${t ? ` · <bdi dir="ltr">${Math.round(t)}°C</bdi>` : ''}`)); }
+      if (s.mem) cards.push(gauge('ram', 'memory', '#ea580c', 'الذاكرة', s.mem.percent, `${Math.round(s.mem.percent)}%`, `<bdi dir="ltr">${fmtSize(s.mem.used)}</bdi> من <bdi dir="ltr">${fmtSize(s.mem.total)}</bdi>`));
+      if (s.net && prev && prev.net && s !== prev) {
+        const dt = (s.time - prev.time) || 1, down = Math.max(0, (s.net.recv - prev.net.recv) / dt), up = Math.max(0, (s.net.sent - prev.net.sent) / dt);
+        cards.push(gauge('netaddr', 'wifi', '#2563eb', 'الشبكة الآن', Math.min(100, ((down + up) / 125e6) * 100), `<bdi dir="ltr">${fmtSize(down)}/s</bdi>`, `تنزيل · رفع <bdi dir="ltr">${fmtSize(up)}/s</bdi>`));
+      } else if (s.net) cards.push(gauge('netaddr', 'wifi', '#2563eb', 'الشبكة الآن', 0, '…', 'جارٍ القياس'));
+      g.innerHTML = cards.join('');
+      $$('[data-go]', g).forEach((b) => (b.onclick = () => go(b.dataset.go)));
+    };
+    drawGauges(st);
+    api.get('/api/admin/cpu').then((c) => { cpuInfo = c; }).catch(() => {});
+    const tick = async () => {
+      if (!root.isConnected) return;
+      const s = await api.get('/api/system/status').catch(() => null);
+      if (!root.isConnected) return;
+      if (s) { drawGauges(s); prev = s; }
+      setTimeout(tick, 3000);
+    };
+    setTimeout(tick, 2000);
+    // مساحة كل فرد: آخر حساب محفوظ فقط (يُحسب من «التخزين»)
+    const COLORS = ['#7c3aed', '#db2777', '#0891b2', '#16a34a', '#f59e0b', '#2563eb', '#ea580c', '#0d9488'];
+    api.get('/api/admin/storage/usage-last').then((r) => {
+      const fam = $('.fam', root), people = (r && r.usage && r.usage.people) || [];
+      if (!people.length) { fam.innerHTML = `لم تُحسب المساحة بعد. <a href="#">احسبها من «التخزين»</a>`; $('a', fam).onclick = (e) => { e.preventDefault(); go('storage'); }; return; }
+      fam.classList.remove('muted', 'small');
+      const max = Math.max(1, ...people.map((x) => x.total));
+      fam.innerHTML = people.slice(0, 6).map((x, i) => `<div class="p"><span class="av" style="background:${COLORS[i % COLORS.length]}">${esc((x.name || '?').trim()[0] || '?')}</span>
+        <span class="nm">${esc(x.name)}</span><span class="bar"><i style="width:${Math.max(2, (100 * x.total) / max)}%;background:${COLORS[i % COLORS.length]}"></i></span>
+        <span class="sz" dir="ltr">${fmtSize(x.total)}</span></div>`).join('')
+        + `<div class="muted small" style="margin-top:6px">حُسبت ${esc(agoText(new Date(r.usage.t * 1000)))}</div>`;
+    }).catch(() => { $('.fam', root).textContent = '—'; });
+    // آخر النشاطات (من سجل النشاط)
+    const DOT = ['#16a34a', '#2563eb', '#7c3aed', '#f59e0b', '#0891b2'];
+    const tl = $('.tl', root), rec = (st.recent || []).slice(0, 5);
+    tl.innerHTML = rec.length ? rec.map((r, i) => `<div class="ev"><span class="d" style="background:${DOT[i % DOT.length]}"></span><div><b>${esc(r.username || '—')}</b> ${esc(r.action)}
+      <small>${esc(fmtDateTime(r.ts))}</small></div></div>`).join('') + '<a href="#" class="small">سجل النشاط كاملاً ←</a>' : '<p class="muted small">لا توجد سجلات</p>';
+    const more = $('a', tl); if (more) more.onclick = (e) => { e.preventDefault(); go('logs'); };
   },
 
   // البند 6 و15 و29: حفظ الإعدادات في ملف على الكمبيوتر واستيرادها، وإعادة ضبط المصنع
   async transfer(sc) {
     const st = await guard(() => api.get('/api/admin/transfer')); if (!st) return;
-    const p = section(sc, 'التصدير والاستيراد وإعادة الضبط',
+    const p = section(sc, 'النقل وإعادة الضبط',
       'انقل إعدادات هذا الجهاز إلى جهاز HOME ANAB آخر بملف على الكمبيوتر، أو ابدأ هذا الجهاز من جديد. الملفات والصور تُنقل بقرص «النسخ الاحتياطي».');
     const reload = () => { sc.innerHTML = ''; CP.transfer(sc); };
     const tr = st;
@@ -854,7 +1003,7 @@ const CP = {
   },
 
   // البند 10، ثم البند 85: اسم واحد للجهاز (اسم العرض)، ومنه اسم الشبكة وويندوز والتلفاز الذكي
-  async hostname(sc) {
+  async hostname(sc, go) {
     const d = await guard(() => api.get('/api/admin/hostname')); if (!d) return;
     const p = section(sc, 'اسم الجهاز على الشبكة', 'اسم واحد لجهازك: يظهر في الصفحات والتلفاز، ومنه العنوان الذي تفتحه من الهاتف أو الكمبيوتر، والاسم في ويندوز والآيفون. إن كان في البيت أكثر من جهاز HOME ANAB فأعطِ كل واحد اسماً مختلفاً.');
     const c = h(`<div class="card one-name" style="max-width:680px">
@@ -915,7 +1064,10 @@ const CP = {
     };
     draw();
     p.appendChild(c);
-    await CP.network(sc);   // البند 91: قرص الشبكة والتلفاز الذكي تحت الاسم (الاسم نفسه يظهر في ويندوز والتلفاز الذكي)
+    // البند 93: «قرص الشبكة والتلفاز الذكي» تبويب في «الملفات والمشاركة»
+    const nl = h(`<p class="muted small" style="max-width:640px">القرص في ويندوز والآيفون والتلفاز الذكي: <a href="#">الملفات والمشاركة ← قرص الشبكة والتلفاز الذكي</a></p>`);
+    $('a', nl).onclick = (e) => { e.preventDefault(); go('network'); };
+    p.appendChild(nl);
   },
 
   tv(sc) { return tvSection(sc, section); },
@@ -923,6 +1075,15 @@ const CP = {
   netaddr(sc) { return deviceSection(sc, section, 'net'); },   // البند 91
   bt(sc) { return deviceSection(sc, section, 'bt'); },
   hwdiag(sc) { return deviceSection(sc, section, 'hw'); },
+  cable(sc) { return deviceSection(sc, section, 'cable'); },   // البند 93
+  privacy(sc) { return deviceSection(sc, section, 'privacy'); },
+  async update(sc) { applianceOnly(section(sc, 'التحديث', ''), updateCard); },
+  async emergency(sc) { applianceOnly(section(sc, 'مفتاح الأمان للطوارئ', ''), emergencyCard); },
+  guide(sc) {
+    section(sc, 'دليل الاستخدام', 'صفحتان للطباعة (PDF) بالعربية: التنصيب، وأول تشغيل، والتلفاز والقبضات، والتحديث، وعند مشكلة.').appendChild(h(`<div class="card" style="max-width:560px">
+      <p style="margin:0 0 10px"><a class="btn primary guide-link" href="/static/docs/guide-ar.pdf" target="_blank" rel="noopener">📘 دليل الاستخدام</a></p>
+      <p class="muted small" style="margin:0">يعمل بلا إنترنت. اطبعه وضعه بجانب الجهاز.</p></div>`));
+  },
   activation(sc) { return activationSection(sc); },
 
   async account(sc) {
@@ -944,6 +1105,7 @@ const CP = {
     look.style.marginTop = '0'; look.style.maxWidth = ''; card.style.maxWidth = '';
     row.append(look, card);
     p.appendChild(row);
+    p.appendChild(themeCard());   // البند 93
     if (window.I18N && I18N.switcher) {
       const lc = h(`<div class="card" style="max-width:460px;margin-top:14px"><h4 translate="no">${icon('info')} Language · اللغة · Langue</h4></div>`);
       const sw = I18N.switcher(); sw.style.justifyContent = 'flex-start'; sw.style.marginTop = '0'; lc.appendChild(sw); p.appendChild(lc);
@@ -1439,14 +1601,15 @@ const CP = {
       <dt>مصغرات الفيديو</dt><dd>${s.ffmpeg ? '<span class="badge ok">مفعّلة (ffmpeg)</span>' : '<span class="badge warn">ثبّت ffmpeg لتفعيلها (اختياري)</span>'}</dd></dl></div>`));
   },
 
+  // البند 93: «حول الجهاز» (كان «عام»). الوقت والتشغيل والتحديث ومفتاح الأمان صارت تبويبات وحدها.
   async general(sc, go) {
     const s = await guard(() => api.get('/api/admin/settings')); if (!s) return;
-    const p = section(sc, 'عام', '');
+    const p = section(sc, 'حول الجهاز', '');
     p.appendChild(aboutCard());
-    // البند 85: اسم واحد للجهاز يُغيَّر من «اسم الجهاز على الشبكة» فقط
-    const card = h(`<div class="card name-link" style="max-width:560px"><h4>${icon('server')} اسم الجهاز</h4>
+    // البند 85: اسم واحد للجهاز يُغيَّر من «اسم الجهاز» فقط
+    const card = h(`<div class="card name-link" style="max-width:560px;margin-top:14px"><h4>${icon('server')} اسم الجهاز</h4>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b class="nm"></b><button class="btn" data-x="go">تغيير الاسم ←</button></div>
-      <p class="muted small" style="margin:8px 0 0">اسم واحد يظهر في المتصفح وويندوز والآيفون والتلفاز، ويُغيَّر من «اسم الجهاز على الشبكة».</p></div>`);
+      <p class="muted small" style="margin:8px 0 0">اسم واحد يظهر في المتصفح وويندوز والآيفون والتلفاز، ويُغيَّر من «النظام ← اسم الجهاز».</p></div>`);
     $('.nm', card).textContent = s.server_name;
     $('[data-x=go]', card).onclick = () => go('hostname');
     p.appendChild(card);
@@ -1455,40 +1618,46 @@ const CP = {
       <dt>مجلد البيانات</dt><dd class="ltr">${esc(s.data_dir)}</dd><dt>المنفذ</dt><dd>${s.port}</dd>
       <dt>مراقبة الأداء</dt><dd>${s.psutil ? '<span class="badge ok">مفعّلة</span>' : '<span class="badge warn">ثبّت psutil</span>'}</dd></dl>
       <p class="muted" style="font-size:12px">لتغيير المنفذ أو مجلد البيانات شغّل: <span class="code">python server.py --port 9000 --data "D:\\NAS"</span></p></div>`));
-    if (s.appliance) {
-      const tz = await guard(() => api.get('/api/admin/timezone'));
-      if (tz) {
-        const card = h(`<div class="card" style="max-width:560px;margin-top:14px"><h4>${icon('clock')} المنطقة الزمنية</h4>
-          <p class="muted">تُستخدم في سجل النشاط وتواريخ الملفات. الحالية: <b class="ltr"></b></p>
-          <select class="field" dir="ltr"></select><div style="margin-top:14px"><button class="btn primary">حفظ</button></div></div>`);
-        $('b', card).textContent = tz.current;
-        $('select', card).innerHTML = tz.zones.map(z => `<option ${z === tz.current ? 'selected' : ''}>${esc(z)}</option>`).join('');
-        $('button', card).onclick = async () => {
-          const v = $('select', card).value;
-          if (await guard(() => api.post('/api/admin/timezone', { tz: v }))) { $('b', card).textContent = v; toast('تم تغيير المنطقة الزمنية', 'ok'); }
-        };
-        p.appendChild(card);
-      }
-      const pw = h(`<div class="card" style="max-width:560px;margin-top:14px"><h4>${icon('server')} تشغيل الجهاز</h4>
-        <p class="muted">إعادة تشغيل جهاز السيرفر أو إيقافه بأمان. بعد الإيقاف شغّله من زر الطاقة.</p>
-        <button class="btn" data-p="reboot">${icon('refresh')} إعادة التشغيل</button>
-        <button class="btn danger" data-p="poweroff">${icon('logout')} إيقاف التشغيل</button></div>`);
-      $$('[data-p]', pw).forEach(b => b.onclick = async () => {
-        const off = b.dataset.p === 'poweroff';
-        if (!await confirmBox(off ? 'إيقاف تشغيل جهاز السيرفر؟ لن يمكن الوصول إليه حتى تشغّله يدوياً.' : 'إعادة تشغيل جهاز السيرفر؟ سيعود خلال دقيقة أو دقيقتين.',
-          { ok: off ? 'إيقاف' : 'إعادة التشغيل', danger: off })) return;
-        if (await guard(() => api.post('/api/admin/power', { action: b.dataset.p }))) toast(off ? 'جارِ إيقاف التشغيل…' : 'جارِ إعادة التشغيل…', 'ok');
-      });
-      p.appendChild(pw);
-      p.appendChild(updateCard());
-      p.appendChild(emergencyCard());
+  },
+
+  // البند 93: الوقت والمنطقة الزمنية وتشغيل الجهاز وإطفاؤه
+  async time(sc) {
+    const s = await guard(() => api.get('/api/admin/settings')); if (!s) return;
+    if (!s.appliance) { section(sc, 'الوقت والتشغيل', '').appendChild(h(`<div class="card">${icon('info')} هذه الإعدادات متاحة على جهاز HOME ANAB المخصص (المثبّت من ملف ISO).</div>`)); return; }
+    await deviceSection(sc, section, 'time');
+    const p = $$('.pad', sc).at(-1) || sc;
+    const tz = await guard(() => api.get('/api/admin/timezone'));
+    if (tz) {
+      const card = h(`<div class="card" style="max-width:640px;margin-top:14px"><h4>${icon('clock')} المنطقة الزمنية</h4>
+        <p class="muted">تُستخدم في سجل النشاط وتواريخ الملفات. الحالية: <b class="ltr"></b></p>
+        <select class="field" dir="ltr"></select><div style="margin-top:14px"><button class="btn primary">حفظ</button></div></div>`);
+      $('b', card).textContent = tz.current;
+      $('select', card).innerHTML = tz.zones.map(z => `<option ${z === tz.current ? 'selected' : ''}>${esc(z)}</option>`).join('');
+      $('button', card).onclick = async () => {
+        const v = $('select', card).value;
+        if (await guard(() => api.post('/api/admin/timezone', { tz: v }))) { $('b', card).textContent = v; toast('تم تغيير المنطقة الزمنية', 'ok'); }
+      };
+      p.appendChild(card);
     }
+    const pw = h(`<div class="card" style="max-width:640px;margin-top:14px"><h4>${icon('power')} تشغيل الجهاز</h4>
+      <p class="muted">إعادة تشغيل جهاز السيرفر أو إيقافه بأمان. بعد الإيقاف شغّله من زر الطاقة.</p>
+      <button class="btn" data-p="reboot">${icon('refresh')} إعادة التشغيل</button>
+      <button class="btn danger" data-p="poweroff">${icon('logout')} إيقاف التشغيل</button></div>`);
+    $$('[data-p]', pw).forEach(b => b.onclick = () => powerAsk(b.dataset.p));
+    p.appendChild(pw);
   },
 
   // الإضافات: تطبيقات جانبية ليست مع النظام، تُرفع بملف ZIP وتظهر على سطح المكتب
   async addons(sc) {
     const p = section(sc, 'الإضافات', 'تطبيقات جانبية ليست مع النظام. ترفعها بملف ZIP فتظهر أيقونتها على سطح المكتب. ارفع فقط ملفاً تثق بمن صنعه: الإضافة تعمل داخل السيرفر.',
       `<button class="btn primary" data-a="up">${icon('upload')} رفع إضافة</button>`);
+    // البند 93: رابط مركز التطبيقات (Docker) في القسم نفسه
+    const store = h(`<div class="card" style="max-width:620px;margin-bottom:14px;display:flex;gap:14px;align-items:center">
+      <span class="cp-ic big" style="background:#9333ea">${icon('store')}</span>
+      <div style="flex:1"><b>مركز التطبيقات</b><div class="muted small">تطبيقات جاهزة مثل Jellyfin وFrigate، و«أضف تطبيقك».</div></div>
+      <button class="btn">${icon('external')} فتح مركز التطبيقات</button></div>`);
+    $('button', store).onclick = () => openApp('appstore');
+    p.appendChild(store);
     const box = h('<div class="muted">جارٍ القراءة…</div>');
     p.appendChild(box);
     const tell = () => dispatchEvent(new CustomEvent('nas-addons'));
@@ -1830,8 +1999,8 @@ function updateCard() {
     }
     if (r.error) {
       const e = String(r.error);
-      const why = r.offline ? 'وضع «بدون إنترنت» مفعّل في إعدادات الجهاز (قسم الجهاز). أوقفه مؤقتاً للتحديث عبر الإنترنت.'
-        : /certificate|CERTIFICATE|not yet valid|expired/.test(e) ? 'ساعة الجهاز غير صحيحة، فرُفض الاتصال الآمن. صحّح التاريخ والوقت من قسم الجهاز ثم أعد المحاولة.'
+      const why = r.offline ? 'وضع «بدون إنترنت» مفعّل («الأمان والخصوصية» ← «العمل بدون إنترنت»). أوقفه مؤقتاً للتحديث عبر الإنترنت.'
+        : /certificate|CERTIFICATE|not yet valid|expired/.test(e) ? 'ساعة الجهاز غير صحيحة، فرُفض الاتصال الآمن. صحّح التاريخ والوقت من «النظام» ← «الوقت والتشغيل» ثم أعد المحاولة.'
         : /name resolution|Name or service|getaddrinfo|Errno -[23]|No address/.test(e) ? 'السيرفر غير متصل بالإنترنت (الراوتر بلا إنترنت أو الكابل غير موصول).'
         : /timed out|timeout/i.test(e) ? 'انتهت مهلة الاتصال: الإنترنت بطيء أو غير متاح.'
         : /refused|unreachable|Network is/.test(e) ? 'لا يوجد اتصال بالشبكة الخارجية.'

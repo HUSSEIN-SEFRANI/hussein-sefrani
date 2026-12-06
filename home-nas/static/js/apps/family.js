@@ -29,7 +29,7 @@ registerApp({
 // ------------------------------------------------------------------------- تقرير الأسبوع
 async function report(box) {
   const r = await guard(() => api.get('/api/kids/report?days=7')); if (!r) return;
-  if (!r.kids.length) { box.innerHTML = '<p class="muted">لا يوجد أطفال على التلفاز بعد. اختر «طفل» لكل ابن أو ابنة من لوحة التحكم ← وضع التلفاز.</p>'; return; }
+  if (!r.kids.length) { box.innerHTML = '<p class="muted">لا يوجد أطفال على التلفاز بعد. اختر «طفل» لكل ابن أو ابنة من لوحة التحكم ← التلفاز والشاشة والصوت.</p>'; return; }
   box.innerHTML = r.kids.map((k) => {
     const max = Math.max(30, ...k.days.map((d) => d.learn + d.play));
     const bars = k.days.map((d) => `<div class="fam-bar" title="${esc(d.day)}: تعلّم ${d.learn} د، لعب ${d.play} د">

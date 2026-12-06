@@ -200,9 +200,9 @@ res.append(ok("خصائص الشبكة" in js and "portBox" in js and "iface: p.
               "بطاقة «خصائص الشبكة»: لكل منفذ، والمنفذ الذي تتصل عبره، ورابط العنوان الجديد، ونصيحة حجز العنوان"))
 res.append(ok("{ id: 'netaddr'" in sysjs and "netaddr(sc) { return deviceSection(sc, section, 'net'); }" in sysjs
               and "hwdiag(sc)" in sysjs and "bt(sc)" in sysjs, "تبويبات «الشبكة والأجهزة» لها دوال عرض"))
-res.append(ok("{ id: 'devinfo', label: 'معلومات الجهاز'" in sysjs and "async ram(sc)" in sysjs and "async board(sc)" in sysjs
+res.append(ok(("{ id: 'devinfo', label: 'معلومات الجهاز'" in sysjs or "{ id: 'ram', label: 'الرام'" in sysjs) and "async ram(sc)" in sysjs and "async board(sc)" in sysjs
               and "/api/admin/memory" in sysjs and "عدد الشرائح" in sysjs and "/api/admin/board" in sysjs,
-              "«المعالج» ← «معلومات الجهاز»: المعالج، الرام، إدارة التخزين، الجهاز واللوحة الأم"))
+              "«المعالج» ← «معلومات الجهاز» (منذ البند 93: «الأجهزة والملحقات»): المعالج، الرام، الجهاز واللوحة الأم"))
 for f in ("static/js/apps/device.js", "static/js/apps/system.js"):
     tmpf = Path(tempfile.mkdtemp()) / "x.mjs"; tmpf.write_text((APP / f).read_text(encoding="utf-8"), encoding="utf-8")
     res.append(ok(subprocess.run(["node", "--check", str(tmpf)]).returncode == 0, f"{f} سليم"))

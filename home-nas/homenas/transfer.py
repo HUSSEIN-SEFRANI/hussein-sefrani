@@ -237,7 +237,7 @@ _setup_tries: list[float] = []
 @bp.post("/api/setup/import")
 def api_setup_import():
     if get_db().execute("SELECT COUNT(*) FROM users").fetchone()[0] > 0:
-        abort(403, "الجهاز مُعدّ من قبل: الاستيراد من لوحة التحكم ← التصدير والاستيراد")
+        abort(403, "الجهاز مُعدّ من قبل: الاستيراد من لوحة التحكم ← النسخ الاحتياطي ← النقل وإعادة الضبط")
     now = time.time()
     _setup_tries[:] = [t for t in _setup_tries if now - t < 600]
     if len(_setup_tries) >= 10:

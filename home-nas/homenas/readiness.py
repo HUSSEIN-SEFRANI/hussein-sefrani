@@ -48,9 +48,9 @@ def radio_advice(wifi: list, cabled: bool, bt: dict, rfkill: list, judged: list)
     adapters = (bt or {}).get("adapters") or []
     if adapters:
         if blocked("bluetooth"):
-            b = ("warn", "البلوتوث مقفول", "أعد تشغيل الجهاز؛ وإن بقي مقفولاً: «الشبكة والأجهزة» ← البلوتوث.")
+            b = ("warn", "البلوتوث مقفول", "أعد تشغيل الجهاز؛ وإن بقي مقفولاً: «الأجهزة والملحقات» ← «البلوتوث والقبضات».")
         elif (bt or {}).get("powered") is False:
-            b = ("warn", "البلوتوث موجود لكنه مطفأ", "شغّله من «الشبكة والأجهزة» ← البلوتوث.")
+            b = ("warn", "البلوتوث موجود لكنه مطفأ", "شغّله من «الأجهزة والملحقات» ← «البلوتوث والقبضات».")
         else:
             b = ("ok", "يعمل", "")
     else:
@@ -75,15 +75,15 @@ def _clock(raw: dict) -> dict:
                 m = round(abs(diff) / 60)
                 txt = f"{m // 60} ساعة" if m >= 120 else f"{m} دقيقة"
                 return _row("clock", "الساعة", "bad", f"الساعة {'متقدمة' if diff > 0 else 'متأخرة'} {txt}",
-                            "في «الشبكة والأجهزة» ← «الوقت» فعّل الضبط التلقائي، أو اضبط التاريخ والساعة يدوياً.")
+                            "في «النظام» ← «الوقت والتشغيل» فعّل الضبط التلقائي، أو اضبط التاريخ والساعة يدوياً.")
             return _row("clock", "الساعة", "ok", "مضبوطة (مقارنة بتوقيت GitHub)" + (" · تلقائياً (NTP)" if ntp.get("synced") else ""))
     if ntp.get("synced"):
         return _row("clock", "الساعة", "ok", "مضبوطة تلقائياً (NTP)")
     if ntp.get("on") is False:
         return _row("clock", "الساعة", "warn", "الضبط التلقائي متوقف",
-                    "تأكد من التاريخ والساعة في «الشبكة والأجهزة» ← «الوقت».")
+                    "تأكد من التاريخ والساعة في «النظام» ← «الوقت والتشغيل».")
     return _row("clock", "الساعة", "warn", "لم تتزامن بعد مع الإنترنت",
-                "إن كان التاريخ خطأ فاضبطه في «الشبكة والأجهزة» ← «الوقت».")
+                "إن كان التاريخ خطأ فاضبطه في «النظام» ← «الوقت والتشغيل».")
 
 
 def _update(raw: dict, upd: dict | None) -> dict:
@@ -102,7 +102,7 @@ def _update(raw: dict, upd: dict | None) -> dict:
                     "لا تفعل شيئاً: جهازك سليم، وانتظر التحديث التالي.")
     if upd.get("available"):
         return _row("update", L, "warn", f"يوجد تحديث {new} (الحالي {cur}) · التوقيع ✔",
-                    "لوحة التحكم ← عام ← تحديث النظام ← «حدّث الآن».")
+                    "لوحة التحكم ← النظام ← التحديث ← «حدّث الآن».")
     sig = upd.get("signature")
     if sig and sig != "ok":
         return _row("update", L, "warn", f"النظام محدّث ({cur})، لكن ملف التحديث بلا توقيع صحيح", "افحص مرة أخرى لاحقاً.")
@@ -129,9 +129,9 @@ def dns_problem(net: dict, dns: dict) -> str:
 def dns_fix(net: dict) -> str:
     port = "الوايفاي" if net.get("wifi") else "الكابل"
     if net.get("dns_mode") == "manual":
-        return (f"«الشبكة والأجهزة» ← «عنوان السيرفر في الشبكة» ← مربع {port} ← «تغيير الطريقة»: "
+        return (f"«الشبكة» ← «الاتصال» ← مربع {port} ← «تغيير الطريقة»: "
                 "DNS ← «من الراوتر»، أو اكتب 1.1.1.1.")
-    return (f"«الشبكة والأجهزة» ← «عنوان السيرفر في الشبكة» ← مربع {port} ← «تغيير الطريقة»: "
+    return (f"«الشبكة» ← «الاتصال» ← مربع {port} ← «تغيير الطريقة»: "
             "DNS ← «يدوي» واكتب 1.1.1.1 (يبقى العنوان تلقائياً). وإن لم ينفع: أطفئ الراوتر وشغّله.")
 
 
@@ -144,7 +144,7 @@ def evaluate(raw: dict | None, upd: dict | None = None, arrays=None, disks=None,
         how = "وايفاي" if net.get("wifi") else "كابل"
         if not net.get("iface"):
             rows.append(_row("net", "الشبكة", "bad", "غير متصل بالشبكة",
-                             "صِل كابل الشبكة بالراوتر، أو اختر شبكة وايفاي في «الشبكة والأجهزة»."))
+                             "صِل كابل الشبكة بالراوتر، أو اختر شبكة وايفاي في «الشبكة» ← «الاتصال»."))
         elif net.get("gw_ok") is False:
             rows.append(_row("net", "الشبكة", "warn", f"{how} · {net.get('ip') or '?'} · الراوتر لا يجيب",
                              "أطفئ الراوتر وشغّله، أو جرّب كابلاً/منفذاً آخر."))
@@ -168,13 +168,13 @@ def evaluate(raw: dict | None, upd: dict | None = None, arrays=None, disks=None,
                 rows.append(_row("internet", "الإنترنت", "ok", "GitHub يجيب" + (f" · {h['ms']} ms" if h.get("ms") else "")))
             elif h.get("cert"):
                 rows.append(_row("internet", "الإنترنت", "bad", "شهادة HTTPS مرفوضة",
-                                 "غالباً الساعة خطأ: صحّحها في «الشبكة والأجهزة» ← «الوقت»، ثم افحص مرة أخرى."))
+                                 "غالباً الساعة خطأ: صحّحها في «النظام» ← «الوقت والتشغيل»، ثم افحص مرة أخرى."))
             else:
                 rows.append(_row("internet", "الإنترنت", "bad", "لا يصل إلى GitHub",
                                  "تأكد أن الراوتر متصل بالإنترنت (جرّب الهاتف على الشبكة نفسها)."))
         rows.append(_clock(raw))
         rows.append(_row("offline", "وضع «بدون إنترنت»", "warn", "مفعّل: لا تحديثات ولا اتصال",
-                         "إن أردت التحديث: أطفئه في «الشبكة والأجهزة» ← «الوقت والعمل بدون إنترنت».") if off
+                         "إن أردت التحديث: أطفئه في «الأمان والخصوصية» ← «العمل بدون إنترنت».") if off
                     else _row("offline", "وضع «بدون إنترنت»", "ok", "غير مفعّل (الاتصال عند الطلب فقط)"))
         rows.append(_update(raw, upd))
         judged = hwdb.judge_usb(raw.get("usb") or []) + hwdb.judge_pads(raw.get("pads"))
@@ -212,7 +212,7 @@ def evaluate(raw: dict | None, upd: dict | None = None, arrays=None, disks=None,
                              "تأكد أن التلفاز موصول بالـHDMI ومشغّل، ثم افحص مرة أخرى."))
         elif not live:
             rows.append(_row("audio", "صوت التلفاز", "bad", f"التلفاز {mons[0].get('name') or ''} موصول لكن الصوت لا يخرج منه",
-                             "في «وضع التلفاز» ← «الشاشة» اختر مخرج الصوت HDMI، ثم افحص مرة أخرى."))
+                             "في «التلفاز والشاشة والصوت» ← «الشاشة والصوت» اختر مخرج الصوت HDMI، ثم افحص مرة أخرى."))
         else:
             rows.append(_row("audio", "صوت التلفاز", "ok", f"{live[0].get('name') or 'HDMI'}" + (f" · {mons[0]['name']}" if mons[0].get("name") else "")))
     # الأقراص
@@ -223,7 +223,7 @@ def evaluate(raw: dict | None, upd: dict | None = None, arrays=None, disks=None,
     pct = int(du.used * 100 / du.total) if du and du.total else None
     if bad_raid or failed:
         rows.append(_row("disks", "الأقراص", "bad", "، ".join([f"RAID {x} متدهور" for x in bad_raid] + [f"القرص {x} يوشك على التعطّل" for x in failed]),
-                         "انسخ بياناتك احتياطياً الآن واستبدل القرص المعطّل («إدارة التخزين»)."))
+                         "انسخ بياناتك احتياطياً الآن واستبدل القرص المعطّل («التخزين»)."))
     elif worn:
         rows.append(_row("disks", "الأقراص", "warn", f"علامات تلف على {'، '.join(worn)}", "راقب القرص وتأكد أن النسخ الاحتياطي يعمل."))
     elif pct is not None and pct > 90:
@@ -257,7 +257,7 @@ def evaluate(raw: dict | None, upd: dict | None = None, arrays=None, disks=None,
         rows.append(_row("activation", "التفعيل", "ok", "مفعّل"))
     elif st == "active":
         rows.append(_row("activation", "التفعيل", "warn" if a.get("warn") else "ok", f"مفعّل · باقي {a.get('days_left')} يوماً",
-                         "جدّد قبل الانتهاء من «التفعيل»."))
+                         "جدّد قبل الانتهاء من «النظام» ← «التفعيل»."))
     elif st == "trial":
         rows.append(_row("activation", "التفعيل", "warn", f"تجربة: باقي {a.get('days_left')} يوماً",
                          "أرسل رقم الجهاز للبائع من «التفعيل» لتحصل على كود."))

@@ -297,7 +297,7 @@ class CamerasApp {
         <div><label class="lbl">أقصى مساحة للتسجيلات (GB، 0 = بلا حد)</label><input class="field" name="max" type="number" min="0" step="1" value="${s.max_gb || 0}">
           <div class="muted small">عند امتلاء القرص تُحذف أقدم التسجيلات تلقائياً.</div></div>
         <div><label class="lbl">من يشاهد الكاميرات (غير المدير)؟</label>${users.filter((u) => !u.admin).map((u) => `<label class="check"><input type="checkbox" value="${u.id}" ${s.viewers.includes(u.id) ? 'checked' : ''}> ${esc(u.name)}</label>`).join('') || '<p class="muted small">لا يوجد مستخدمون آخرون.</p>'}
-          <div class="muted small">على التلفاز: أضف مربع «الكاميرات» لملف الشخص من لوحة التحكم ← وضع التلفاز.</div></div></div>`,
+          <div class="muted small">على التلفاز: أضف مربع «الكاميرات» لملف الشخص من لوحة التحكم ← التلفاز والشاشة والصوت.</div></div></div>`,
       buttons: [{ label: 'إلغاء', value: null }, { label: 'حفظ', cls: 'primary', value: (b) => ({ keep_days: +$('[name=keep]', b).value || 7, max_gb: +$('[name=max]', b).value || 0,
         viewers: $$('input[type=checkbox]:checked', b).map((x) => +x.value) }) }] });
     if (r && await guard(() => api.post('/api/cameras/settings', r))) { toast('تم الحفظ', 'ok'); this.load(); }

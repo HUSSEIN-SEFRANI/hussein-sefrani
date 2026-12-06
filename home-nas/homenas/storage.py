@@ -361,6 +361,13 @@ def api_storage_usage():
     return jsonify(ok=True, running=_usage["running"])
 
 
+@bp.get("/api/admin/storage/usage-last")
+@admin_required
+def api_storage_usage_last():
+    """البند 93: آخر حساب لـ«من يشغل المساحة» (لـ«نظرة عامة») بلا بدء حساب جديد."""
+    return jsonify(usage=usage_result(paths()), running=_usage["running"])
+
+
 @bp.get("/api/admin/storage/op")
 @admin_required
 def api_storage_op():

@@ -356,7 +356,7 @@ def summary(db=None) -> dict:
     return {k: s.get(k) for k in ("state", "days_left", "expiry_text", "ended_text", "warn", "limited", "display")}
 
 
-LIMITED_MSG = "انتهت فترة التفعيل، فتوقفت التحديثات وتثبيت التطبيقات الجديدة. جدّد من لوحة التحكم ← التفعيل"
+LIMITED_MSG = "انتهت فترة التفعيل، فتوقفت التحديثات وتثبيت التطبيقات الجديدة. جدّد من لوحة التحكم ← النظام ← التفعيل"
 
 
 def require_active() -> None:
