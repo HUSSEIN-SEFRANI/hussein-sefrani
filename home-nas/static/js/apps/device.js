@@ -3,21 +3,31 @@
 // ====================================================================
 import { $, $$, h, esc, icon, api, guard, toast, confirmBox, modal } from '../core.js';
 
-export async function deviceSection(sc, section) {
+// البند 91 (طلب صاحب المشروع): «الشبكة والأجهزة» تبويبات: اسم الجهاز (في system.js)، وعنوان السيرفر في الشبكة (part = 'net')،
+// والبلوتوث ويد الألعاب ('bt')، وتشخيص الأجهزة ('hw'). بلا part = كل شيء (كما كان).
+const PARTS = {
+  net: ['عنوان السيرفر في الشبكة', 'عنوان الكابل والوايفاي (تلقائي أو ثابت)، وفحص الكابل، والوايفاي، والوقت، ووضع العمل بدون إنترنت.'],
+  bt: ['البلوتوث ويد الألعاب', 'أجهزة البلوتوث مثل يد بلايستيشن والسماعات.'],
+  hw: ['تشخيص الأجهزة', 'التعريفات والقطع الموصولة، وسرعة الإقلاع.'],
+};
+export async function deviceSection(sc, section, part) {
+  const [title, desc] = PARTS[part] || ['الشبكة والأجهزة', 'عنوان السيرفر في الشبكة، والوايفاي، والوقت، ووضع العمل بدون إنترنت، وأجهزة البلوتوث مثل يد بلايستيشن.'];
   const d = await guard(() => api.get('/api/admin/device')); if (!d) return;
-  const reload = () => { sc.innerHTML = ''; deviceSection(sc, section); };
-  const p = section(sc, 'الشبكة والأجهزة', 'عنوان السيرفر في الشبكة، والوايفاي، والوقت، ووضع العمل بدون إنترنت، وأجهزة البلوتوث مثل يد بلايستيشن.');
+  const reload = () => { sc.innerHTML = ''; deviceSection(sc, section, part); };
+  const p = section(sc, title, desc);
   if (!d.available) {
     p.appendChild(h(`<div class="card">${icon('info')} هذه الإعدادات متاحة على جهاز HOME ANAB المخصص (المثبّت من ملف ISO).</div>`));
     return;
   }
-  p.appendChild(netCard(d.net, reload));
-  p.appendChild(cableCard());
-  p.appendChild(bootCard());
-  p.appendChild(wifiCard(d.net.wifi || {}, reload));
-  p.appendChild(timeCard({ ...d.sys, weather: !!d.weather }, reload));
-  p.appendChild(btCard());
-  p.appendChild(diagCard());
+  const all = !PARTS[part];
+  if (all || part === 'net') {
+    p.appendChild(netCard(d.net, reload));
+    p.appendChild(cableCard());
+    p.appendChild(wifiCard(d.net.wifi || {}, reload));
+    p.appendChild(timeCard({ ...d.sys, weather: !!d.weather }, reload));
+  }
+  if (all || part === 'bt') p.appendChild(btCard());
+  if (all || part === 'hw') { p.appendChild(diagCard()); p.appendChild(bootCard()); }
 }
 
 // ------------------------------------------------------------------ البند 33: فحص الكابل
@@ -156,45 +166,114 @@ function diagCard() {
   return c;
 }
 
-// ------------------------------------------------------------------ عنوان IP
+// ------------------------------------------------------------------ البند 91: خصائص الشبكة (الكابل والوايفاي)
+// لكل منفذ موصول: الطريقة والعنوان والقناع والبوابة وDNS وMAC (والوايفاي: الشبكة والإشارة)، وعنوان ثابت أو تلقائي
+// بنفس الحمايات: الرجوع بعد 3 دقائق بلا تأكيد، ورفض عنوان مستعمل أو عنوان الراوتر.
+function netPorts(n) {
+  if (Array.isArray(n.ports) && n.ports.length) return n.ports;
+  // سيرفر قديم بلا `ports`: الكابل وحده كما كان
+  return n.iface ? [{ iface: n.iface, kind: 'wired', mode: n.mode, ip: n.ip, prefix: n.prefix, gateway: n.gateway, dns: n.dns, supported: n.supported }] : [];
+}
+function maskOf(p) {
+  const n = +p; if (!(n >= 0 && n <= 32)) return '';
+  const v = n ? (0xFFFFFFFF << (32 - n)) >>> 0 : 0;
+  return [24, 16, 8, 0].map(s => (v >>> s) & 255).join('.');
+}
+function signalText(s) {
+  if (s == null) return '';
+  const q = s > -55 ? 'ممتازة' : s > -67 ? 'جيدة' : s > -75 ? 'متوسطة' : 'ضعيفة';
+  return `${q} <span class="ltr muted">(${s} dBm)</span>`;
+}
 function netCard(n, reload) {
-  const c = h(`<div class="card" style="max-width:640px"><h4>${icon('wifi')} عنوان السيرفر في الشبكة (كابل)</h4>
+  const ports = netPorts(n);
+  const pend = n.pending_port || null;
+  const pendURL = pend && pend.ip ? `http://${pend.ip}${location.port ? ':' + location.port : ''}/` : '';
+  const c = h(`<div class="card net-props" style="max-width:640px"><h4>${icon('wifi')} خصائص الشبكة: الكابل والوايفاي</h4>
     ${n.pending ? `<div class="alert small" style="background:var(--accent-soft);padding:10px;border-radius:10px;margin-bottom:10px">
-      <b>العنوان الجديد يعمل؟</b> اضغط «تأكيد» خلال 3 دقائق، وإلا يعود العنوان القديم تلقائياً.
+      <b>العنوان الجديد يعمل؟</b> اضغط «تأكيد» خلال 3 دقائق، وإلا يعود الإعداد القديم تلقائياً.
+      ${pendURL ? `<div style="margin-top:6px">العنوان الجديد: <a class="ltr" href="${esc(pendURL)}">${esc(pendURL)}</a></div>` : ''}
       <div style="margin-top:8px"><button class="btn primary sm" data-x="confirm">${icon('check')} تأكيد العنوان</button></div></div>` : ''}
-    <p class="muted small">العنوان الحالي: <b class="ltr">${esc(n.ip || '—')}</b> · البوابة: <span class="ltr">${esc(n.gateway || '—')}</span> · الطريقة: ${n.mode === 'static' ? 'ثابت' : 'تلقائي (DHCP)'}</p>
-    ${!n.supported ? '<p class="muted">لا يمكن تغيير العنوان على هذا الجهاز.</p>' : `
-    <label class="check"><input type="radio" name="m" value="dhcp"> تلقائي من الراوتر (DHCP)</label>
-    <label class="check"><input type="radio" name="m" value="static"> عنوان ثابت</label>
-    <div class="tv-grid st">
-      <label>العنوان<input class="field" name="ip" dir="ltr" placeholder="192.168.1.50"></label>
-      <label>البادئة (24 = 255.255.255.0)<input class="field" name="prefix" dir="ltr" value="24"></label>
-      <label>البوابة (الراوتر)<input class="field" name="gateway" dir="ltr"></label>
-      <label>DNS (اختياري)<input class="field" name="dns" dir="ltr"></label>
-    </div>
-    <p class="muted small">اختر عنواناً خارج نطاق التوزيع التلقائي في الراوتر (مثل .50 أو .200). بعد الحفظ ينقطع الاتصال لحظات: افتح العنوان الجديد واضغط «تأكيد».</p>
-    <button class="btn primary" data-x="save">حفظ</button>`}</div>`);
+    ${n.resolv && n.resolv.servers ? `<p class="small np-resolv">DNS المستعمل الآن: <b class="ltr">${esc(n.resolv.servers.join(', ') || '—')}</b>
+      <span class="muted">${n.resolv.by === 'dhcpcd' ? '(من الراوتر)' : n.resolv.by === 'homeanab' ? '(من HOME ANAB)' : ''}</span></p>` : ''}
+    <div class="np-list"></div>
+    <p class="muted small">${icon('info')} الطريقة الأفضل: <b>حجز العنوان في الراوتر</b> (DHCP Reservation) لعنوان MAC الظاهر هنا، وتبقى الطريقة هنا «تلقائي». العنوان الثابت هنا يفيد إن لم يكن في الراوتر هذا الخيار.</p></div>`);
   const conf = $('[data-x=confirm]', c);
   if (conf) conf.onclick = async () => { if (await guard(() => api.post('/api/admin/net/confirm', {}))) { toast('تم تثبيت العنوان', 'ok'); reload(); } };
-  if (!n.supported) return c;
-  const f = (k) => $(`[name=${k}]`, c);
-  f('ip').value = n.ip || ''; f('prefix').value = n.prefix || 24; f('gateway').value = n.gateway || ''; f('dns').value = (n.dns || []).join(', ');
-  $$('[name=m]', c).forEach(r => { r.checked = r.value === n.mode; r.onchange = sync; });
-  function sync() { $('.st', c).style.display = $('[name=m]:checked', c)?.value === 'static' ? '' : 'none'; }
+  const list = $('.np-list', c);
+  if (!ports.length) list.innerHTML = '<p class="muted">لا يوجد منفذ شبكة ظاهر.</p>';
+  for (const p of ports) list.appendChild(portBox(p, n));
+  return c;
+}
+function portBox(p, n) {
+  const wifi = p.kind === 'wifi';
+  const here = !!p.ip && location.hostname === p.ip;
+  const title = wifi ? `الوايفاي${p.ssid ? ` · ${esc(p.ssid)}` : ''}` : 'الكابل';
+  const row = (k, v) => v ? `<tr><td class="muted">${k}</td><td>${v}</td></tr>` : '';
+  const b = h(`<div class="np-port" data-port="${esc(p.iface)}" style="border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px">
+    <b>${icon(wifi ? 'wifi' : 'activity')} ${title}</b> <span class="ltr muted small">${esc(p.iface)}</span>
+    ${here ? ' <span class="badge">تتصل الآن عبر هذا المنفذ</span>' : ''}
+    <table class="small" style="margin:8px 0;border-spacing:10px 2px">
+      ${row('الطريقة', p.mode === 'static' ? 'ثابت' : 'تلقائي (DHCP)')}
+      ${row('العنوان', p.ip ? `<span class="ltr">${esc(p.ip)}</span>` : '<span class="badge warn">بلا عنوان</span>')}
+      ${row('القناع', p.ip ? `<span class="ltr">${esc(p.mask || maskOf(p.prefix))}</span>` : '')}
+      ${row('البوابة (الراوتر)', p.gateway ? `<span class="ltr">${esc(p.gateway)}</span>` : '')}
+      ${row('DNS', (p.dns || []).length ? `<span class="ltr">${esc(p.dns.join(', '))}</span> <span class="muted">${p.dns_mode === 'manual' ? '(يدوي)' : '(من الراوتر)'}</span>` : '')}
+      ${row('MAC', p.mac ? `<span class="ltr">${esc(p.mac)}</span>` : '')}
+      ${wifi ? row('الإشارة', signalText(p.signal)) : ''}
+    </table>
+    ${p.supported === false ? `<p class="muted small">${wifi ? 'اتصل بشبكة وايفاي أولاً (في بطاقة «الوايفاي»)، ثم يمكنك تثبيت عنوانها هنا.' : 'لا يمكن تغيير العنوان على هذا الجهاز.'}</p>` : `
+    <details class="np-edit"><summary class="small">تغيير الطريقة (تلقائي / ثابت)</summary>
+      <label class="check"><input type="radio" name="m-${esc(p.iface)}" value="dhcp"> تلقائي من الراوتر (DHCP)</label>
+      <label class="check"><input type="radio" name="m-${esc(p.iface)}" value="static"> عنوان ثابت</label>
+      <div class="tv-grid st">
+        <label>العنوان<input class="field" name="ip" dir="ltr" placeholder="192.168.1.50"></label>
+        <label>البادئة (24 = 255.255.255.0)<input class="field" name="prefix" dir="ltr" value="24"></label>
+        <label>البوابة (الراوتر)<input class="field" name="gateway" dir="ltr"></label>
+      </div>
+      <div class="np-dns" style="margin:8px 0">
+        <b class="small">DNS (ترجمة الأسماء)</b>
+        <label class="check"><input type="radio" name="d-${esc(p.iface)}" value="router"> من الراوتر</label>
+        <label class="check"><input type="radio" name="d-${esc(p.iface)}" value="manual"> يدوي</label>
+        <input class="field dnsf" name="dns" dir="ltr" placeholder="1.1.1.1, 8.8.8.8" style="max-width:260px">
+        <p class="muted small" style="margin:4px 0 0">إن لم تعمل الأسماء (والشبكة تعمل) اختر «يدوي» واكتب 1.1.1.1.</p>
+      </div>
+      <p class="muted small">اختر عنواناً خارج نطاق التوزيع التلقائي في الراوتر (مثل .50 أو .200).
+        ${here ? '<b>أنت متصل عبر هذا المنفذ:</b> بعد الحفظ تنقطع الصفحة لحظات؛ افتح العنوان الجديد واضغط «تأكيد» خلال 3 دقائق.' : 'بعد الحفظ اضغط «تأكيد» خلال 3 دقائق، وإلا يعود الإعداد القديم.'}
+        ${wifi ? 'إن اتصلت لاحقاً بشبكة وايفاي أخرى يرجع الوايفاي إلى «تلقائي».' : ''}</p>
+      <button class="btn primary" data-x="save">حفظ</button>
+    </details>`}</div>`);
+  if (p.supported === false) return b;
+  const f = (k) => $(`[name=${k}]`, b);
+  f('ip').value = p.ip || ''; f('prefix').value = p.prefix || 24; f('gateway').value = p.gateway || n.gateway || ''; f('dns').value = (p.dns || []).join(', ');
+  const radios = $$(`input[name="m-${CSS.escape(p.iface)}"]`, b);
+  const dradios = $$(`input[name="d-${CSS.escape(p.iface)}"]`, b);
+  const dmode = () => dradios.find(r => r.checked)?.value || 'router';
+  dradios.forEach(r => { r.checked = r.value === (p.dns_mode || 'router'); r.onchange = sync; });
+  if (p.dns_mode !== 'manual') f('dns').value = '';
+  const mode = () => radios.find(r => r.checked)?.value || 'dhcp';
+  radios.forEach(r => { r.checked = r.value === (p.mode || 'dhcp'); r.onchange = sync; });
+  function sync() { $('.st', b).style.display = mode() === 'static' ? '' : 'none'; $('.dnsf', b).style.display = dmode() === 'manual' ? '' : 'none'; }
   sync();
-  $('[data-x=save]', c).onclick = async () => {
-    const mode = $('[name=m]:checked', c)?.value || 'dhcp';
-    const data = { mode, ip: f('ip').value.trim(), prefix: f('prefix').value.trim(), gateway: f('gateway').value.trim(), dns: f('dns').value };
-    const target = mode === 'static' ? data.ip : null;
-    if (!await confirmBox(mode === 'static'
-      ? `سيصبح عنوان السيرفر ${target}. سينقطع الاتصال لحظات، ثم افتح http://${target} واضغط «تأكيد العنوان» خلال 3 دقائق.`
-      : 'سيأخذ السيرفر عنوانه من الراوتر تلقائياً. قد يتغير العنوان، فاستخدم اسم الجهاز (مثل home-anab.local) للوصول إليه.', { ok: 'تطبيق' })) return;
+  $('[data-x=save]', b).onclick = async () => {
+    const m = mode();
+    const data = { iface: p.iface, mode: m, ip: f('ip').value.trim(), prefix: f('prefix').value.trim(), gateway: f('gateway').value.trim(),
+      dns_mode: dmode(), dns: dmode() === 'manual' ? f('dns').value : '' };
+    if (data.dns_mode === 'manual' && !/\d+\.\d+\.\d+\.\d+/.test(data.dns)) { toast('اكتب عنوان DNS، مثل 1.1.1.1', 'err'); return; }
+    const target = m === 'static' ? data.ip : null;
+    const url = target ? `http://${target}${location.port ? ':' + location.port : ''}/` : '';
+    const name = wifi ? 'الوايفاي' : 'الكابل';
+    if (!await confirmBox(m === 'static'
+      ? `سيصبح عنوان ${name} ${target}.${here ? ` ستنقطع هذه الصفحة لحظات، ثم افتح ${url}` : ''} واضغط «تأكيد العنوان» خلال 3 دقائق، وإلا يعود الإعداد القديم.`
+      : `سيأخذ ${name} عنوانه من الراوتر تلقائياً. قد يتغير العنوان، فاستخدم اسم الجهاز (مثل home-anab.local) للوصول إليه. اضغط «تأكيد العنوان» خلال 3 دقائق.`, { ok: 'تطبيق' })) return;
     if (!await guard(() => api.post('/api/admin/net', data))) return;
     toast('جارٍ تطبيق الإعداد…', 'ok');
-    if (target) setTimeout(() => { location.href = `http://${target}${location.port ? ':' + location.port : ''}/`; }, 6000);
-    else setTimeout(() => location.reload(), 8000);
+    if (here && target) {
+      // الصفحة ستنقطع: نعرض العنوان الجديد ورابطه ثم نذهب إليه
+      b.appendChild(h(`<div class="alert small" style="margin-top:10px">العنوان الجديد: <a class="ltr" href="${esc(url)}">${esc(url)}</a> — افتحه واضغط «تأكيد العنوان» خلال 3 دقائق.</div>`));
+      setTimeout(() => { location.href = url; }, 6000);
+    } else setTimeout(() => location.reload(), here ? 8000 : 4000);
   };
-  return c;
+  return b;
 }
 
 // ------------------------------------------------------------------ الوايفاي

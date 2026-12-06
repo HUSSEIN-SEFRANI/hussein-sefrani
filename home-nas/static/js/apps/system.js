@@ -176,21 +176,30 @@ const SECTIONS = [
   { id: 'phone', label: 'ربط الآيفون والأندرويد', icon: 'phone', keys: 'هاتف صور آيفون أندرويد اندرويد سامسونج مزامنة' },
   { id: 'backup', label: 'النسخ الاحتياطي', icon: 'save', admin: true, keys: 'قرص خارجي نسخة استعادة استرجاع يومي أسبوعي شهري usb فلاشة' },
   { id: 'tv', label: 'وضع التلفاز', icon: 'video', admin: true, keys: 'شاشة مربعات ألعاب تعليم أذان مواقيت الصلاة خلفية شاشة التوقف' },
-  { id: 'hostname', label: 'اسم الجهاز على الشبكة', icon: 'wifi', tabs: [
-    { id: 'hostname', label: 'اسم الجهاز', admin: true, keys: 'hsef local اسم الشبكة اسم السيرفر اسم الجهاز ويندوز netbios عنوان جهازين' },
-    { id: 'network', label: 'قرص الشبكة والتلفاز الذكي', keys: 'SMB DLNA ويندوز سامبا ماك قرص الشبكة التلفاز الذكي' }] },
+  // البند 91: «اسم الجهاز على الشبكة» صار تبويباً في «الشبكة والأجهزة» (للمدير). المستخدم العادي يرى «قرص الشبكة» وحده (user: للمستخدم العادي فقط)
+  { id: 'network', label: 'قرص الشبكة والتلفاز الذكي', icon: 'wifi', user: true, keys: 'SMB DLNA ويندوز سامبا ماك قرص الشبكة التلفاز الذكي' },
   { id: 'remote', label: 'من خارج المنزل', icon: 'shield', admin: true, keys: 'إنترنت وصول بعيد tailscale البيت' },
   { id: 'support', label: 'مساعدة عن بُعد', icon: 'phone', admin: true, keys: 'دعم مساعدة عن بعد صديق مشكلة رمز مفتاح tailscale' },
   { id: 'activation', label: 'التفعيل', icon: 'key', admin: true, keys: 'كود رقم الجهاز تجربة' },
   { id: 'transfer', label: 'التصدير والاستيراد وإعادة الضبط', icon: 'refresh', admin: true, keys: 'تصدير استيراد نقل جهاز جديد ملف anab إعادة ضبط المصنع مسح بداية جديدة' },
-  { id: 'storage', label: 'إدارة التخزين', icon: 'hdd', admin: true, keys: 'قرص اقراص هارد RAID مرآة مساحة ممتلئ SMART صحة حرارة سلة' },
-  { id: 'cpu', label: 'المعالج', icon: 'cpu', admin: true, keys: 'معالج حرارة ساخن مروحة بطء استهلاك intel amd' },
-  { id: 'device', label: 'الشبكة والأجهزة', icon: 'server', admin: true, keys: 'وايفاي wifi بلوتوث قبضة يد تحكم سماعة تعريفات عتاد صوت IP كابل' },
+  // البند 91: «معلومات الجهاز» (كانت «المعالج») بتبويبات، و«إدارة التخزين» صارت تبويباً فيها (الروابط القديمة cpu وstorage تعمل)
+  { id: 'devinfo', label: 'معلومات الجهاز', icon: 'cpu', admin: true, tabs: [
+    { id: 'cpu', label: 'المعالج', admin: true, keys: 'معالج حرارة ساخن مروحة بطء استهلاك intel amd' },
+    { id: 'ram', label: 'الرام', admin: true, keys: 'رام رامات ذاكرة RAM DDR4 DDR5 شريحة منفذ' },
+    { id: 'storage', label: 'إدارة التخزين', admin: true, keys: 'قرص اقراص هارد RAID مرآة مساحة ممتلئ SMART صحة حرارة سلة' },
+    { id: 'board', label: 'الجهاز واللوحة الأم', admin: true, keys: 'موديل الشركة اللوحة الأم BIOS نواة النظام مدة التشغيل' }] },
+  { id: 'device', label: 'الشبكة والأجهزة', icon: 'server', admin: true, tabs: [
+    { id: 'hostname', label: 'اسم الجهاز على الشبكة', admin: true, keys: 'hsef local اسم الشبكة اسم السيرفر اسم الجهاز ويندوز netbios جهازين SMB DLNA سامبا قرص الشبكة التلفاز الذكي' },
+    { id: 'netaddr', label: 'عنوان السيرفر في الشبكة', admin: true, keys: 'IP عنوان ثابت كابل وايفاي wifi DHCP راوتر فحص الكابل الوقت بدون إنترنت' },
+    { id: 'bt', label: 'البلوتوث ويد الألعاب', admin: true, keys: 'بلوتوث قبضة يد تحكم سماعة بلايستيشن' },
+    { id: 'hwdiag', label: 'تشخيص الأجهزة', admin: true, keys: 'تعريفات عتاد صوت قطعة usb سرعة الإقلاع' }] },
   { id: 'addons', label: 'الإضافات', icon: 'store', admin: true, keys: 'إضافة اضافة تطبيق جانبي zip واتساب واتس' },
   { id: 'logs', label: 'سجل النشاط', icon: 'clock', admin: true, keys: 'سجل من فعل ماذا تقرير للدعم تصدير مشكلة' },
 ];
 // القسم الأب لكل تبويب (لفتح الروابط القديمة على التبويب الصحيح)
 const TAB_PARENT = Object.fromEntries(SECTIONS.flatMap((s) => (s.tabs || []).map((t) => [t.id, s.id])));
+// البند 91: للمدير «قرص الشبكة» داخل تبويب «اسم الجهاز على الشبكة»
+const TAB_ALIAS = { network: 'hostname' };
 
 // رموز QR محلية (بدون إنترنت): تُحمَّل عند الحاجة فقط
 let qrReady = null;
@@ -258,9 +267,10 @@ registerApp({
     $('.side-toggle', win.body).onclick = () => side.classList.toggle('open');
     if (matchMedia('(max-width:760px)').matches) $('.side-toggle-bar', win.body).style.display = '';
     // للمستخدم العادي: الأقسام والتبويبات المسموحة فقط (القسم الذي لم يبق فيه تبويب يختفي)
-    const ok = (x) => !x.admin || ME.is_admin;
+    const ok = (x) => (!x.admin || ME.is_admin) && !(x.user && ME.is_admin);
     const mine = SECTIONS.filter(ok).map((s) => (s.tabs ? { ...s, tabs: s.tabs.filter(ok) } : s)).filter((s) => !s.tabs || s.tabs.length);
     const show = (id) => {
+      if (!mine.some((x) => x.id === id) && TAB_ALIAS[id]) id = TAB_ALIAS[id];
       const s = mine.find(x => x.id === (TAB_PARENT[id] || id)) || mine[0];
       $$('.side-item', side).forEach(b => b.classList.toggle('active', b.dataset.s === s.id));
       $('.st', win.body).textContent = s.label; side.classList.remove('open');
@@ -314,8 +324,8 @@ function ioHtml(d, n = 8) {
 // ------------------------------------------------------------------ البند 82: فحص الجاهزية
 // لا اتصال خارجي إلا عند ضغط «افحص الآن». بعد التنصيب الأول (لم يُفحص بعد) تظهر دعوة واحدة.
 const READY_ICON = { ok: '✅', warn: '⚠️', bad: '❌', none: '▫️' };
-const READY_GO = { net: 'device', dns: 'device', internet: 'device', clock: 'device', offline: 'device', wifi: 'device', bt: 'device',
-  hw: 'device', pads: 'device', audio: 'tv', update: 'general', disks: 'storage', backup: 'backup', activation: 'activation' };
+const READY_GO = { net: 'netaddr', dns: 'netaddr', internet: 'netaddr', clock: 'netaddr', offline: 'netaddr', wifi: 'netaddr', bt: 'bt',
+  hw: 'hwdiag', pads: 'bt', audio: 'tv', update: 'general', disks: 'storage', backup: 'backup', activation: 'activation' };
 const readyText = (d) => `فحص الجاهزية · HOME ANAB · ${d.t.replace('T', ' ')}\n`
   + d.rows.map((r) => `${READY_ICON[r.state]} ${r.label}: ${r.text}${r.fix ? ` ← ${r.fix}` : ''}`).join('\n');
 function readyCard(go) {
@@ -368,7 +378,7 @@ const CP = {
     const bar = (pct, warn) => `<div class="ov-bar"><i style="width:${Math.min(100, Math.max(1, pct))}%" class="${warn ? 'warn' : ''}"></i></div>`;
     const alerts = he ? he.alerts || [] : [];
     const cards = [];
-    cards.push(card(alerts.length ? (alerts.some(a => a.level === 'err') ? 'backup' : 'device') : 'overview', alerts.length ? 'info' : 'check',
+    cards.push(card(alerts.length ? (alerts.some(a => a.level === 'err') ? 'backup' : 'hwdiag') : 'overview', alerts.length ? 'info' : 'check',
       alerts.length ? `تنبيهات (${alerts.length})` : 'كل شيء سليم',
       alerts.length ? `<ul class="ov-list">${alerts.slice(0, 4).map(a => `<li class="${a.level === 'err' ? 'err' : 'warn'}"><b>${esc(a.title)}</b><span>${esc(a.text)}</span></li>`).join('')}</ul>`
         : '<p class="muted small">لا توجد مشاكل في الأقراص أو المساحة أو النسخ الاحتياطي.</p>', alerts.some(a => a.level === 'err') ? 'err' : alerts.length ? 'warn' : 'ok'));
@@ -730,6 +740,7 @@ const CP = {
     const draw = async () => {
       if (!box.isConnected) return;
       const d = await api.get('/api/admin/cpu').catch(() => null);
+      if (!box.isConnected) return;
       if (!d) { box.innerHTML = '<p class="muted">تعذر الاتصال بالسيرفر</p>'; return; }
       const lv = LV[d.level];
       box.innerHTML = `
@@ -753,6 +764,63 @@ const CP = {
       clearTimeout(timer); timer = setTimeout(draw, 5000);
     };
     draw();
+  },
+
+  // البند 91: الرام (الحجم والمستعمل، والشرائح من جدول SMBIOS: العدد والمنافذ والنوع والسرعة والشركة والموديل)
+  async ram(sc) {
+    const p = section(sc, 'الرام', 'حجم الذاكرة وما يُستعمل منها الآن، وكل شريحة: منفذها وحجمها ونوعها وسرعتها وشركتها. يُحدَّث كل 5 ثوانٍ.');
+    const memBox = h('<div class="card mem-card" style="max-width:760px"><div class="ov-h">' + icon('server') + ' الذاكرة (الرام)</div><div class="mb muted small">جارٍ القراءة…</div></div>');
+    p.appendChild(memBox);
+    const gb = (b) => b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(b >= 10 * 1024 ** 3 ? 0 : 1)} GB` : `${Math.round(b / 1024 ** 2)} MB`;
+    const drawMem = (m) => {
+      const mb = $('.mb', memBox); if (!m) { mb.textContent = 'تعذرت القراءة'; return; }
+      mb.classList.remove('muted', 'small');
+      const hw = m.hw && m.hw.available ? m.hw : null;
+      const row = (k, v) => v ? `<div class="ov-row small"><span>${k}</span><span translate="no" dir="ltr">${v}</span></div>` : '';
+      const mods = hw ? hw.modules : [];
+      const kinds = [...new Set(mods.map((x) => [x.type, x.form].filter(Boolean).join(' ')).filter(Boolean))].join('، ');
+      mb.innerHTML = `
+        ${m.total ? `<div class="ov-row"><span>الحجم</span><b translate="no" dir="ltr">${hw && hw.total_mb ? gb(hw.total_mb * 1024 ** 2) : gb(m.total)}</b></div>
+          <div class="ov-row small"><span>المستعمل الآن</span><span translate="no" dir="ltr">${gb(m.used)} (${m.percent}%)</span></div>
+          <div class="ov-bar"><i style="width:${Math.max(1, Math.min(100, m.percent))}%" class="${m.percent > 90 ? 'warn' : ''}"></i></div>` : ''}
+        ${hw ? `${row('عدد الشرائح', `${hw.slots_used}${hw.slots_total ? ` / ${hw.slots_total} منافذ` : ''}`)}
+          ${row('النوع', kinds)}
+          ${row('أقصى ما يدعمه الجهاز', hw.max_bytes ? gb(hw.max_bytes) : '')}
+          ${hw.empty && hw.empty.length ? `<p class="muted small" style="margin:6px 0">منفذ فارغ: <span dir="ltr">${esc(hw.empty.filter(Boolean).join(', ') || hw.empty.length)}</span> — يمكن إضافة شريحة.</p>` : ''}
+          <table class="small mem-mods" style="width:100%;margin-top:8px;border-collapse:collapse">
+            <tr class="muted"><td>المنفذ</td><td>الحجم</td><td>النوع</td><td>السرعة</td><td>الشركة</td><td>الموديل</td></tr>
+            ${mods.map((x) => `<tr><td dir="ltr">${esc(x.slot || '—')}</td><td dir="ltr">${x.size_mb ? gb(x.size_mb * 1024 ** 2) : '—'}</td>
+              <td dir="ltr">${esc([x.type, x.form].filter(Boolean).join(' ') || '—')}</td>
+              <td dir="ltr">${x.configured_speed || x.speed ? `${x.configured_speed || x.speed} MT/s${x.speed && x.configured_speed && x.speed !== x.configured_speed ? ` (${x.speed})` : ''}` : '—'}</td>
+              <td translate="no">${esc(x.manufacturer || '—')}</td><td translate="no" dir="ltr">${esc(x.part || '—')}</td></tr>`).join('')}
+          </table>`
+        : '<p class="muted small" style="margin:6px 0 0">تفاصيل الشرائح (العدد والنوع والسرعة والشركة) تظهر على جهاز HOME ANAB المخصص فقط.</p>'}
+        ${m.swap_total ? `<p class="muted small" style="margin:8px 0 0">ذاكرة احتياطية على القرص (swap): ${gb(m.swap_used)} / ${gb(m.swap_total)}</p>` : ''}`;
+    };
+    let timer = 0;
+    const draw = async () => {
+      if (!memBox.isConnected) return;
+      drawMem(await api.get('/api/admin/memory').catch(() => null));
+      clearTimeout(timer); timer = setTimeout(draw, 5000);
+    };
+    draw();
+  },
+
+  // البند 91: الجهاز واللوحة الأم (من /sys/class/dmi/id) والنظام
+  async board(sc) {
+    const p = section(sc, 'الجهاز واللوحة الأم', 'شركة الجهاز وموديله، واللوحة الأم، وإصدار BIOS، والنظام. مفيد عند طلب المساعدة أو شراء قطعة.');
+    const d = await guard(() => api.get('/api/admin/board')); if (!d) return;
+    const row = (k, v) => v ? `<div class="ov-row small"><span>${k}</span><span translate="no" dir="ltr">${esc(v)}</span></div>` : '';
+    const up = d.uptime_s != null ? `${Math.floor(d.uptime_s / 86400)} ي ${Math.floor(d.uptime_s % 86400 / 3600)} س ${Math.floor(d.uptime_s % 3600 / 60)} د` : '';
+    p.appendChild(h(`<div class="ov-grid">
+      <div class="card"><div class="ov-h">${icon('server')} الجهاز</div>
+        ${row('الشركة', d.vendor)}${row('الموديل', [d.product, d.version].filter(Boolean).join(' '))}${row('الشكل', d.chassis)}
+        ${!d.vendor && !d.product ? '<p class="muted small">لا يعطي هذا الجهاز اسمه (آلة افتراضية أو جهاز مجمّع).</p>' : ''}</div>
+      <div class="card"><div class="ov-h">${icon('cpu')} اللوحة الأم وBIOS</div>
+        ${row('اللوحة الأم', [d.board_vendor, d.board_name].filter(Boolean).join(' '))}${row('BIOS', [d.bios_vendor, d.bios_version].filter(Boolean).join(' '))}
+        ${row('تاريخ BIOS', d.bios_date)}${row('طريقة الإقلاع', d.boot)}</div>
+      <div class="card"><div class="ov-h">${icon('info')} النظام</div>
+        ${row('HOME ANAB', d.app_version)}${row('النظام', d.os)}${row('النواة', d.kernel)}${row('يعمل منذ', up)}</div></div>`));
   },
 
   // البند 10، ثم البند 85: اسم واحد للجهاز (اسم العرض)، ومنه اسم الشبكة وويندوز والتلفاز الذكي
@@ -817,10 +885,14 @@ const CP = {
     };
     draw();
     p.appendChild(c);
+    await CP.network(sc);   // البند 91: قرص الشبكة والتلفاز الذكي تحت الاسم (الاسم نفسه يظهر في ويندوز والتلفاز الذكي)
   },
 
   tv(sc) { return tvSection(sc, section); },
   device(sc) { return deviceSection(sc, section); },
+  netaddr(sc) { return deviceSection(sc, section, 'net'); },   // البند 91
+  bt(sc) { return deviceSection(sc, section, 'bt'); },
+  hwdiag(sc) { return deviceSection(sc, section, 'hw'); },
   activation(sc) { return activationSection(sc); },
 
   async account(sc) {

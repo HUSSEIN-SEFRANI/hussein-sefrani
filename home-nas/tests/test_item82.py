@@ -40,7 +40,7 @@ res.append(ok(all(r["fix"] for r in good.values() if r["state"] in ("warn", "bad
 # 2) DNS لا يعمل والشبكة تعمل (ما حدث في تنصيب جديد عند صديق)
 s = dict(base); s["dns"] = {"ok": False, "host": "raw.githubusercontent.com", "error": "Temporary failure"}; s["https"] = None
 r = st(readiness.evaluate(extras(s)))
-res.append(ok(r["net"]["state"] == "ok" and r["dns"]["state"] == "bad" and "تلقائي من الراوتر" in r["dns"]["fix"]
+res.append(ok(r["net"]["state"] == "ok" and r["dns"]["state"] == "bad" and "1.1.1.1" in r["dns"]["fix"] and "عنوان السيرفر في الشبكة" in r["dns"]["fix"]
               and r["internet"]["state"] == "none" and r["update"]["state"] == "none",
               f"DNS لا يعمل ← ❌ DNS مع الحل «{r['dns']['fix'][:40]}…»، والإنترنت والتحديث «لم يُفحص»"))
 # 3) وضع بدون إنترنت

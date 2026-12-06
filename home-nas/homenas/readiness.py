@@ -109,6 +109,32 @@ def _update(raw: dict, upd: dict | None) -> dict:
     return _row("update", L, "ok", f"النظام محدّث ({cur})" + (" · التوقيع ✔" if sig == "ok" else ""))
 
 
+# البند 91: سطر DNS يقول أي خادم يُستعمل وماذا قال، والحل حسب المنفذ (الكابل أو الوايفاي)
+DNS_ERR = {"timeout": "لم يجب خلال 8 ثوانٍ", "Temporary failure in name resolution": "لا يجيب أي خادم",
+           "Name or service not known": "الخادم أجاب: الاسم غير معروف"}
+
+
+def dns_problem(net: dict, dns: dict) -> str:
+    servers = net.get("dns") or []
+    if not servers:
+        return "الشبكة تعمل لكن ترجمة الأسماء لا تعمل (لا يوجد خادم DNS)"
+    err = str(dns.get("error") or "")
+    why = next((v for k, v in DNS_ERR.items() if k in err), err[:80])
+    each = [f"{x['server']} {'يجيب' if x.get('ok') else 'لا يجيب'}" for x in (dns.get("servers") or []) if x.get("ok") is not None]
+    by = {"dhcpcd": "من الراوتر (dhcpcd)", "homeanab": "من HOME ANAB"}.get(net.get("dns_by") or "", "")
+    return ("الشبكة تعمل لكن ترجمة الأسماء لا تعمل · DNS: " + "، ".join(servers[:3]) + (f" ({by})" if by else "")
+            + (f" · {why}" if why else "") + (f" · {'، '.join(each)}" if each else ""))
+
+
+def dns_fix(net: dict) -> str:
+    port = "الوايفاي" if net.get("wifi") else "الكابل"
+    if net.get("dns_mode") == "manual":
+        return (f"«الشبكة والأجهزة» ← «عنوان السيرفر في الشبكة» ← مربع {port} ← «تغيير الطريقة»: "
+                "DNS ← «من الراوتر»، أو اكتب 1.1.1.1.")
+    return (f"«الشبكة والأجهزة» ← «عنوان السيرفر في الشبكة» ← مربع {port} ← «تغيير الطريقة»: "
+            "DNS ← «يدوي» واكتب 1.1.1.1 (يبقى العنوان تلقائياً). وإن لم ينفع: أطفئ الراوتر وشغّله.")
+
+
 def evaluate(raw: dict | None, upd: dict | None = None, arrays=None, disks=None, du=None, backup=None, act=None) -> list[dict]:
     """كل سطر: {key, label, state, text, fix}. raw = ناتج «hsef-extras readiness» (None خارج جهاز HOME ANAB)."""
     rows = []
@@ -133,8 +159,7 @@ def evaluate(raw: dict | None, upd: dict | None = None, arrays=None, disks=None,
             rows.append(_row("dns", "DNS", "none", "لم يُفحص: لا شبكة"))
             rows.append(_row("internet", "الإنترنت", "none", "لم يُفحص: لا شبكة"))
         elif not dns.get("ok"):
-            rows.append(_row("dns", "DNS", "bad", "الشبكة تعمل لكن ترجمة الأسماء لا تعمل" + ("" if net.get("dns") else " (لا يوجد خادم DNS)"),
-                             "في «الشبكة والأجهزة» ← «عنوان السيرفر في الشبكة» اختر «تلقائي من الراوتر»، أو اكتب DNS ‏1.1.1.1."))
+            rows.append(_row("dns", "DNS", "bad", dns_problem(net, dns), dns_fix(net)))
             rows.append(_row("internet", "الإنترنت", "none", "لم يُفحص: DNS لا يعمل"))
         else:
             rows.append(_row("dns", "DNS", "ok", f"{dns.get('host')}" + (f" · {dns['ms']} ms" if dns.get("ms") is not None else "")))

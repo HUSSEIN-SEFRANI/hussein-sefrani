@@ -73,7 +73,8 @@ r = subprocess.run([sys.executable, H, "wired-base", "eno1"], env=env)
 res.append(ok(r.returncode == 0 and (run / "eno1.base").read_text().split() == ["4", "6"] and diag()["ports"][0]["downs"] == 0,
               "wired-base يحفظ خط أساس جديد (بعد حفظ إعدادات الشبكة)"))
 src = Path(H).read_text(encoding="utf-8")
-res.append(ok("ifup {ifc}; /usr/local/sbin/hsef-extras wired-base {ifc}" in src and "wired_base(ifc)   # البند 78" in src,
+# البند 91: الأمر نفسه بعد ifup، للكابل فقط (لا للوايفاي)
+res.append(ok('base = f"; /usr/local/sbin/hsef-extras wired-base {ifc}" if kind == "wired" else ""' in src and "ifup {ifc}{base}" in src and "wired_base(ifc)   # البند 78" in src,
               "net-set وnet-revert يحفظان خط الأساس بعد ifup"))
 # ٦. العدّاد أقل من خط الأساس (أُعيد تحميل الكرت) ← لا أرقام سالبة
 (sysn / "eno1/carrier_down_count").write_text("1\n")

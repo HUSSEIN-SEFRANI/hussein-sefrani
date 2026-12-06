@@ -1597,21 +1597,128 @@ def wifi_hotplug(name: str):
     if cfg == name or (cfg and cfg in wifi_ifaces()):
         return   # نفس البطاقة (يتولاها allow-hotplug)، أو البطاقة المحفوظة ما زالت موصولة
     ensure_linkdown_sysctl()
-    WIFI_FILE.write_text(f"allow-hotplug {name}\niface {name} inet dhcp\n    wpa-conf {WIFI_CONF}\n")
+    # البند 91: البطاقة الجديدة تأخذ إعداد القديمة نفسه (ثابت أو تلقائي)
+    old = WIFI_FILE.read_text() if (cfg and WIFI_FILE.exists()) else ""
+    WIFI_FILE.write_text(_re.sub(rf"(?<![\w.-]){_re.escape(cfg)}(?![\w.-])", name, old) if old else wifi_stanza(name))
     subprocess.run(["sh", "-c", f"ip link set {name} up; ifup {name}"], capture_output=True, timeout=120)
     if iface_ipv4(name):
         subprocess.run(["systemctl", "restart", "avahi-daemon"], capture_output=True)
 
 
+def iface_kind(name: str) -> str | None:
+    """البند 91: نوع المنفذ الذي يُضبط عنوانه: wired (الكابل) أو wifi."""
+    if FAKE:
+        return "wifi" if name.startswith("wl") else "wired" if _re.match(r"^(e[\w.-]{1,13})$", name) else None
+    if name and name == wired_iface():
+        return "wired"
+    if name and (name in wifi_ifaces() or name == configured_wifi_iface()):
+        return "wifi"
+    return None
+
+
+def wifi_stanza(name: str, static=None) -> str:
+    """البند 91: كتلة الوايفاي في WIFI_FILE. كلمة السر تبقى في WIFI_CONF (wpa-conf) كما هي.
+    metric أعلى من الكابل حتى لا تتعارض بوابتا المنفذين (ip route add default «File exists»)."""
+    if not static:
+        return f"allow-hotplug {name}\niface {name} inet dhcp\n    wpa-conf {WIFI_CONF}\n"
+    return (f"allow-hotplug {name}\niface {name} inet static\n    address {static['ip']}/{static['prefix']}\n"
+            f"    gateway {static['gateway']}\n    metric 600\n    wpa-conf {WIFI_CONF}\n")
+
+
+RESOLV = Path("/etc/resolv.conf")
+WIFI_BAK = Path("/etc/network/hsef-wifi.hsef-bak")        # خارج interfaces.d حتى لا يقرأه ifupdown
+NET_PENDING = Path("/run/hsef-net-pending.json")
+
+
+def _mask(prefix) -> str | None:
+    try:
+        p = int(prefix)
+    except (TypeError, ValueError):
+        return None
+    v = (0xFFFFFFFF << (32 - p)) & 0xFFFFFFFF if 0 <= p <= 32 else 0
+    return ".".join(str(v >> s & 255) for s in (24, 16, 8, 0))
+
+
+def wifi_link(name: str) -> dict:
+    """اسم الشبكة وقوة الإشارة من iw (بلا root ولا حزم جديدة)."""
+    out = {}
+    try:
+        t = subprocess.run(["iw", "dev", name, "link"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return out
+    m = _re.search(r"^\s*SSID:\s*(.+)$", t, _re.M)
+    if m:
+        out["ssid"] = m.group(1).strip()
+    m = _re.search(r"signal:\s*(-?\d+)", t)
+    if m:
+        out["signal"] = int(m.group(1))
+    return out
+
+
+def net_pending() -> dict | None:
+    try:
+        return json.loads(NET_PENDING.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def net_ports(addrs=None, routes=None, links=None) -> list[dict]:
+    """البند 91: خصائص كل منفذ (الكابل والوايفاي)."""
+    addrs = jrun(["ip", "-j", "addr"]) if addrs is None else addrs
+    routes = jrun(["ip", "-j", "route", "show", "default"]) if routes is None else routes
+    dns = [l.split()[1] for l in Path("/etc/resolv.conf").read_text().splitlines()
+           if l.startswith("nameserver") and len(l.split()) > 1] if Path("/etc/resolv.conf").exists() else []
+    itxt = IFACES.read_text() if IFACES.exists() else ""
+    wtxt = WIFI_FILE.read_text() if WIFI_FILE.exists() else ""
+    ports, man = [], dns_manual()
+    wi = wifi_iface()
+    for kind, name in (("wired", wired_iface()), ("wifi", wi)):
+        if not name:
+            continue
+        l = next((x for x in addrs if x.get("ifname") == name), {})
+        a = next((x for x in l.get("addr_info", []) if x.get("family") == "inet"), {})
+        txt = itxt if kind == "wired" else wtxt
+        static = bool(_re.search(rf"iface\s+{_re.escape(name)}\s+inet\s+static", txt))
+        p = {"iface": name, "kind": kind, "mode": "static" if static else "dhcp", "ip": a.get("local"),
+             "prefix": a.get("prefixlen"), "mask": _mask(a.get("prefixlen")) if a else None,
+             "gateway": next((r.get("gateway") for r in routes if r.get("dev") == name and r.get("gateway")), None),
+             "dns": (man.get(name) or dns_router(name)) if a else [], "dns_mode": "manual" if man.get(name) else "router",
+             "mac": l.get("address"), "up": "UP" in (l.get("flags") or []) and l.get("operstate") != "DOWN"}
+        if kind == "wifi":
+            p["usb"] = is_usb_iface(name)
+            p["configured"] = bool(wtxt) and WIFI_CONF.exists()
+            p.update(wifi_link(name))
+            if "ssid" not in p and WIFI_CONF.exists():
+                m = _re.search(r'ssid="(.*?)"', WIFI_CONF.read_text())
+                p["ssid"] = m.group(1) if m else None
+            p["supported"] = p["configured"]
+        else:
+            p["supported"] = IFACES.exists()
+        ports.append(p)
+    return ports
+
+
+FAKE_PORTS = [
+    {"iface": "enp1s0", "kind": "wired", "mode": "dhcp", "ip": "192.168.1.25", "prefix": 24, "mask": "255.255.255.0",
+     "gateway": "192.168.1.1", "dns": ["192.168.1.1"], "mac": "52:54:00:12:34:56", "up": True, "supported": True, "dns_mode": "router"},
+    {"iface": "wlan0", "kind": "wifi", "mode": "dhcp", "ip": "192.168.1.40", "prefix": 24, "mask": "255.255.255.0",
+     "gateway": "192.168.1.1", "dns": ["192.168.1.1"], "mac": "52:54:00:ab:cd:ef", "up": True, "supported": True, "dns_mode": "router",
+     "configured": True, "usb": True, "ssid": "Home", "signal": -58}]
+
+
 def net_status():
     if FAKE:
         print(json.dumps({"iface": "enp1s0", "mode": "dhcp", "ip": "192.168.1.25", "prefix": 24, "gateway": "192.168.1.1",
-                          "dns": ["192.168.1.1"], "pending": False, "supported": True,
-                          "wifi": {"iface": "wlan0", "installed": True, "ssid": None}}))
+                          "dns": ["192.168.1.1"], "pending": False, "pending_port": None, "supported": True,
+                          "wifi": {"iface": "wlan0", "installed": True, "ssid": None}, "ports": FAKE_PORTS,
+                          "resolv": {"servers": ["192.168.1.1"], "by": "homeanab"}}))
         return
     ifc = wired_iface()
-    addr = next((a for l in jrun(["ip", "-j", "addr"]) if l.get("ifname") == ifc for a in l.get("addr_info", []) if a.get("family") == "inet"), {})
-    gw = next((r.get("gateway") for r in jrun(["ip", "-j", "route", "show", "default"]) if r.get("gateway")), None)
+    addrs = jrun(["ip", "-j", "addr"])
+    routes = jrun(["ip", "-j", "route", "show", "default"])
+    addr = next((a for l in addrs if l.get("ifname") == ifc for a in l.get("addr_info", []) if a.get("family") == "inet"), {})
+    gw = next((r.get("gateway") for r in routes if r.get("gateway") and (not ifc or r.get("dev") == ifc)), None) \
+        or next((r.get("gateway") for r in routes if r.get("gateway")), None)
     dns = [l.split()[1] for l in Path("/etc/resolv.conf").read_text().splitlines() if l.startswith("nameserver")] if Path("/etc/resolv.conf").exists() else []
     txt = IFACES.read_text() if IFACES.exists() else ""
     mode = "static" if ifc and _re.search(rf"iface\s+{_re.escape(ifc)}\s+inet\s+static", txt) else "dhcp"
@@ -1621,9 +1728,16 @@ def net_status():
         txt = WIFI_CONF.read_text() if WIFI_CONF.exists() else WIFI_FILE.read_text()
         m = _re.search(r'ssid="(.*?)"', txt) or _re.search(r'wpa-ssid\s+"?(.*?)"?\s*$', txt, _re.M)
         wifi["ssid"] = m.group(1) if m else None
-        wifi["ip"] = next((a.get("local") for l in jrun(["ip", "-j", "addr"]) if l.get("ifname") == wi for a in l.get("addr_info", []) if a.get("family") == "inet"), None)
+        wifi["ip"] = next((a.get("local") for l in addrs if l.get("ifname") == wi for a in l.get("addr_info", []) if a.get("family") == "inet"), None)
+    pending = unit_active("hsef-net-revert.timer")
+    pend = net_pending() if pending else None
+    try:
+        ports = net_ports(addrs, routes)
+    except Exception:   # لا نُسقط الصفحة كلها بسبب الخصائص
+        ports = []
     print(json.dumps({"iface": ifc, "mode": mode, "ip": addr.get("local"), "prefix": addr.get("prefixlen"), "gateway": gw, "dns": dns,
-                      "pending": unit_active("hsef-net-revert.timer"), "supported": IFACES.exists() and bool(ifc), "wifi": wifi}))
+                      "pending": pending, "pending_port": pend, "supported": IFACES.exists() and bool(ifc), "wifi": wifi,
+                      "ports": ports, "resolv": resolv_now()}))
 
 
 def iface_stanza(ifc, static=None) -> str:
@@ -1705,16 +1819,174 @@ def free_address_near(ifc: str, ip: str) -> str | None:
     return None
 
 
-def net_set(mode: str, ip="", prefix="24", gateway="", dns=""):
-    """يغيّر العنوان مع شبكة أمان: إن لم يُؤكَّد من العنوان الجديد خلال 3 دقائق يعود الإعداد القديم."""
-    ifc = "eth0" if FAKE else wired_iface()
-    if not FAKE and (not ifc or not IFACES.exists()):
+# ----------------------------------------------------------------------------- البند 91: DNS لكل منفذ
+# dhcpcd (ifupdown في ديبيان 13) يكتب /etc/resolv.conf بنفسه عند كل اتصال/انقطاع (hook 20-resolv.conf، بلا resolvconf):
+# فما يكتبه net_set للعنوان الثابت كان يضيع، وعند انقطاع منفذ dhcp قد يبقى الملف بلا خادم.
+# الآن: DNS_FILE فيه DNS اليدوي لكل منفذ (ثابت أو «تلقائي مع DNS يدوي»)، وdns_apply يكتب resolv.conf من المنافذ المتصلة
+# (بترتيب الطريق الافتراضي): اليدوي، وإلا ما أعطاه الراوتر (ملفات dhcpcd لكل منفذ). ويشغّله dhcpcd بعد كل حدث (exit-hook).
+DNS_FILE = Path(os.environ["HSEF_DNS_FILE"]) if FAKE and os.environ.get("HSEF_DNS_FILE") else Path("/etc/homenas/dns.json")
+DNS_BAK = Path("/etc/homenas/dns.json.hsef-bak")
+DHCPCD_DNS = Path("/run/dhcpcd/hook-state/resolv.conf")      # ملف لكل منفذ: <منفذ>.dhcp / .ra / .dhcp6
+DHCPCD_EXIT_HOOK = Path("/etc/dhcpcd.exit-hook")
+DNS_HEADER = "# Generated by HOME ANAB (hsef-extras dns-apply)"
+DNS_HOOK_SH = ("# HOME ANAB (البند 91): resolv.conf من DNS كل منفذ (اليدوي أو من الراوتر) بعد كل حدث من dhcpcd\n"
+               "[ -x /usr/local/sbin/hsef-extras ] && /usr/local/sbin/hsef-extras dns-apply >/dev/null 2>&1 || true\n")
+
+
+def dns_manual() -> dict:
+    try:
+        d = json.loads(DNS_FILE.read_text())
+        return {k: [x for x in v if valid_ip(x)] for k, v in d.items() if isinstance(v, list)} if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def dns_set_manual(ifc: str, servers):
+    d = dns_manual()
+    if servers:
+        d[ifc] = [s for s in servers if valid_ip(s)][:3]
+    else:
+        d.pop(ifc, None)
+    DNS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    DNS_FILE.write_text(json.dumps(d))
+
+
+def dns_router(ifc: str) -> list[str]:
+    """ما أعطاه الراوتر لهذا المنفذ (dhcpcd): IPv4 أولاً."""
+    out = []
+    for f in sorted(DHCPCD_DNS.glob(f"{ifc}.*"), key=lambda p: (p.suffix != ".dhcp", p.name)):
+        try:
+            out += [l.split()[1] for l in f.read_text().splitlines() if l.startswith("nameserver") and len(l.split()) > 1]
+        except OSError:
+            pass
+    return sorted(dict.fromkeys(out), key=lambda s: ":" in s)
+
+
+def resolv_now() -> dict:
+    """الخوادم في /etc/resolv.conf الآن، ومن كتبه."""
+    try:
+        txt = RESOLV.read_text()
+    except OSError:
+        return {"servers": [], "by": None}
+    first = next((l for l in txt.splitlines() if l.strip()), "")
+    by = "homeanab" if first.startswith(DNS_HEADER) else "dhcpcd" if "dhcpcd" in first else \
+         "systemd-resolved" if RESOLV.is_symlink() else "other"
+    return {"servers": [l.split()[1] for l in txt.splitlines() if l.startswith("nameserver") and len(l.split()) > 1], "by": by}
+
+
+def dns_apply(routes=None, has_ip=None) -> list[str]:
+    """يكتب resolv.conf من المنافذ المتصلة. لا يمسح الملف إن لم يجد أي خادم (يبقى ما فيه)."""
+    if RESOLV.is_symlink():
+        return []   # systemd-resolved أو غيره يدير الملف
+    routes = jrun(["ip", "-j", "-4", "route", "show", "default"]) if routes is None else routes
+    has_ip = iface_ipv4 if has_ip is None else has_ip
+    order = [r.get("dev") for r in sorted(routes, key=lambda r: r.get("metric") or 0) if r.get("dev")]
+    for n in (wired_iface(), wifi_iface()):
+        if n and n not in order:
+            order.append(n)
+    man, servers = dns_manual(), []
+    for n in dict.fromkeys(order):
+        if not has_ip(n):
+            continue
+        servers += man.get(n) or dns_router(n)
+    servers = list(dict.fromkeys(servers))[:3]
+    if servers:
+        RESOLV.write_text(DNS_HEADER + "\n" + "".join(f"nameserver {s}\n" for s in servers))
+    return servers
+
+
+def ensure_dns_hook():
+    if not FAKE and (not DHCPCD_EXIT_HOOK.exists() or DHCPCD_EXIT_HOOK.read_text() != DNS_HOOK_SH):
+        DHCPCD_EXIT_HOOK.write_text(DNS_HOOK_SH)
+
+
+def dns_query(server: str, host: str, timeout: float = 2.0) -> dict:
+    """سؤال DNS واحد (UDP) لخادم محدد: يجيب؟ ومتى؟ (لمعرفة أي خادم في resolv.conf لا يعمل)"""
+    import socket, struct, random
+    if not valid_ip(server):
+        return {"server": server, "ok": None}
+    qid = random.randint(0, 65535)
+    q = struct.pack("!HHHHHH", qid, 0x0100, 1, 0, 0, 0) + b"".join(
+        bytes([len(p)]) + p.encode() for p in host.split(".")) + b"\0" + struct.pack("!HH", 1, 1)
+    t0 = _time.time()
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.settimeout(timeout)
+            s.sendto(q, (server, 53))
+            data = s.recv(1500)
+    except OSError as e:
+        return {"server": server, "ok": False, "error": "timeout" if isinstance(e, socket.timeout) else str(e)[:80]}
+    rc = data[3] & 0x0F if len(data) > 3 else -1
+    return {"server": server, "ok": rc == 0 and data[:2] == struct.pack("!H", qid), "rcode": rc, "ms": int((_time.time() - t0) * 1000)}
+
+
+def net_write_files(ifc: str, kind: str, static=None, dns_list=None):
+    """البند 91: يحفظ نسخة قبل أول تغيير (للرجوع بعد 3 دقائق) ثم يكتب إعداد المنفذ.
+    الكابل في IFACES كما كان، والوايفاي في WIFI_FILE (wpa-conf وكلمة السر كما هما)."""
+    if not DNS_BAK.exists():   # DNS اليدوي قبل التغيير («null» = لم يكن ملف)
+        DNS_BAK.parent.mkdir(parents=True, exist_ok=True)
+        DNS_BAK.write_text(DNS_FILE.read_text() if DNS_FILE.exists() else "null")
+    if kind == "wifi":
+        if not WIFI_BAK.exists():
+            shutil.copyfile(WIFI_FILE, WIFI_BAK)
+        WIFI_FILE.write_text(wifi_stanza(ifc, static))
+    else:
+        if not IFACES_BAK.exists():
+            shutil.copyfile(IFACES, IFACES_BAK)
+        rewrite_ifaces(ifc, static)
+    # DNS: للثابت ما كُتب (أو الراوتر)، وللتلقائي اليدوي إن كُتب وإلا من الراوتر. resolv.conf يكتبه dns_apply بعد ifup.
+    dns_set_manual(ifc, (dns_list or [static["gateway"]]) if static else dns_list)
+
+
+def net_restore_files() -> list[tuple[str, str]]:
+    """البند 91: يعيد النسخ المحفوظة. يرجع [(المنفذ، النوع)] التي يجب إعادة تشغيلها."""
+    todo = []
+    if IFACES_BAK.exists():
+        shutil.copyfile(IFACES_BAK, IFACES)
+        IFACES_BAK.unlink()
+        todo.append((wired_iface() or "", "wired"))
+    if WIFI_BAK.exists():
+        shutil.copyfile(WIFI_BAK, WIFI_FILE)
+        WIFI_BAK.unlink()
+        todo.append((configured_wifi_iface() or "", "wifi"))
+    if DNS_BAK.exists():
+        old = DNS_BAK.read_text()
+        if old.strip() == "null":
+            DNS_FILE.unlink(missing_ok=True)
+        else:
+            DNS_FILE.write_text(old)
+        DNS_BAK.unlink()
+    if RESOLV_BAK.exists():   # من نسخة أقدم من البند 91 (كان net_set يكتب resolv.conf بنفسه)
+        shutil.copyfile(RESOLV_BAK, RESOLV)
+        RESOLV_BAK.unlink()
+    NET_PENDING.unlink(missing_ok=True)
+    return [(i, k) for i, k in todo if i]
+
+
+def net_set(mode: str, ip="", prefix="24", gateway="", dns="", iface=""):
+    """يغيّر العنوان مع شبكة أمان: إن لم يُؤكَّد من العنوان الجديد خلال 3 دقائق يعود الإعداد القديم.
+    البند 91: iface = الكابل (افتراضياً، كما كان) أو الوايفاي."""
+    if iface and not _re.match(r"^[\w.-]{1,15}$", iface):
+        die("invalid interface")
+    if iface:
+        ifc, kind = iface, iface_kind(iface)
+        if not kind:
+            die("هذا المنفذ غير موجود.")
+    else:
+        ifc, kind = ("eth0" if FAKE else wired_iface()), "wired"
+    if kind == "wired" and not FAKE and (not ifc or not IFACES.exists()):
         die("network configuration not supported on this machine")
-    static = None
+    if kind == "wifi" and not FAKE and not (WIFI_FILE.exists() and WIFI_CONF.exists()):
+        die("اتصل بشبكة الوايفاي أولاً، ثم ثبّت عنوانها.")
+    static, dns_list = None, None
+    if mode == "dhcp" and dns.strip():   # البند 91: عنوان تلقائي مع DNS يدوي
+        dns_list = [d.strip() for d in dns.split(",") if valid_ip(d.strip())]
+        if not dns_list:
+            die("invalid DNS")
     if mode == "static":
         if not (valid_ip(ip) and valid_ip(gateway) and str(prefix).isdigit() and 8 <= int(prefix) <= 30):
             die("invalid address")
-        dns_list = [d for d in dns.split(",") if valid_ip(d.strip())] or [gateway]
+        dns_list = [d.strip() for d in dns.split(",") if valid_ip(d.strip())] or [gateway]
         static = {"ip": ip, "prefix": int(prefix), "gateway": gateway}
         if ip == gateway:
             die("هذا عنوان الراوتر نفسه. اختر عنواناً آخر.")
@@ -1726,30 +1998,25 @@ def net_set(mode: str, ip="", prefix="24", gateway="", dns=""):
                 + (f"، مثل {alt}" if alt else "") + ".")
     if FAKE:
         return
-    if not IFACES_BAK.exists():
-        shutil.copyfile(IFACES, IFACES_BAK)
-        if Path("/etc/resolv.conf").exists() and not Path("/etc/resolv.conf").is_symlink():
-            shutil.copyfile("/etc/resolv.conf", RESOLV_BAK)
-    rewrite_ifaces(ifc, static)
-    if static:
-        Path("/etc/resolv.conf").write_text("".join(f"nameserver {d.strip()}\n" for d in dns_list))
+    ensure_dns_hook()
+    net_write_files(ifc, kind, static, dns_list)
+    NET_PENDING.write_text(json.dumps({"iface": ifc, "kind": kind, "mode": mode, "ip": ip if static else None}))
     subprocess.run(["systemctl", "stop", "hsef-net-revert.timer"], capture_output=True)
     run(["systemd-run", "--unit=hsef-net-revert", "--on-active=180", "--collect", "/usr/local/sbin/hsef-extras", "net-revert"])
-    # إعادة تشغيل الواجهة في الخلفية (الاتصال الحالي سينقطع)
-    run(["systemd-run", "--unit=hsef-net-apply", "--collect", "/bin/sh", "-c", f"sleep 2; ifdown --force {ifc}; ifup {ifc}; /usr/local/sbin/hsef-extras wired-base {ifc}; systemctl restart avahi-daemon"])
+    # إعادة تشغيل الواجهة في الخلفية (الاتصال الحالي سينقطع إن كان عبر هذا المنفذ)
+    base = f"; /usr/local/sbin/hsef-extras wired-base {ifc}" if kind == "wired" else ""   # البند 78: للكابل فقط
+    run(["systemd-run", "--unit=hsef-net-apply", "--collect", "/bin/sh", "-c",
+         f"sleep 2; ifdown --force {ifc}; ip link set {ifc} up; ifup {ifc}{base}; sleep 3; /usr/local/sbin/hsef-extras dns-apply; systemctl restart avahi-daemon"])
 
 
 def net_revert():
-    ifc = wired_iface()
-    if IFACES_BAK.exists():
-        shutil.copyfile(IFACES_BAK, IFACES)
-        IFACES_BAK.unlink()
-    if RESOLV_BAK.exists():
-        shutil.copyfile(RESOLV_BAK, "/etc/resolv.conf")
-        RESOLV_BAK.unlink()
-    if ifc:
-        subprocess.run(["sh", "-c", f"ifdown --force {ifc}; ifup {ifc}; systemctl restart avahi-daemon"], capture_output=True)
-        wired_base(ifc)   # البند 78
+    for ifc, kind in net_restore_files():
+        subprocess.run(["sh", "-c", f"ifdown --force {ifc}; ip link set {ifc} up; ifup {ifc}"], capture_output=True, timeout=120)
+        if kind == "wired":
+            wired_base(ifc)   # البند 78
+    _time.sleep(3)
+    dns_apply()
+    subprocess.run(["systemctl", "restart", "avahi-daemon"], capture_output=True)
 
 
 def net_confirm():
@@ -1757,7 +2024,10 @@ def net_confirm():
         return
     subprocess.run(["systemctl", "stop", "hsef-net-revert.timer", "hsef-net-revert.service"], capture_output=True)
     IFACES_BAK.unlink(missing_ok=True)
+    WIFI_BAK.unlink(missing_ok=True)
+    DNS_BAK.unlink(missing_ok=True)
     RESOLV_BAK.unlink(missing_ok=True)
+    NET_PENDING.unlink(missing_ok=True)
 
 
 # ----------------------------------------------------------------------------- الوايفاي
@@ -1843,10 +2113,16 @@ def wifi_connect(ssid: str):
     WIFI_CONF.write_text("ctrl_interface=/run/wpa_supplicant\nupdate_config=0\n\n" + net)
     os.chmod(WIFI_CONF, 0o600)
     WIFI_FILE.parent.mkdir(parents=True, exist_ok=True)
-    WIFI_FILE.write_text(f"allow-hotplug {wi}\niface {wi} inet dhcp\n    wpa-conf {WIFI_CONF}\n")
+    # البند 91: شبكة جديدة = «تلقائي» دائماً (قد تكون عناوينها مختلفة)، ولا رجوع معلّق إلى الشبكة القديمة
+    WIFI_BAK.unlink(missing_ok=True)
+    dns_set_manual(wi, None)   # DNS من الراوتر الجديد
+    ensure_dns_hook()
+    WIFI_FILE.write_text(wifi_stanza(wi))
     subprocess.run(["sh", "-c", f"ifdown --force {wi} 2>/dev/null; ip link set {wi} up; ifup {wi}"], capture_output=True, timeout=90)
     for _ in range(25):  # تأكد أن الاتصال نجح فعلاً وأخذ عنواناً
         if iface_ipv4(wi):
+            _time.sleep(2)
+            dns_apply()
             subprocess.run(["systemctl", "restart", "avahi-daemon"], capture_output=True)
             print(json.dumps({"ok": True, "ip": iface_ipv4(wi)}))
             return
@@ -2073,6 +2349,11 @@ def net_fixups():
         write_wifi_rules()
     except OSError:
         pass
+    try:
+        ensure_dns_hook()   # البند 91
+        dns_apply()
+    except OSError:
+        pass
     if WIFI_FILE.exists() and "wpa-ssid" in WIFI_FILE.read_text():
         txt = WIFI_FILE.read_text()
         ssid = (_re.search(r'wpa-ssid\s+(.*)$', txt, _re.M) or [None, ""])[1].strip().strip('"')
@@ -2092,6 +2373,7 @@ def wifi_forget():
         subprocess.run(["ifdown", "--force", wi], capture_output=True, timeout=60)
     WIFI_FILE.unlink(missing_ok=True)
     WIFI_CONF.unlink(missing_ok=True)
+    WIFI_BAK.unlink(missing_ok=True)
 
 
 # ----------------------------------------------------------------------------- الوقت ووضع بدون إنترنت
@@ -2134,6 +2416,98 @@ def auto_updates_set(on: bool):
     AUTO_UPGRADES.write_text(f'APT::Periodic::Update-Package-Lists "{v}";\nAPT::Periodic::Unattended-Upgrade "{v}";\n')
     AUTO_CHOICE.parent.mkdir(parents=True, exist_ok=True)
     AUTO_CHOICE.write_text(v + "\n")
+
+
+# ----------------------------------------------------------------------------- البند 91: الرامات (معلومات الجهاز)
+# تُقرأ من جدول SMBIOS (/sys/firmware/dmi/tables/DMI، للجذر فقط) بلا dmidecode، فلا حزمة جديدة.
+DMI_TABLE = Path(os.environ["HSEF_DMI"]) if FAKE and os.environ.get("HSEF_DMI") else Path("/sys/firmware/dmi/tables/DMI")
+MEM_TYPES = {0x0F: "SDRAM", 0x12: "DDR", 0x13: "DDR2", 0x14: "DDR2 FB-DIMM", 0x18: "DDR3", 0x1A: "DDR4", 0x1B: "LPDDR",
+             0x1C: "LPDDR2", 0x1D: "LPDDR3", 0x1E: "LPDDR4", 0x22: "DDR5", 0x23: "LPDDR5"}
+MEM_FORMS = {0x09: "DIMM", 0x0D: "SO-DIMM", 0x0B: "Row of chips", 0x0C: "RIMM", 0x0F: "FB-DIMM", 0x10: "Die"}
+# رموز JEDEC الشائعة في خانة الشركة (بعض الأجهزة تكتب الرمز بدل الاسم)
+JEDEC = {"80CE": "Samsung", "00CE": "Samsung", "CE00": "Samsung", "802C": "Micron", "2C00": "Micron", "80AD": "SK Hynix",
+         "AD00": "SK Hynix", "859B": "Crucial", "9B05": "Crucial", "0198": "Kingston", "9801": "Kingston", "04CB": "A-DATA",
+         "CB04": "A-DATA", "04CD": "G.Skill", "CD04": "G.Skill", "029E": "Corsair", "9E02": "Corsair", "8551": "Qimonda",
+         "0443": "Ramaxel", "4304": "Ramaxel", "8304": "Ramaxel", "80AE": "Hynix", "8C4F": "Transcend", "014F": "Transcend",
+         "4F01": "Transcend", "0783": "Transcend", "8983": "Patriot", "8502": "Patriot", "0215": "Patriot"}
+_NO = {"", "not specified", "unknown", "none", "undefined", "to be filled by o.e.m.", "default string", "manufacturer00",
+       "partnum0", "0000", "00000000", "not available"}
+
+
+def _dmi_strings(blob: bytes, start: int) -> tuple[list[str], int]:
+    end = blob.find(b"\0\0", start)
+    end = len(blob) if end < 0 else end
+    raw = blob[start:end]
+    return [s.decode("latin-1", "replace").strip() for s in raw.split(b"\0")] if raw else [], end + 2
+
+
+def _clean(s: str | None) -> str | None:
+    s = (s or "").strip()
+    if s.lower() in _NO:
+        return None
+    key = s.upper().replace(" ", "")[:4] if _re.match(r"^[0-9A-Fa-f]{4}(0{4,})?$", s.replace(" ", "")) else None
+    return JEDEC.get(key, s) if key else s
+
+
+def parse_dmi_memory(blob: bytes) -> dict:
+    """SMBIOS: النوع 16 (منافذ الرام والحد الأقصى) والنوع 17 (كل شريحة)."""
+    import struct
+    u8 = lambda d, o: d[o] if o < len(d) else None
+    u16 = lambda d, o: struct.unpack_from("<H", d, o)[0] if o + 2 <= len(d) else None
+    u32 = lambda d, o: struct.unpack_from("<I", d, o)[0] if o + 4 <= len(d) else None
+    arrays, slots, i = [], [], 0
+    while i + 4 <= len(blob):
+        t, ln = blob[i], blob[i + 1]
+        if ln < 4:
+            break
+        d = blob[i:i + ln]
+        strs, nxt = _dmi_strings(blob, i + ln)
+        st = lambda o: (strs[d[o] - 1] if o < len(d) and 0 < d[o] <= len(strs) else None)
+        if t == 16 and u8(d, 5) in (3, None):          # ذاكرة النظام
+            mx = u32(d, 7)
+            mx_b = (struct.unpack_from("<Q", d, 0x0F)[0] if mx == 0x80000000 and len(d) >= 0x17 else (mx or 0) * 1024)
+            arrays.append({"max_bytes": mx_b or None, "slots": u16(d, 0x0D)})
+        elif t == 17:
+            size = u16(d, 0x0C)
+            if size in (None, 0xFFFF):
+                mb = None
+            elif size == 0x7FFF:
+                mb = (u32(d, 0x1C) or 0) & 0x7FFFFFFF
+            else:
+                mb = size // 1024 if size & 0x8000 else size
+            sp, cs = u16(d, 0x15), u16(d, 0x20)
+            if sp == 0xFFFF:
+                sp = u32(d, 0x54)
+            if cs == 0xFFFF:
+                cs = u32(d, 0x58)
+            slots.append({"slot": _clean(st(0x10)), "bank": _clean(st(0x11)), "size_mb": mb or 0,
+                          "type": MEM_TYPES.get(u8(d, 0x12)), "form": MEM_FORMS.get(u8(d, 0x0E)),
+                          "speed": sp or None, "configured_speed": cs or None,
+                          "manufacturer": _clean(st(0x17)), "part": _clean(st(0x1A)),
+                          "rank": ((u8(d, 0x1B) or 0) & 0x0F) or None,
+                          "voltage": round(u16(d, 0x26) / 1000, 2) if u16(d, 0x26) else None})
+        if t == 127:
+            break
+        i = nxt
+    used = [s for s in slots if s["size_mb"]]
+    return {"available": bool(slots), "slots_total": (sum(a["slots"] or 0 for a in arrays) or len(slots)) if slots else None,
+            "slots_used": len(used), "max_bytes": sum(a["max_bytes"] or 0 for a in arrays) or None,
+            "total_mb": sum(s["size_mb"] for s in used), "modules": used, "empty": [s["slot"] for s in slots if not s["size_mb"]]}
+
+
+def mem_info():
+    if FAKE and not os.environ.get("HSEF_DMI"):
+        print(json.dumps({"available": True, "slots_total": 2, "slots_used": 1, "max_bytes": 32 * 1024 ** 3, "total_mb": 8192,
+                          "modules": [{"slot": "DIMM 1", "bank": "BANK 0", "size_mb": 8192, "type": "DDR4", "form": "SO-DIMM",
+                                       "speed": 2667, "configured_speed": 2400, "manufacturer": "Samsung",
+                                       "part": "M471A1K43CB1-CTD", "rank": 1, "voltage": 1.2}], "empty": ["DIMM 2"]}))
+        return
+    try:
+        blob = DMI_TABLE.read_bytes()
+    except OSError:
+        print(json.dumps({"available": False}))
+        return
+    print(json.dumps(parse_dmi_memory(blob), ensure_ascii=False))
 
 
 def sys_status():
@@ -2544,7 +2918,8 @@ def readiness():
     if dev and gw:   # الراوتر يجيب؟ (ARP: يعمل حتى لو منع الراوتر ping، وبلا حزمة إضافية)
         gw_ok = bool(arp_probe(dev, gw)) if not dev.startswith(("tailscale", "docker")) else None
     out["net"] = {"iface": dev, "wifi": bool(dev and dev.startswith("wl")), "ip": iface_ipv4(dev) if dev else None,
-                  "gateway": gw, "gw_ok": gw_ok, "dns": dns}
+                  "gateway": gw, "gw_ok": gw_ok, "dns": dns, "dns_by": resolv_now().get("by"),
+                  "dns_mode": "manual" if dns_manual().get(dev or "") else "router"}
     if not out["offline"] and dev:
         res = {}
 
@@ -2559,6 +2934,8 @@ def readiness():
         th.start()
         th.join(8)
         out["dns"] = {"host": READY_HOST, **(res or {"ok": False, "error": "timeout"})}
+        if not out["dns"]["ok"]:   # البند 91: أي خادم لا يجيب؟
+            out["dns"]["servers"] = [dns_query(x, READY_HOST) for x in dns[:3]]
         if out["dns"]["ok"]:
             import urllib.request
             t0 = _time.time()
@@ -3431,6 +3808,7 @@ def support_report():
     me("net-diag", "net-diag")
     me("pad-diag", "pad-diag")
     me("hw-diag", "hw-diag", timeout=90)
+    me("memory", "mem-info")   # البند 91: الرامات
     me("audio", "tv-audio-status")
     print(json.dumps(out, ensure_ascii=False))
 
@@ -3481,10 +3859,13 @@ def main():
         tv_audio_test()
     elif a == ["net-status"]:
         net_status()
-    elif a == ["net-set", "dhcp"]:
-        net_set("dhcp")
-    elif len(a) == 6 and a[:2] == ["net-set", "static"]:
-        net_set("static", a[2], a[3], a[4], a[5])
+    elif a[:2] == ["net-set", "dhcp"] and len(a) in (2, 3, 4):
+        net_set("dhcp", dns=a[3] if len(a) == 4 else "", iface=a[2] if len(a) >= 3 else "")   # البند 91: [منفذ] [DNS يدوي]
+    elif a == ["dns-apply"]:
+        if not FAKE:
+            print(json.dumps({"servers": dns_apply()}))
+    elif len(a) in (6, 7) and a[:2] == ["net-set", "static"]:
+        net_set("static", a[2], a[3], a[4], a[5], iface=a[6] if len(a) == 7 else "")
     elif a == ["net-confirm"]:
         net_confirm()
     elif a == ["net-revert"]:
@@ -3571,6 +3952,8 @@ def main():
         iphone_install()
     elif a == ["net-fixups"]:
         net_fixups()
+    elif a == ["mem-info"]:
+        mem_info()
     elif a == ["net-diag"]:
         net_diag()
     elif a[:1] == ["wired-base"] and len(a) <= 2:   # البند 78
