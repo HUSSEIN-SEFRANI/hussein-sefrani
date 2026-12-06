@@ -194,7 +194,7 @@ def evaluate(raw: dict | None, upd: dict | None = None, arrays=None, disks=None,
         bad_pads = [j for j in judged if j["kind"] == "pad"]
         if bad_pads:
             rows.append(_row("pads", "القبضات", "bad", f"«{bad_pads[0]['name']}» تعيد الاتصال ولا تصل أزرارها"
-                             + (f" ({bad_pads[0]['reconnects']} مرة)" if bad_pads[0].get("reconnects") else ""), hwdb.PAD_BAD_TIP))
+                             + (f" ({hwdb.times_ar(bad_pads[0]['reconnects'])})" if bad_pads[0].get("reconnects") else ""), hwdb.PAD_BAD_TIP))
         elif p.get("generic"):
             rows.append(_row("pads", "القبضات", "warn", "التعريف العام لأيادي سويتش مفعّل",
                              "إن كانت يدك أصلية فأرجع تعريف نينتندو من التلفاز: الإعدادات ← يد التحكم ← تشخيص اليد."))
