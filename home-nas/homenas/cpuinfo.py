@@ -263,3 +263,86 @@ def api_disk_io():
     top = io_processes() if request.args.get("top") != "0" else []
     return jsonify(available=now is not None, read=(now or {}).get("read", 0), write=(now or {}).get("write", 0),
                    history=hist, top=top)
+
+
+# ------------------------------------------------------------------ البند 91: الرامات في «معلومات الجهاز»
+_MEM_HW: dict | None = None   # الشرائح لا تتغير إلا بإطفاء الجهاز: تُقرأ مرة واحدة
+
+
+def memory_hw() -> dict | None:
+    """الشرائح من جدول SMBIOS عبر hsef-extras mem-info (جذر)، على جهاز HOME ANAB فقط."""
+    global _MEM_HW
+    if _MEM_HW is not None:
+        return _MEM_HW
+    from .sysadmin import available, HELPER
+    if not available():
+        return None
+    import json
+    import subprocess
+    try:
+        r = subprocess.run(["sudo", "-n", HELPER, "mem-info"], capture_output=True, text=True, timeout=20)
+        d = json.loads(r.stdout or "null") if r.returncode == 0 else None
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        d = None
+    if isinstance(d, dict):
+        _MEM_HW = d
+    return d
+
+
+@bp.get("/api/admin/memory")
+@admin_required
+def api_memory():
+    out = {"hw": memory_hw()}
+    if psutil:
+        vm, sw = psutil.virtual_memory(), psutil.swap_memory()
+        out.update(total=vm.total, used=vm.total - vm.available, available=vm.available, percent=round(vm.percent, 1),
+                   swap_total=sw.total, swap_used=sw.used)
+    return jsonify(out)
+
+
+# ------------------------------------------------------------------ البند 91: الجهاز واللوحة الأم
+DMI_ID = os.environ.get("HSEF_DMI_ID") or "/sys/class/dmi/id"
+_BAD_DMI = {"", "default string", "to be filled by o.e.m.", "not specified", "system product name", "system manufacturer",
+            "o.e.m.", "none", "unknown", "type1productconfigid", "system version", "x.x", "base board product name"}
+CHASSIS = {3: "مكتبي", 4: "مكتبي صغير", 6: "برج صغير", 7: "برج", 8: "محمول", 9: "لابتوب", 10: "دفتر", 13: "الكل في واحد",
+           15: "صغير جداً", 16: "صغير جداً", 17: "سيرفر", 23: "سيرفر", 24: "صغير", 30: "تابلت", 31: "قابل للتحويل",
+           32: "قابل للفصل", 34: "حاسوب مدمج", 35: "حاسوب صغير (Mini PC)", 36: "حاسوب صغير جداً"}
+
+
+def _dmi(name: str) -> str | None:
+    try:
+        v = open(os.path.join(DMI_ID, name), encoding="utf-8", errors="replace").read().strip()
+    except OSError:
+        return None
+    return None if v.lower() in _BAD_DMI else v
+
+
+def board() -> dict:
+    import platform
+    from . import __version__
+    try:
+        ch = int(_dmi("chassis_type") or 0)
+    except ValueError:
+        ch = 0
+    osname = None
+    try:
+        for ln in open("/etc/os-release", encoding="utf-8"):
+            if ln.startswith("PRETTY_NAME="):
+                osname = ln.split("=", 1)[1].strip().strip('"')
+    except OSError:
+        pass
+    try:
+        up = int(float(open("/proc/uptime").read().split()[0]))
+    except (OSError, ValueError, IndexError):
+        up = None
+    return {"vendor": _dmi("sys_vendor"), "product": _dmi("product_name"), "version": _dmi("product_version"),
+            "chassis": CHASSIS.get(ch), "board_vendor": _dmi("board_vendor"), "board_name": _dmi("board_name"),
+            "bios_vendor": _dmi("bios_vendor"), "bios_version": _dmi("bios_version"), "bios_date": _dmi("bios_date"),
+            "boot": "UEFI" if os.path.isdir("/sys/firmware/efi") else "Legacy BIOS",
+            "app_version": __version__, "os": osname, "kernel": platform.release(), "uptime_s": up}
+
+
+@bp.get("/api/admin/board")
+@admin_required
+def api_board():
+    return jsonify(board())

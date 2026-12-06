@@ -140,22 +140,28 @@ def api_hwdiag():
 
 
 IP = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
+IFACE = re.compile(r"^[A-Za-z0-9_.-]{1,15}$")
 
 
 @bp.post("/api/admin/net")
 @admin_required
 def api_net_set():
     d = body()
+    # البند 91: المنفذ (الكابل أو الوايفاي)؛ بلا منفذ = الكابل كما كان
+    port = str(d.get("iface") or "").strip()
+    if port and not IFACE.match(port):
+        abort(400, "منفذ غير صحيح")
+    extra = [port] if port else []
     if d.get("mode") == "dhcp":
-        helper("net-set", "dhcp")
+        helper("net-set", "dhcp", *extra)
     else:
         ip, gw = str(d.get("ip", "")).strip(), str(d.get("gateway", "")).strip()
         prefix = str(d.get("prefix") or "24").strip()
         dns = ",".join(x.strip() for x in str(d.get("dns") or "").split(",") if IP.match(x.strip()))
         if not (IP.match(ip) and IP.match(gw) and prefix.isdigit()):
             abort(400, "تحقق من العنوان والبوابة")
-        helper("net-set", "static", ip, prefix, gw, dns or gw)
-    log_action("تغيير إعدادات الشبكة", d.get("mode", "static"))
+        helper("net-set", "static", ip, prefix, gw, dns or gw, *extra)
+    log_action("تغيير إعدادات الشبكة", " ".join(x for x in (d.get("mode", "static"), port) if x))
     return jsonify(ok=True)
 
 
