@@ -66,6 +66,21 @@ _BY_ID = {i: k for k in KNOWN for i in k.get("ids", ())}
 KIND_AR = {"wifi": "وايفاي", "bt": "بلوتوث", "pad": "يد تحكم"}
 PAD_BAD_TIP = "يد غير أصلية لا ترسل أزرارها. جرّب السلك، أو اشترِ يد PS4/PS5 أو 8BitDo."
 NINTENDO = ("pro controller", "joy-con", "nintendo", "switch")
+# البند 92: أيادٍ معروفة تعمل (سوني PS4 «Wireless Controller»، DualSense/DualShock، إكس بوكس، 8BitDo).
+# إعادة اتصالها طبيعية (البند 65 يفصلها بعد مدة بلا لعب وتتصل عند الضغط)، والتعريف العام لا يخصها (يمنع hid_nintendo فقط).
+KNOWN_GOOD = ("wireless controller", "dualsense", "dualshock", "sony", "playstation", "xbox", "8bitdo")
+
+
+def times_ar(n: int) -> str:
+    """البند 92: «مرة»، «مرتين»، «3 مرات» … «10 مرات»، «11 مرة»."""
+    n = int(n)
+    if n == 1:
+        return "مرة"
+    if n == 2:
+        return "مرتين"
+    if 3 <= n <= 10:
+        return f"{n} مرات"
+    return f"{n} مرة"
 
 
 def lookup(dev_id: str) -> dict | None:
@@ -103,7 +118,10 @@ def judge_pads(p: dict | None) -> list[dict]:
     names = {d.get("name") or "" for d in p.get("bt") or []} | set((p.get("inputs") or {}).keys())
     for n in sorted(x for x in names if x):
         again = (p.get("inputs") or {}).get(n, 0)
-        nin = any(w in n.lower() for w in NINTENDO)
+        low = n.lower()
+        nin = any(w in low for w in NINTENDO)
+        if not nin and any(w in low for w in KNOWN_GOOD):
+            continue   # البند 92: يد سوني/إكس بوكس/8BitDo لا تُتهم بسبب إعادة الاتصال
         if (nin and p.get("nintendo_failed")) or (p.get("generic") and again >= 3):
             out.append({"id": "", "name": n, "model": "", "kind": "pad", "chip": "سويتش (غير أصلية غالباً)" if nin else "",
                         "verdict": "bad", "tip": PAD_BAD_TIP, "reconnects": max(0, again - 1)})
