@@ -1,7 +1,7 @@
 // ====================================================================
 // HOME ANAB — سطح المكتب: الأيقونات، شريط المهام، قائمة البدء، الساعة
 // ====================================================================
-import { ME, I18N, $, $$, h, esc, icon, api, apps, openApp, closePopovers, isMobile, toast, fileOps, menu, modal, tileHTML, appLook, ICON_NAMES, glyph } from './core.js';
+import { ME, I18N, $, $$, h, esc, icon, api, apps, openApp, closePopovers, isMobile, toast, fileOps, menu, modal, tileHTML, appLook, ICON_NAMES, glyph, fmtSize } from './core.js';
 import { FRUITS, ANIMALS } from './icon-art.js';
 import './apps/files.js';
 import './apps/photos.js';
@@ -229,6 +229,26 @@ async function checkHealth() {
 }
 checkHealth(); setInterval(checkHealth, 120000);
 addEventListener('nas-health', checkHealth);
+
+// البند 94: قرص داخلي جديد في جهاز مستعمل ← نافذة للمدير عند فتح سطح المكتب. «لاحقاً» لا يسأل عنه مرة أخرى (بالرقم التسلسلي)
+if (ME.is_admin) {
+  setTimeout(async () => {
+    const r = await api.get('/api/admin/storage/new-disks').catch(() => null);
+    const x = r && r.disks && r.disks[0];
+    if (!x) return;
+    const ok = (op) => ((x.plan || []).find((o) => o.op === op) || {}).ok;
+    const body = h(`<div><p>وُجد قرص داخلي جديد: <b translate="no">${esc(x.model || x.name)}</b> (<span dir="ltr" translate="no">${fmtSize(x.size)}</span>). ماذا تريد أن تفعل به؟</p>
+      <ul class="small" style="margin:6px 0;padding-inline-start:20px;line-height:1.8">
+        <li><b>قرص منفصل</b>: مساحة إضافية كمجلد مشترك.</li>
+        ${ok('join-mirror') ? '<li><b>RAID 1 (مرآة، موصى به)</b>: نسختان على القرصين، فلا يضيع شيء إن تعطّل أحدهما. المساحة لا تزيد.</li>' : ''}
+        ${ok('join-stripe') ? '<li><b>RAID 0 (جمع المساحة)</b>: مساحة القرصين معاً، لكن إن تعطّل أي قرص تضيع كل البيانات.</li>' : ''}
+        <li><b>قرص النسخ الاحتياطي</b>.</li></ul>
+      <p class="muted small">يمكنك الاختيار لاحقاً من لوحة التحكم ← التخزين.</p></div>`);
+    const v = await modal({ title: 'قرص جديد', body, buttons: [{ label: 'لاحقاً', value: 'later' }, { label: 'اختر الآن', cls: 'primary', value: 'go' }] });
+    if (v === 'go') { window.hsefUseDisk = x.name; openApp('control', { section: 'storage' }); }
+    else if (v === 'later') api.post('/api/admin/storage/new-disks/later', { key: x.key }).catch(() => null);
+  }, 4000);
+}
 
 // البند 81: شريط «جلسة مساعدة مفتوحة الآن» في أعلى لوحة التحكم، مع الرمز و«إنهاء»
 if (ME.is_admin) {

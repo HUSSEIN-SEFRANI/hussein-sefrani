@@ -6,6 +6,8 @@
   المجهّز. يُحسب في الخلفية ويُحفظ، لأن حساب أحجام المجلدات بطيء على الأقراص الكبيرة.
 - العمليات على قرص جديد (عبر hsef-extras disk-run ← homenas-disk، في الخلفية): قرص منفصل، أو قرص نسخ احتياطي،
   أو مرآة RAID 1 من قرصين، أو استبدال قرص معطوب في مرآة. كلها تمسح القرص، فتحتاج كلمة مرور المدير وكتابة «مسح».
+- البند 94: قرص داخلي جديد في جهاز مستعمل (نُصِّب بقرص واحد) ← تنبيه ونافذة للمدير، ودمجه مع قرص النظام
+  بـ RAID 1 (join-mirror) أو RAID 0 (join-stripe)، مع الحجم الناتج قبل التأكيد. «لاحقاً» يُحفظ بالرقم التسلسلي.
 """
 from __future__ import annotations
 
@@ -21,14 +23,17 @@ from pathlib import Path
 from flask import Blueprint, abort, jsonify
 from werkzeug.security import check_password_hash
 
-from .core import admin_required, body, current_user, get_db, log_action, paths
+from .core import admin_required, body, current_user, get_db, get_setting, log_action, paths, set_setting
 
 bp = Blueprint("storage", __name__)
 
 HELPER = "/usr/local/sbin/hsef-extras"
 APPLIANCE = os.environ.get("HOMENAS_APPLIANCE") == "1"
 CONFIRM_WORD = "123"   # البند 38: أرقام تُكتب بأي لغة (مثل إعادة ضبط المصنع)
-OP_LABEL = {"add": "قرص منفصل", "backup-disk": "قرص النسخ الاحتياطي", "mirror": "مرآة RAID 1", "replace": "استبدال قرص في المرآة"}
+OP_LABEL = {"add": "قرص منفصل", "backup-disk": "قرص النسخ الاحتياطي", "mirror": "مرآة RAID 1", "replace": "استبدال قرص في المرآة",
+            "join-mirror": "دمج مع القرص الحالي: RAID 1 (مرآة)", "join-stripe": "دمج مع القرص الحالي: RAID 0 (جمع المساحة)"}
+MIB = 1048576
+GB = 1000 ** 3
 
 _usage = {"running": False, "result": None}
 THUMB_DIRS = ("thumbs", "previews", "fthumbs", "fpreview", "tvpdf")   # تُصنع من جديد وحدها عند الحاجة
@@ -147,10 +152,120 @@ def start_usage():
 
 
 # ----------------------------------------------------------------------------- الواجهات
+_info_cache = {"t": 0.0, "v": None}
+
+
+def disk_info(max_age: float = 0) -> dict:
+    """hsef-extras disk-info: {disks, system}. max_age للتنبيهات (كل 20 ث) حتى لا يُشغَّل lsblk كل مرة."""
+    if max_age and _info_cache["v"] is not None and time.time() - _info_cache["t"] < max_age:
+        return _info_cache["v"]
+    ok, out = helper("disk-info", timeout=30)
+    try:
+        v = json.loads(out) if ok else {}
+    except ValueError:
+        v = {}
+    v = {"disks": v.get("disks") or [], "system": v.get("system") or {}}
+    _info_cache.update(t=time.time(), v=v)
+    return v
+
+
+# ----------------------------------------------------------------------------- البند 94: قرص داخلي جديد
+def disk_key(d: dict) -> str:
+    """مفتاح «لاحقاً»: الرقم التسلسلي (يبقى إن تغيّر اسم القرص sdb ← sdc)، وإلا الموديل والحجم."""
+    return (d.get("serial") or f"{d.get('model') or '?'}:{d.get('size') or 0}").strip()
+
+
+def is_fresh(d: dict) -> bool:
+    """قرص داخلي جديد فعلاً: غير مستعمل، ليس USB، ليس من أقسامنا (HOMENAS/hsef)، ولا مذكور في fstab."""
+    return (d.get("role") == "new" and d.get("internal") is not False and d.get("tran") != "usb"
+            and not d.get("ours") and not d.get("in_fstab") and (d.get("size") or 0) >= GB)
+
+
+def component_bytes(new_size: int, root_size: int) -> int:
+    """مثل join_component_kib في homenas-disk: أصغر قسمي النظام ناقص هامش، بمضاعفات 64 KiB."""
+    small = min(new_size - 516 * MIB, root_size)
+    return max(0, (small - 16 * MIB) // 1024 // 64 * 64 * 1024)
+
+
+def join_plan(d: dict, system: dict, arrays: list | None = None) -> list[dict]:
+    """الخيارات لقرص جديد مع الحجم الناتج، ولماذا يُمنع خيار. op = العملية في homenas-disk."""
+    size = d.get("size") or 0
+    internal = d.get("internal") is not False and d.get("tran") != "usb"
+    opts = [{"op": "add", "ok": True, "result": size},
+            {"op": "join-mirror", "ok": False, "result": None, "why": ""},
+            {"op": "join-stripe", "ok": False, "result": None, "why": ""},
+            {"op": "backup-disk", "ok": True, "result": size}]
+    mirror, stripe = opts[1], opts[2]
+    t = system.get("type")
+    degraded = any(not a.get("healthy") for a in (arrays or []))
+    if not internal:
+        why = "الدمج للأقراص الداخلية فقط (هذا قرص USB)."
+    elif t in ("raid1", "raid0"):
+        why = ("الجهاز يعمل بمرآة RAID 1 أصلاً." + (" المرآة ناقصة: استعمل «استبدال القرص المعطّل»." if degraded else "")
+               if t == "raid1" else "الجهاز يعمل بـ RAID 0 أصلاً.")
+        if degraded:
+            opts.insert(1, {"op": "replace", "ok": True, "result": None})
+    elif t != "part" or system.get("part_num") != 3 or not system.get("esp"):
+        why = "تقسيم قرص النظام غير معروف (لم يُنصَّب من ملف ISO لـ HOME ANAB؟)، فلا يمكن الدمج تلقائياً."
+    else:
+        why = ""
+        comp = component_bytes(size, system.get("root_size") or 0)
+        used = system.get("used") or 0
+        fits = used + used // 20 + 1024 * MIB <= comp
+        disk_size = system.get("disk_size") or 0
+        mirror["result"], stripe["result"] = comp, 2 * comp
+        if size < disk_size:
+            mirror["why"] = f"القرص الجديد أصغر من القرص الحالي. للمرآة يلزم قرص بحجم {disk_size / GB:.0f} GB أو أكبر."
+        elif not fits:
+            mirror["why"] = "البيانات الحالية لا تتسع على القرص الجديد."
+        else:
+            mirror["ok"] = True
+        if not fits:
+            stripe["why"] = f"البيانات المستعملة الآن ({used / GB:.0f} GB) لا تتسع على القرص الجديد. للجمع يلزم أن يتسع الجديد لكل ما هو مستعمل."
+        else:
+            stripe["ok"] = True
+    if why:
+        mirror["why"] = stripe["why"] = why
+    return opts
+
+
+def new_disks(info: dict | None = None, arrays: list | None = None, all_: bool = False) -> list[dict]:
+    """الأقراص الداخلية الجديدة مع خياراتها. بلا all_: بدون ما ضغط عليه المدير «لاحقاً»."""
+    if arrays is None:
+        from .health import raid_arrays
+        arrays = raid_arrays()
+    info = info or disk_info()
+    later = set(json.loads(get_setting("disk_later", "[]") or "[]"))
+    out = []
+    for d in info["disks"]:
+        if not is_fresh(d):
+            continue
+        k = disk_key(d)
+        if not all_ and k in later:
+            continue
+        out.append({"name": d["name"], "model": d.get("model") or "", "size": d.get("size") or 0, "serial": d.get("serial") or "",
+                    "key": k, "rota": d.get("rota"), "tran": d.get("tran"), "later": k in later,
+                    "plan": join_plan(d, info["system"], arrays)})
+    return out
+
+
+def alerts() -> list[dict]:
+    """لتنبيهات «نظرة عامة» (health.build_alerts): قرص داخلي جديد لم يُستعمل ولم يُؤجَّل."""
+    if not available():
+        return []
+    try:
+        news = new_disks(disk_info(max_age=60))
+    except Exception:   # noqa: BLE001
+        return []
+    return [{"level": "warn", "title": "وُجد قرص داخلي جديد",
+             "text": f"{d['model'] or d['name']} ({d['size'] / GB:.0f} GB): اختر كيف تستعمله من «التخزين».",
+             "go": "storage", "disk": d["name"]} for d in news]
+
+
 def _disks() -> list[dict]:
     from .health import smart_disks
-    ok, out = helper("disk-info", timeout=30)
-    roles = {d["name"]: d for d in (json.loads(out).get("disks", []) if ok else [])}
+    info = disk_info()
+    roles = {d["name"]: d for d in info["disks"]}
     smart = {d["name"]: d for d in smart_disks()}
     names = list(roles) or list(smart)
     out = []
@@ -201,9 +316,42 @@ def api_storage():
     from .health import raid_arrays
     if usage_result(paths()) is None:
         start_usage()
-    return jsonify(available=available(), disks=_disks(), arrays=raid_arrays(), volumes=_volumes(),
+    arrays = raid_arrays()
+    disks = _disks()
+    info = _info_cache["v"] or {"disks": [], "system": {}}
+    fresh = {d["name"]: d for d in new_disks(info, arrays, all_=True)}
+    for d in disks:
+        if d["name"] in fresh:
+            d["fresh"] = True
+            d["plan"] = fresh[d["name"]]["plan"]
+    return jsonify(available=available(), disks=disks, arrays=arrays, volumes=_volumes(),
                    usage=usage_result(paths()), usage_running=_usage["running"], op=_op_status(),
-                   confirm_word=CONFIRM_WORD, ops=OP_LABEL)
+                   confirm_word=CONFIRM_WORD, ops=OP_LABEL, system=info["system"])
+
+
+@bp.get("/api/admin/storage/new-disks")
+@admin_required
+def api_new_disks():
+    """البند 94: لنافذة سطح المكتب: الأقراص الداخلية الجديدة التي لم يُضغط عليها «لاحقاً»."""
+    if not available():
+        return jsonify(disks=[])
+    return jsonify(disks=new_disks())
+
+
+@bp.post("/api/admin/storage/new-disks/later")
+@admin_required
+def api_new_disks_later():
+    """«لاحقاً»: لا يُسأل عن هذا القرص مرة أخرى (يبقى في «التخزين»). {key} أو {name}، و{undo: true} للتراجع."""
+    d = body()
+    key = str(d.get("key") or "")
+    if not key and d.get("name"):
+        key = next((disk_key(x) for x in disk_info()["disks"] if x["name"] == d["name"]), "")
+    if not key or len(key) > 200:
+        abort(400, "قرص غير موجود")
+    later = set(json.loads(get_setting("disk_later", "[]") or "[]"))
+    (later.discard if d.get("undo") else later.add)(key)
+    set_setting("disk_later", json.dumps(sorted(later)[-50:], ensure_ascii=False))
+    return jsonify(ok=True)
 
 
 @bp.post("/api/admin/storage/usage")
@@ -235,7 +383,7 @@ def api_storage_run():
         abort(400, f"اكتب «{CONFIRM_WORD}» للتأكيد")
     op = d.get("op")
     devs = [str(x) for x in d.get("devs") or []]
-    need = {"add": 1, "backup-disk": 1, "mirror": 2, "replace": 1}.get(op)
+    need = {"add": 1, "backup-disk": 1, "mirror": 2, "replace": 1, "join-mirror": 1, "join-stripe": 1}.get(op)
     if not need or len(devs) != need or len(set(devs)) != need:
         abort(400, "اختر القرص المناسب")
     disks = {x["name"]: x for x in _disks()}
@@ -248,6 +396,15 @@ def api_storage_run():
         from .health import raid_arrays
         if not any(not a["healthy"] for a in raid_arrays()):
             abort(400, "لا توجد مرآة RAID متدهورة تحتاج استبدال قرص")
+    if op.startswith("join-"):   # البند 94: الخيار مسموح لهذا القرص وهذا الجهاز؟ (الحجم، والتقسيم، وUSB)
+        from .health import raid_arrays
+        info = _info_cache["v"] or disk_info()
+        dd = next((x for x in info["disks"] if x["name"] == devs[0]), None)
+        if not dd or not is_fresh(dd):
+            abort(400, "الدمج لقرص داخلي جديد فقط")
+        o = next(x for x in join_plan(dd, info["system"], raid_arrays()) if x["op"] == op)
+        if not o["ok"]:
+            abort(400, o.get("why") or "لا يمكن الدمج")
     args = [f"/dev/{x}" for x in devs]
     if op == "add":
         name = str(d.get("name") or "").strip()

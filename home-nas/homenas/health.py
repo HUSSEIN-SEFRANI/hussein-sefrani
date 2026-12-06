@@ -124,6 +124,8 @@ def build_alerts(db, arrays, disks) -> list[dict]:
     alerts += cpu_alerts()
     from .recycle import alerts as recycle_alerts
     alerts += recycle_alerts(paths())
+    from .storage import alerts as disk_alerts   # البند 94: قرص داخلي جديد
+    alerts += disk_alerts()
     from .hwdb import alerts as hw_alerts   # البند 83: قطعة USB موصولة لا تعمل (أو تحتاج خطوة)
     alerts += hw_alerts()
     try:

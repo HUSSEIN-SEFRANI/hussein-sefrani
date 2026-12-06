@@ -27,6 +27,15 @@
 #    sudo homenas-disk backup-disk /dev/sdX
 #        ERASE /dev/sdX (e.g. a USB disk) and prepare it as the backup disk,
 #        mounted automatically at /srv/homenas/backup whenever it is plugged in.
+#
+#    البند 94 — دمج قرص داخلي جديد مع قرص النظام (جهاز نُصِّب بقرص واحد):
+#    sudo homenas-disk join-mirror /dev/sdX
+#        RAID 1: the system + data on both disks (same space, safe if one dies).
+#    sudo homenas-disk join-stripe /dev/sdX
+#        RAID 0: the space of both disks together (if ONE disk dies, EVERYTHING is lost).
+#        Both: ERASE /dev/sdX, copy the running system onto a RAID on it, make it bootable,
+#        and restart once. The old disk is not touched before the RAID has booted; then
+#        "join-finish" (a service at boot) adds the old disk to the RAID in the background.
 # =====================================================================
 set -euo pipefail
 
@@ -43,11 +52,13 @@ system_disks() {
     lsblk -nso NAME,TYPE "$src" 2>/dev/null | awk '$2=="disk"{gsub(/[^a-zA-Z0-9]/,"",$1); print $1}' | sort -u
 }
 
+is_blk() { [ -b "$1" ] || [ -n "${HSEF_DISK_TEST:-}" ]; }
+
 part_name() { case "$1" in *[0-9]) echo "${1}p$2" ;; *) echo "$1$2" ;; esac; }
 
 check_disk() {
     local dev=$1
-    [ -b "$dev" ] || die "$dev is not a disk"
+    is_blk "$dev" || die "$dev is not a disk"
     [ "$(lsblk -dno TYPE "$dev")" = "disk" ] || die "$dev is a partition; give the whole disk (e.g. /dev/sdb)"
     system_disks | grep -qx "$(basename "$dev")" && die "$dev holds the operating system"
     if lsblk -no MOUNTPOINT "$dev" | grep -q .; then die "$dev (or one of its partitions) is mounted"; fi
@@ -109,6 +120,233 @@ save_mdadm_conf() {
         grep -q "$uuid" /etc/mdadm/mdadm.conf || echo "$line" >> /etc/mdadm/mdadm.conf
     done
     update-initramfs -u >/dev/null 2>&1 || true
+}
+
+# ============================================================ البند 94: دمج قرص جديد مع قرص النظام
+# HSEF_* للاختبار فقط (test_item94: أوامر مزيّفة في PATH)
+JOIN_STATE=${HSEF_JOIN_STATE:-/var/lib/homenas/disk-join.json}
+JOIN_MNT=${HSEF_JOIN_MNT:-/mnt/hsef-join}
+FSTAB=${HSEF_FSTAB:-/etc/fstab}
+JOIN_MD=/dev/md/hsef-root
+JOIN_UNIT=hsef-disk-join.service
+ESP_GUID=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
+MIB=1048576
+DISK_OP=${HSEF_DISK_OP:-/var/lib/homenas/disk-op.json}
+DISK_LOG=${HSEF_DISK_LOG:-/var/lib/homenas/disk-op.log}
+
+# نفس تقسيم المثبّت: BIOS (1) و EFI (2) والنظام (3)
+installer_layout() {
+    local dev=$1
+    for p in $(lsblk -lnpo NAME "$dev" | tail -n +2); do wipefs -aq "$p" 2>/dev/null || true; done
+    wipefs -aq "$dev"
+    sgdisk --zap-all "$dev" >/dev/null 2>&1 || true
+    parted -s "$dev" mklabel gpt \
+        mkpart BIOS 1MiB 3MiB set 1 bios_grub on \
+        mkpart EFI fat32 3MiB 515MiB set 2 esp on \
+        mkpart root ext4 515MiB 100%
+    partprobe "$dev" 2>/dev/null || true; udevadm settle
+    is_blk "$(part_name "$dev" 3)" || die "partitions on $dev were not created"
+    wipefs -aq "$(part_name "$dev" 2)" "$(part_name "$dev" 3)"
+}
+
+# الحجم الذي يأخذه كل قرص في المصفوفة (KiB): أصغر قسمي النظام ناقص هامش، بمضاعفات 64
+join_component_kib() {   # $1=bytes of the new disk  $2=bytes of the current root partition
+    local new_root=$(( $1 - 516 * MIB )) small
+    small=$(( new_root < $2 ? new_root : $2 ))
+    echo $(( (small - 16 * MIB) / 1024 / 64 * 64 ))
+}
+
+join_checks() {   # يطبع: old src ; يتوقف عند أي شيء غير متوقع
+    local mode=$1 new=$2 src old num
+    check_disk "$new"
+    [ "$(lsblk -dno TRAN "$new")" != usb ] || die "$new is a USB disk: joining is for internal disks only"
+    src=$(findmnt -no SOURCE /)
+    [ "$(lsblk -dno TYPE "$src")" = part ] || die "the system is already on RAID ($src): use 'replace' or 'add'"
+    old=/dev/$(lsblk -dno PKNAME "$src")
+    num=$(echo "$src" | grep -o '[0-9]*$')
+    [ "$num" = 3 ] || die "unknown partition layout on $old (system is not partition 3)"
+    [ "$(lsblk -dno PARTTYPE "$(part_name "$old" 2)" | tr 'A-Z' 'a-z')" = "$ESP_GUID" ] || die "no EFI partition 2 on $old"
+    [ ! -e "$JOIN_MD" ] || die "$JOIN_MD already exists"
+    [ ! -e "$JOIN_STATE" ] || die "a disk join is already in progress ($JOIN_STATE)"
+    local new_b old_b root_b used comp
+    new_b=$(lsblk -dbno SIZE "$new"); old_b=$(lsblk -dbno SIZE "$old"); root_b=$(lsblk -dbno SIZE "$src")
+    used=$(df -B1 --output=used / | tail -n1 | tr -d ' ')
+    comp=$(( $(join_component_kib "$new_b" "$root_b") * 1024 ))
+    if [ "$mode" = mirror ]; then
+        [ "$new_b" -ge "$old_b" ] || die "the new disk ($((new_b / 1000000000)) GB) is smaller than the system disk ($((old_b / 1000000000)) GB)"
+    fi
+    [ $(( used + used / 20 + 1024 * MIB )) -le "$comp" ] || die "the data in use ($((used / 1000000000)) GB) does not fit on the new disk"
+    echo "$old $src"
+}
+
+join_rollback() {
+    trap - ERR
+    set +e
+    echo
+    echo "!! Something failed. Undoing: the system disk and your data were not changed."
+    for m in boot/efi sys/firmware/efi/efivars dev/pts dev proc sys run; do umount "$JOIN_MNT/$m" 2>/dev/null; done
+    umount "$JOIN_MNT" 2>/dev/null
+    mdadm --stop "$JOIN_MD" 2>/dev/null
+    if [ -f /var/lib/homenas/esp-before-join.tar ]; then
+        rm -rf /boot/efi/EFI && tar -xf /var/lib/homenas/esp-before-join.tar -C /boot/efi && echo "EFI restored"
+    fi
+    [ -n "${J_OLD:-}" ] && [ ! -d /sys/firmware/efi ] && grub-install --target=i386-pc "$J_OLD" >/dev/null 2>&1
+    update-grub >/dev/null 2>&1
+    systemctl start homenas.service 2>/dev/null; systemctl start hsef-tv.service smbd.service 2>/dev/null
+    exit 1
+}
+
+join_start() {
+    local mode=$1 new=$2 old src np2 np3 comp info
+    info=$(join_checks "$mode" "$new")   # يتوقف السكربت هنا إن فشل فحص (set -e)
+    old=${info% *}; src=${info#* }
+    J_OLD=$old
+    comp=$(join_component_kib "$(lsblk -dbno SIZE "$new")" "$(lsblk -dbno SIZE "$src")")
+    confirm_erase "$new"
+    trap join_rollback ERR
+    echo "== 1/6 Preparing the new disk $new"
+    installer_layout "$new"
+    np2=$(part_name "$new" 2); np3=$(part_name "$new" 3)
+    mkfs.vfat -F 32 -n EFI "$np2" >/dev/null
+    echo "== 2/6 Creating the RAID (one disk for now; the system disk joins after the restart)"
+    echo y | mdadm --create "$JOIN_MD" --level=1 --raid-devices=2 --metadata=1.2 --data-offset=8M --size="$comp" \
+        --homehost=any --name=hsef-root --run "$np3" missing
+    mkfs.ext4 -q -F -L hsef-root "$JOIN_MD"
+    mkdir -p "$JOIN_MNT"; mount "$JOIN_MD" "$JOIN_MNT"
+    echo "== 3/6 Copying the system and data (HOME ANAB keeps working meanwhile)"
+    rsync -aHAXx --numeric-ids --info=progress2 / "$JOIN_MNT"/ || [ $? = 24 ]
+    echo "== 4/6 Final copy (HOME ANAB stops now until the restart)"
+    systemctl stop homenas.service hsef-tv.service smbd.service 2>/dev/null || true
+    sync
+    rsync -aHAXx --numeric-ids --delete / "$JOIN_MNT"/ || [ $? = 24 ]
+    echo "== 5/6 Making the RAID bootable"
+    local md_uuid esp_uuid old_uuid
+    md_uuid=$(blkid -s UUID -o value "$JOIN_MD"); esp_uuid=$(blkid -s UUID -o value "$np2")
+    old_uuid=$(blkid -s UUID -o value "$src")
+    awk -v r="UUID=$md_uuid" -v e="UUID=$esp_uuid" '$2=="/"{$1=r} $2=="/boot/efi"{$1=e} {print}' "$FSTAB" > "$JOIN_MNT/etc/fstab"
+    mkdir -p "$JOIN_MNT/etc/mdadm"; touch "$JOIN_MNT/etc/mdadm/mdadm.conf"
+    grep -q '^MAILADDR' "$JOIN_MNT/etc/mdadm/mdadm.conf" || echo "MAILADDR root" >> "$JOIN_MNT/etc/mdadm/mdadm.conf"
+    sed -i '/name=any:hsef-root/d;/hsef-root/d' "$JOIN_MNT/etc/mdadm/mdadm.conf"
+    mdadm --detail --brief "$JOIN_MD" >> "$JOIN_MNT/etc/mdadm/mdadm.conf"
+    # احتياط: قائمة إقلاع ظاهرة 5 ثوانٍ فيها النظام القديم كما هو، حتى ينتهي الدمج
+    mkdir -p "$JOIN_MNT/etc/default/grub.d"
+    printf 'GRUB_TIMEOUT_STYLE=menu\nGRUB_TIMEOUT=5\n' > "$JOIN_MNT/etc/default/grub.d/hsef-join.cfg"
+    cat > "$JOIN_MNT/etc/grub.d/42_hsef_old" <<EOT
+#!/bin/sh
+cat <<'EOF2'
+menuentry 'HOME ANAB - previous system disk (before RAID)' {
+    insmod part_gpt
+    insmod ext2
+    search --no-floppy --fs-uuid --set=root $old_uuid
+    linux /vmlinuz root=UUID=$old_uuid ro quiet
+    initrd /initrd.img
+}
+EOF2
+EOT
+    chmod 755 "$JOIN_MNT/etc/grub.d/42_hsef_old"
+    # الخطوة الثانية بعد الإقلاع من المصفوفة
+    mkdir -p "$(dirname "$JOIN_MNT$JOIN_STATE")"
+    printf '{"mode": "%s", "old": "%s", "new": "%s", "md": "%s", "t": %s}\n' "$mode" "$old" "$new" "$JOIN_MD" "$(date +%s)" > "$JOIN_MNT$JOIN_STATE"
+    cat > "$JOIN_MNT/etc/systemd/system/$JOIN_UNIT" <<EOT
+[Unit]
+Description=HOME ANAB: add the old disk to the RAID (item 94)
+After=local-fs.target
+ConditionPathExists=$JOIN_STATE
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/homenas-disk join-finish
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target
+EOT
+    mkdir -p "$JOIN_MNT/etc/systemd/system/multi-user.target.wants"
+    ln -sf "/etc/systemd/system/$JOIN_UNIT" "$JOIN_MNT/etc/systemd/system/multi-user.target.wants/$JOIN_UNIT"
+    for m in dev dev/pts proc sys run; do mount --bind "/$m" "$JOIN_MNT/$m"; done
+    mkdir -p "$JOIN_MNT/boot/efi"; mount "$np2" "$JOIN_MNT/boot/efi"
+    chroot "$JOIN_MNT" update-initramfs -u -k all
+    chroot "$JOIN_MNT" update-grub
+    if [ -d /sys/firmware/efi ]; then
+        mount -t efivarfs efivarfs "$JOIN_MNT/sys/firmware/efi/efivars" 2>/dev/null || true
+        chroot "$JOIN_MNT" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=debian \
+            --uefi-secure-boot --force-extra-removable --recheck \
+        || chroot "$JOIN_MNT" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=debian \
+            --uefi-secure-boot --removable --no-nvram
+        # قسم EFI في القرص القديم يُشير أيضاً إلى المصفوفة (نسخة منه تُحفظ للتراجع)
+        tar -cf /var/lib/homenas/esp-before-join.tar -C /boot/efi EFI
+        cp -a "$JOIN_MNT/boot/efi/EFI/." /boot/efi/EFI/
+    else
+        chroot "$JOIN_MNT" grub-install --target=i386-pc "$new"
+        chroot "$JOIN_MNT" grub-install --target=i386-pc "$old"
+    fi
+    for m in sys/firmware/efi/efivars boot/efi run sys proc dev/pts dev; do umount "$JOIN_MNT/$m" 2>/dev/null || true; done
+    umount "$JOIN_MNT"
+    trap - ERR
+    echo "== 6/6 Restarting in 20 seconds. Do NOT turn the device off."
+    echo "After the restart the system disk is added to the RAID in the background (see Control Panel > Storage)."
+    systemd-run --on-active=20 --unit=hsef-join-reboot systemctl reboot >/dev/null 2>&1 || (sleep 20; systemctl reboot) &
+}
+
+join_op_state() {   # يكتب حالة الخطوة الثانية لواجهة «التخزين» (disk-status)
+    python3 - "$DISK_OP" "$@" <<'PY'
+import json, sys, time
+p = sys.argv[1]
+try:
+    d = json.load(open(p))
+except Exception:
+    d = {}
+for kv in sys.argv[2:]:
+    k, v = kv.split("=", 1)
+    d[k] = json.loads(v)
+json.dump(d, open(p, "w"))
+PY
+}
+
+join_finish() {
+    [ -f "$JOIN_STATE" ] || exit 0
+    local mode old new md src op
+    mode=$(python3 -c "import json;print(json.load(open('$JOIN_STATE'))['mode'])")
+    old=$(python3 -c "import json;print(json.load(open('$JOIN_STATE'))['old'])")
+    new=$(python3 -c "import json;print(json.load(open('$JOIN_STATE'))['new'])")
+    md=$(python3 -c "import json;print(json.load(open('$JOIN_STATE'))['md'])")
+    op=join-$mode
+    exec >> "$DISK_LOG" 2>&1
+    join_op_state "op=\"$op\"" "args=[\"$new\"]" "done=false" "rc=null" "pid=$$" "stage=\"finish\"" "started=$(date +%s)"
+    fail() { echo "Error: $*"; join_op_state "done=true" "rc=1"; exit 1; }
+    src=$(findmnt -no SOURCE /)
+    case "$(lsblk -dno TYPE "$src")" in raid*) ;; *) fail "the system did not start from the RAID ($src); the old disk was not touched" ;; esac
+    is_blk "$old" || fail "$old not found"
+    findmnt -rno SOURCE | grep -qE "^${old}(p?[0-9]+)?$" && fail "$old is in use"
+    echo "== The system started from the RAID. Adding $old (its old copy is no longer needed)"
+    installer_layout "$old" || fail "partitioning $old failed"
+    mkfs.vfat -F 32 -n EFI "$(part_name "$old" 2)" >/dev/null
+    if [ -d /sys/firmware/efi ]; then
+        mkdir -p /mnt/hsef-efi2 && mount "$(part_name "$old" 2)" /mnt/hsef-efi2 && cp -a /boot/efi/. /mnt/hsef-efi2/ && umount /mnt/hsef-efi2
+    else
+        grub-install --target=i386-pc "$old" || echo "warning: grub-install on $old failed"
+    fi
+    if [ "$mode" = mirror ]; then
+        mdadm --manage "$md" --add "$(part_name "$old" 3)" || fail "could not add $old to $md"
+        echo "Mirror rebuilding in the background (cat /proc/mdstat)."
+    else
+        echo "== Converting to RAID 0 (this can take hours; the device can be used meanwhile)"
+        mdadm --grow "$md" --raid-devices=1 --force || fail "mdadm grow (1 device) failed"
+        mdadm --grow "$md" --level=0 || fail "mdadm level 0 failed"
+        mdadm --grow "$md" --level=0 --raid-devices=2 --add "$(part_name "$old" 3)" || fail "mdadm add failed"
+        while grep -qE 'reshape|resync|recovery' /proc/mdstat; do mdadm --wait "$md" >/dev/null 2>&1 || sleep 30; done
+        [ "$(mdadm --detail "$md" | awk -F': ' '/Raid Level/{print $2}' | tr -d ' ')" = raid4 ] && { mdadm --grow "$md" --level=0 || fail "back to raid0 failed"; }
+        resize2fs "$md" || fail "resize2fs failed"
+        echo "Done: $(df -h / | tail -n1 | awk '{print $2}') in total."
+    fi
+    sed -i '/hsef-root/d' /etc/mdadm/mdadm.conf
+    mdadm --detail --brief "$md" >> /etc/mdadm/mdadm.conf
+    rm -f /etc/default/grub.d/hsef-join.cfg /etc/grub.d/42_hsef_old /var/lib/homenas/esp-before-join.tar
+    update-initramfs -u -k all >/dev/null 2>&1 || true
+    update-grub >/dev/null 2>&1 || true
+    rm -f "$JOIN_STATE" "/etc/systemd/system/multi-user.target.wants/$JOIN_UNIT"
+    join_op_state "done=true" "rc=0" "stage=\"done\""
+    echo "Done."
 }
 
 case "${1:-}" in
@@ -220,8 +458,15 @@ backup-disk)
     echo
     echo "Done. In the web panel: Control Panel > Backup, destination: $BACKUP_MNT"
     ;;
+join-mirror|join-stripe)
+    dev=${2:-}; [ -n "$dev" ] || die "usage: homenas-disk $1 /dev/sdX"
+    join_start "${1#join-}" "$dev"
+    ;;
+join-finish)
+    join_finish
+    ;;
 *)
-    sed -n '3,30p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '3,40p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac
