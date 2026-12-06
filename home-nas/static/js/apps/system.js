@@ -518,7 +518,8 @@ const CP = {
     if (alerts.length) {
       const al = $('.ov-alerts', root);
       al.innerHTML = `<div class="card"><h4>${icon('info')} تنبيهات (${alerts.length})</h4><ul class="ov-list">${alerts.slice(0, 5).map((a) =>
-        `<li class="${a.level === 'err' ? 'err' : 'warn'}"><b>${esc(a.title)}</b><span>${esc(a.text)}</span></li>`).join('')}</ul></div>`;
+        `<li class="${a.level === 'err' ? 'err' : 'warn'}"><b>${esc(a.title)}</b><span>${esc(a.text)}</span>${a.go ? `<a href="#" data-go="${esc(a.go)}" class="small">فتح ←</a>` : ''}</li>`).join('')}</ul></div>`;
+      $$('[data-go]', al).forEach((x) => (x.onclick = (e) => { e.preventDefault(); go(x.dataset.go); }));   // البند 94: التنبيه يفتح قسمه
     }
     // البطاقات الأربع بدوائر: التخزين، المعالج (والحرارة)، الذاكرة، الشبكة الآن
     const ring = (pct, col) => `<svg viewBox="0 0 36 36" class="ring"><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--track)" stroke-width="4"/>
@@ -673,7 +674,7 @@ const CP = {
       const run = !op.done;
       opBox.innerHTML = `<div class="card" style="margin-bottom:14px;border-color:${run ? 'var(--accent)' : op.rc === 0 ? 'var(--ok)' : 'var(--err)'}">
         <h4>${run ? '⏳' : op.rc === 0 ? '✅' : '❌'} ${esc(op.label)} <span class="muted small" translate="no" dir="ltr">${esc((op.args || []).join(' '))}</span></h4>
-        <p class="small" style="margin:0 0 8px">${run ? 'تعمل الآن في الخلفية. قد تأخذ وقتاً طويلاً إن كانت تنسخ البيانات. لا تفصل الأقراص ولا تطفئ الجهاز.' : op.rc === 0 ? 'انتهت بنجاح.' : 'لم تكتمل. انظر التفاصيل.'}</p>
+        <p class="small" style="margin:0 0 8px">${run ? (String(op.op).startsWith('join-') ? (op.stage === 'finish' ? 'أقلع الجهاز من المصفوفة بنجاح. يُضاف القرص القديم إليها الآن في الخلفية (قد يأخذ ساعات). يمكنك استعمال الجهاز، لكن لا تطفئه.' : 'يُنسخ النظام وكل البيانات إلى القرص الجديد، ثم يعيد الجهاز التشغيل مرة واحدة وحده. لا تطفئ الجهاز ولا تفصل القرص.') : 'تعمل الآن في الخلفية. قد تأخذ وقتاً طويلاً إن كانت تنسخ البيانات. لا تفصل الأقراص ولا تطفئ الجهاز.') : op.rc === 0 ? (String(op.op).startsWith('join-') && op.stage !== 'done' ? 'انتهى النسخ. سيعيد الجهاز التشغيل الآن (دقيقة أو دقيقتان)، ثم يكمل الدمج في الخلفية.' : 'انتهت بنجاح.') : 'لم تكتمل. انظر التفاصيل.'}</p>
         <pre class="ov-log" dir="ltr">${esc((op.log || '').split('\n').slice(-12).join('\n'))}</pre></div>`;
       clearTimeout(poll);
       if (run) poll = setTimeout(async () => { if (!sc.isConnected) return; const r = await api.get('/api/admin/storage/op').catch(() => null); if (r) drawOp(r.op); }, 5000);
@@ -689,13 +690,15 @@ const CP = {
         <td>${ROLE[x.role] ? `<span class="badge ${ROLE[x.role][1]}">${ROLE[x.role][0]}</span>` : '—'}${x.raid ? ` <span class="muted small" translate="no">${esc(x.raid)}</span>` : ''}</td>
         <td>${HEALTH[x.health] ? `<span class="badge ${HEALTH[x.health][1]}">${HEALTH[x.health][0]}</span>` : '<span class="muted small">—</span>'}</td>
         <td translate="no" dir="ltr">${x.temp != null ? x.temp + '°' : '—'}</td>
-        <td>${x.role === 'new' && d.available ? `<button class="btn sm primary" data-use="${esc(x.name)}">استعمال القرص</button>` : ''}</td></tr>`).join('')}</tbody></table>`
+        <td>${x.role === 'new' && d.available ? `<button class="btn sm primary" data-use="${esc(x.name)}">${x.fresh ? 'قرص داخلي جديد: اختر' : 'استعمال القرص'}</button>` : ''}</td></tr>`).join('')}</tbody></table>`
       : '<p class="muted">لا توجد معلومات عن الأقراص على هذا الجهاز.</p>'}
       ${d.arrays.map((a) => `<div style="margin-top:12px"><div class="ov-row"><b translate="no">RAID ${esc(a.name)} (${esc(a.level)})</b>
         <span class="badge ${a.healthy ? 'ok' : 'err'}">${a.healthy ? 'سليم' : 'متدهور: قرص معطّل'}</span></div>
         ${a.action ? `<div class="ov-row small"><span>${a.action === 'recovery' ? 'إعادة البناء' : 'مزامنة'}</span><span dir="ltr">${a.progress}% · ${esc(a.finish || '')}</span></div>${bar(a.progress)}` : ''}</div>`).join('')}</div>`);
     p.appendChild(dc);
     $$('[data-use]', dc).forEach((b) => (b.onclick = () => useDisk(b.dataset.use)));
+    // البند 94: من نافذة «وُجد قرص جديد» في سطح المكتب
+    if (window.hsefUseDisk && d.disks.some((k) => k.name === window.hsefUseDisk && k.role === 'new')) { const n = window.hsefUseDisk; window.hsefUseDisk = null; setTimeout(() => useDisk(n), 50); }
     // ---- المساحة
     p.appendChild(h(`<div class="card" style="margin-top:14px"><h4>${icon('chart')} المساحة</h4>${d.volumes.map((v) => { const pct = v.total ? 100 * v.used / v.total : 0;
       return `<div class="ov-vol"><div class="ov-row"><span translate="no">${esc(v.labels.join('، '))}</span><span class="muted small" dir="ltr" translate="no">${fmtSize(v.used)} / ${fmtSize(v.total)} · ${Math.round(pct)}%</span></div>${bar(pct)}</div>`; }).join('')}</div>`));
@@ -842,32 +845,60 @@ const CP = {
     async function useDisk(dev) {
       const x = d.disks.find((k) => k.name === dev);
       const others = news.filter((k) => k.name !== dev);
+      // البند 94: خيارات القرص الداخلي الجديد من السيرفر (الحجم الناتج، ولماذا يُمنع خيار)
+      const plan = Object.fromEntries((x.plan || []).map((o) => [o.op, o]));
+      const sys = d.system || {};
+      const opt = (op) => plan[op] || { ok: false, why: '' };
+      const res = (op) => opt(op).result ? `<span class="badge" dir="ltr" translate="no">${fmtSize(opt(op).result)}</span>` : '';
+      const off = (op) => opt(op).ok ? '' : 'disabled';
+      const why = (op) => !opt(op).ok && opt(op).why ? `<div class="muted small" style="margin:2px 26px 6px">${esc(opt(op).why)}</div>` : '';
+      const joinHTML = x.plan ? `
+        <div class="nd-opt"><label class="check"><input type="radio" name="op" value="join-mirror" ${off('join-mirror')}> <b>دمجه مع القرص الحالي: RAID 1 (مرآة) — موصى به</b> ${res('join-mirror')}</label>
+          <p class="small" style="margin:2px 26px 6px">نسختان متطابقتان من كل شيء على القرصين. <b>المساحة لا تزيد</b>، لكن إن تعطّل أحد القرصين لا يضيع شيء ويستمر الجهاز بالعمل.</p>${why('join-mirror')}</div>
+        <div class="nd-opt"><label class="check"><input type="radio" name="op" value="join-stripe" ${off('join-stripe')}> <b>دمجه مع القرص الحالي: RAID 0 (جمع المساحة)</b> ${res('join-stripe')}</label>
+          <p class="small" style="margin:2px 26px 6px">مساحة القرصين معاً، وأسرع قليلاً. لمن يحتاج مساحة أكبر.</p>${why('join-stripe')}
+          <div class="alert err small op-stripe" style="margin:4px 26px 8px" hidden><div>⛔ <strong>انتبه:</strong> إن تعطّل <strong>أي</strong> قرص من الاثنين تضيع <strong>كل البيانات من القرصين</strong>.
+            فعّل «النسخ الاحتياطي» على قرص خارجي قبل الدمج وبعده. <a href="#" data-x="backup">افتح النسخ الاحتياطي</a></div></div></div>
+        <div class="alert small op-join" style="margin:6px 0" hidden><div>🔁 سيُنسخ النظام وكل البيانات إلى القرص الجديد، ثم <strong>يعيد الجهاز التشغيل مرة واحدة</strong> (قد يأخذ النسخ ساعات حسب حجم البيانات).
+          لا تطفئ الجهاز ولا تفصل القرص. القرص الحالي لا يُمس قبل أن يُقلع الجهاز بنجاح من المصفوفة؛ وبعدها يُضاف إليها في الخلفية.
+          ${sys.disk_size ? `<br>القرص الحالي: <span dir="ltr" translate="no">${fmtSize(sys.disk_size)}</span>، المستعمل الآن: <span dir="ltr" translate="no">${fmtSize(sys.used || 0)}</span>.` : ''}</div></div>` : '';
       const body = h(`<div>
         <p>القرص <b translate="no">${esc(x.model || x.name)}</b> (<span dir="ltr" translate="no">${fmtSize(x.size || 0)}</span>). اختر كيف تستعمله:</p>
-        <label class="check"><input type="radio" name="op" value="add" checked> <b>قرص منفصل</b>: مساحة إضافية بلا حماية. يظهر كمجلد يمكن مشاركته.</label>
+        <div class="nd-opt"><label class="check"><input type="radio" name="op" value="add" checked> <b>قرص منفصل</b> ${x.size ? `<span class="badge" dir="ltr" translate="no">${fmtSize(x.size)}</span>` : ''}</label>
+          <p class="small" style="margin:2px 26px 6px">مساحة إضافية تظهر كمجلد يمكن مشاركته. إن تعطّل لا يضيع إلا ما عليه.</p></div>
         <div class="op-add" style="margin:4px 26px 8px"><input class="field" name="nm" placeholder="اسم القرص بالإنجليزية، مثل extra1" dir="ltr" style="max-width:260px"></div>
-        <label class="check"><input type="radio" name="op" value="backup-disk"> <b>قرص النسخ الاحتياطي</b>: تُحفظ عليه نسخة من كل الملفات (مناسب لقرص USB).</label>
-        <label class="check"><input type="radio" name="op" value="mirror" ${others.length ? '' : 'disabled'}> <b>مرآة RAID 1 مع قرص آخر</b>: نسختان متطابقتان، فلا تضيع البيانات إذا تعطّل أحدهما.
+        ${joinHTML}
+        <label class="check"><input type="radio" name="op" value="backup-disk"> <b>قرص النسخ الاحتياطي</b>: تُحفظ عليه نسخة من كل الملفات.</label>
+        <label class="check"><input type="radio" name="op" value="mirror" ${others.length ? '' : 'disabled'}> <b>مرآة RAID 1 مع قرص جديد آخر</b>: نسختان متطابقتان على القرصين الجديدين.
           ${others.length ? '' : '<span class="muted small">(يحتاج قرصاً جديداً ثانياً)</span>'}</label>
         <div class="op-mirror" style="margin:4px 26px 8px" hidden><select class="field" name="second" style="max-width:320px">${others.map((k) => `<option value="${esc(k.name)}">${esc(k.model || k.name)} (${fmtSize(k.size || 0)})</option>`).join('')}</select>
           <p class="muted small" style="margin:6px 0 0">تصبح المرآة هي التخزين الرئيسي، وتُنقل إليها كل البيانات الحالية. المساحة = أصغر القرصين.</p></div>
         <label class="check"><input type="radio" name="op" value="replace" ${degraded ? '' : 'disabled'}> <b>استبدال القرص المعطّل في المرآة</b>
           ${degraded ? '' : '<span class="muted small">(لا توجد مرآة متدهورة)</span>'}</label>
-        <div class="alert warn small" style="margin:12px 0 8px">⚠️ سيُمسح كل ما على القرص المختار نهائياً.</div>
+        <div class="alert warn small" style="margin:12px 0 8px"><div>⚠️ سيُمسح كل ما على القرص <strong translate="no">${esc(x.model || x.name)}</strong> نهائياً. <span class="nd-size"></span></div></div>
         <div class="tv-grid"><label>كلمة مرور حسابك<input class="field" type="password" name="pw" autocomplete="current-password"></label>
           <label>اكتب «${esc(d.confirm_word)}» للتأكيد<input class="field" name="cw" autocomplete="off" inputmode="numeric" dir="ltr" maxlength="6"></label></div></div>`);
-      const sync = () => { const op = $('[name=op]:checked', body).value; $('.op-add', body).hidden = op !== 'add'; $('.op-mirror', body).hidden = op !== 'mirror'; };
+      const sync = () => {
+        const op = $('[name=op]:checked', body).value;
+        $('.op-add', body).hidden = op !== 'add'; $('.op-mirror', body).hidden = op !== 'mirror';
+        if ($('.op-stripe', body)) { $('.op-stripe', body).hidden = op !== 'join-stripe'; $('.op-join', body).hidden = !op.startsWith('join-'); }
+        $('.nd-size', body).innerHTML = opt(op).result && op.startsWith('join-') ? `المساحة بعد الدمج: <span dir="ltr" translate="no">${fmtSize(opt(op).result)}</span>.` : '';
+      };
       $$('[name=op]', body).forEach((r) => (r.onchange = sync)); sync();
-      const ok = await modal({ title: 'استعمال قرص جديد', body, wide: true, buttons: [{ label: 'إلغاء', value: null }, { label: 'ابدأ', cls: 'danger', value: true, validate: async () => {
+      const bk = $('[data-x=backup]', body);
+      // «افتح النسخ الاحتياطي»: يغلق النافذة (زر «إلغاء») ثم يفتح القسم
+      if (bk) bk.onclick = (e) => { e.preventDefault(); const f = body.closest('.modal'); if (f) $('.modal-f button', f).click(); go('backup'); };
+      const ok = await modal({ title: x.fresh ? 'وُجد قرص داخلي جديد' : 'استعمال قرص جديد', body, wide: true, buttons: [{ label: 'إلغاء', value: null }, { label: 'ابدأ', cls: 'danger', value: true, validate: async () => {
         const op = $('[name=op]:checked', body).value;
         const devs = op === 'mirror' ? [dev, $('[name=second]', body).value] : [dev];
         const cw = $('[name=cw]', body).value.replace(/\s/g, '').replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g, (c) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
         if (cw !== d.confirm_word) { toast(`اكتب «${d.confirm_word}» للتأكيد`, 'err'); return false; }
+        if (op === 'join-stripe' && !(await confirmBox('RAID 0: إن تعطّل أي قرص من الاثنين تضيع كل البيانات. هل لديك نسخة احتياطية على قرص خارجي؟', { ok: 'نعم، ادمج', danger: true }))) return false;
         const r = await guard(() => api.post('/api/admin/storage/run', { op, devs, name: $('[name=nm]', body).value.trim(), password: $('[name=pw]', body).value, confirm: $('[name=cw]', body).value }));
         if (r) drawOp(r.op);
         return !!r;
       } }] });
-      if (ok) toast('بدأت العملية', 'ok');
+      if (ok) toast(ok && $('[name=op]:checked', body).value.startsWith('join-') ? 'بدأ الدمج. سيعيد الجهاز التشغيل مرة عند انتهاء النسخ' : 'بدأت العملية', 'ok');
     }
   },
 

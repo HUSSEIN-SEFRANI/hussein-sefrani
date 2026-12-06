@@ -26,7 +26,8 @@
     hsef-extras cec-set on|off           TV remote over HDMI-CEC
     hsef-extras host-set NAME            the device's name on the network (NAME.local)
     hsef-extras disk-info                all disks with their partitions, mounts and role (system/raid/data/backup/new) as JSON
-    hsef-extras disk-run OP DEV [DEV|NAME]   run homenas-disk OP in the background (add, backup-disk, mirror, replace)
+    hsef-extras disk-run OP DEV [DEV|NAME]   run homenas-disk OP in the background (add, backup-disk, mirror, replace,
+                                         join-mirror, join-stripe: البند 94، دمج قرص داخلي جديد مع قرص النظام)
     hsef-extras disk-status              progress of disk-run as JSON
 """
 import json
@@ -3593,7 +3594,9 @@ def _write_device_cache(data: dict):
 # ----------------------------------------------------------------------------- إدارة الأقراص (لوحة التحكم ← التخزين)
 DISK_OP = Path("/var/lib/homenas/disk-op.json")
 DISK_LOG = Path("/var/lib/homenas/disk-op.log")
-DISK_OPS = {"add": 2, "backup-disk": 1, "mirror": 2, "replace": 1}   # العملية ← عدد الوسائط بعد الاسم
+DISK_OPS = {"add": 2, "backup-disk": 1, "mirror": 2, "replace": 1,   # العملية ← عدد الوسائط بعد الاسم
+            "join-mirror": 1, "join-stripe": 1}   # البند 94
+HSEF_LABELS = ("HOMENAS", "HSEF")   # ملصقات أقسامنا (HOMENAS-DATA/BKP، hsef-root، hsef-diskN): ليس قرصاً جديداً
 
 
 def _system_disks() -> set:
@@ -3607,6 +3610,9 @@ def _system_disks() -> set:
 
 def disk_info():
     """كل الأقراص مع دور كل قرص: system (فيه النظام)، raid (عضو مرآة)، data (مُركّب)، backup، new (فارغ/غير مستعمل)."""
+    if FAKE and os.environ.get("HSEF_DISK_FAKE"):   # البند 94 (للاختبار): ملف JSON بالأقراص والنظام
+        print(Path(os.environ["HSEF_DISK_FAKE"]).read_text())
+        return
     if FAKE:
         print(json.dumps({"disks": [
             {"name": "sda", "size": 500107862016, "model": "Samsung SSD 870", "tran": "sata", "rota": False, "role": "system", "mounts": ["/"], "fstypes": ["ext4"]},
@@ -3616,16 +3622,18 @@ def disk_info():
         ]}))
         return
     sysd = _system_disks()
-    out = subprocess.run(["lsblk", "-J", "-b", "-o", "NAME,SIZE,MODEL,TYPE,TRAN,ROTA,FSTYPE,MOUNTPOINT,LABEL"],
+    fstab = _fstab_ids()
+    out = subprocess.run(["lsblk", "-J", "-b", "-o", "NAME,SIZE,MODEL,SERIAL,TYPE,TRAN,ROTA,RM,FSTYPE,MOUNTPOINT,LABEL,UUID,PARTUUID"],
                          capture_output=True, text=True, timeout=15).stdout
     disks = []
     for d in json.loads(out or "{}").get("blockdevices", []):
         if d.get("type") != "disk" or d["name"].startswith(("zram", "loop", "sr", "fd", "mmcblk0boot")):
             continue
-        mounts, fstypes, raid, labels = [], [], None, []
+        mounts, fstypes, raid, labels, ids = [], [], None, [], []
 
         def walk(n):
             nonlocal raid
+            ids.extend(x for x in (n.get("uuid"), n.get("partuuid")) if x)
             if n.get("mountpoint"):
                 mounts.append(n["mountpoint"])
             if n.get("fstype"):
@@ -3640,9 +3648,56 @@ def disk_info():
         role = ("system" if d["name"] in sysd else "raid" if raid or "linux_raid_member" in fstypes
                 else "backup" if "HOMENAS-BKP" in labels or "/srv/homenas/backup" in mounts
                 else "data" if mounts else "new")
+        internal = d.get("tran") not in ("usb", "ieee1394", "mmc") and not _truthy(d.get("rm"))
         disks.append({"name": d["name"], "size": d.get("size"), "model": (d.get("model") or "").strip(), "tran": d.get("tran"),
-                      "rota": bool(d.get("rota")), "role": role, "mounts": mounts, "fstypes": sorted(set(fstypes)), "raid": raid})
-    print(json.dumps({"disks": disks}))
+                      "rota": _truthy(d.get("rota")), "role": role, "mounts": mounts, "fstypes": sorted(set(fstypes)), "raid": raid,
+                      "serial": (d.get("serial") or "").strip(), "internal": internal, "labels": labels,
+                      "ours": any(str(x).upper().startswith(HSEF_LABELS) for x in labels),
+                      "in_fstab": any(i.lower() in fstab for i in ids)})
+    print(json.dumps({"disks": disks, "system": _system_layout()}))
+
+
+def _truthy(v) -> bool:
+    return v in (True, 1, "1", "true")
+
+
+def _fstab_ids() -> set:
+    """كل UUID/PARTUUID مذكور في fstab (قرص في fstab ليس جديداً ولو لم يكن موصولاً الآن)."""
+    try:
+        txt = Path("/etc/fstab").read_text()
+    except OSError:
+        return set()
+    return {m.lower() for m in _re.findall(r"(?:PART)?UUID=([0-9A-Fa-f-]+)", txt)}
+
+
+def _system_layout() -> dict:
+    """البند 94: أين النظام؟ part = قسم عادي على قرص واحد (التنصيب بقرص واحد)، raid1/raid0 = مصفوفة md.
+    disk/part_num/disk_size/root_size/used لحساب خيارات الدمج، و esp = قسم EFI على القرص نفسه."""
+    lay = {"type": None}
+    try:
+        src = subprocess.run(["findmnt", "-no", "SOURCE", "/"], capture_output=True, text=True, timeout=10).stdout.strip()
+        r = json.loads(subprocess.run(["lsblk", "-J", "-b", "-o", "NAME,TYPE,SIZE,PKNAME", src],
+                                      capture_output=True, text=True, timeout=10).stdout or "{}")
+        top = (r.get("blockdevices") or [{}])[0]
+        du = shutil.disk_usage("/")
+        lay.update(source=src, root_size=top.get("size"), used=du.used)
+        t = str(top.get("type") or "")
+        if t.startswith("raid"):
+            lay["type"] = t   # raid1 / raid0
+            return lay
+        if t == "part":
+            disk = top.get("pkname") or ""
+            num = _re.search(r"(\d+)$", top.get("name") or "")
+            ds = json.loads(subprocess.run(["lsblk", "-J", "-b", "-o", "NAME,TYPE,SIZE,PARTTYPE", f"/dev/{disk}"],
+                                           capture_output=True, text=True, timeout=10).stdout or "{}")
+            dd = (ds.get("blockdevices") or [{}])[0]
+            parts = dd.get("children") or []
+            esp = [p["name"] for p in parts if str(p.get("parttype") or "").lower() == "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"]
+            lay.update(type="part", disk=disk, disk_size=dd.get("size"), part_num=int(num.group(1)) if num else None,
+                       parts=len(parts), esp=esp[0] if esp else None, efi=Path("/sys/firmware/efi").exists())
+    except Exception:   # noqa: BLE001
+        pass
+    return lay
 
 
 def disk_run(op: str, args: list[str]):
@@ -3654,6 +3709,9 @@ def disk_run(op: str, args: list[str]):
             die("bad device")
     if op == "add" and not _re.match(r"^[A-Za-z0-9_-]{1,24}$", args[1]):
         die("bad name")
+    if op.startswith("join-"):   # البند 94: لا يُمس قرص النظام هنا؛ homenas-disk يفحص كل شيء من جديد
+        if not args[0].startswith("/dev/") or args[0][5:] in _system_disks():
+            die("bad device")
     try:
         cur = json.loads(DISK_OP.read_text())
         if not cur.get("done") and cur.get("pid") and Path(f"/proc/{cur['pid']}").exists():
