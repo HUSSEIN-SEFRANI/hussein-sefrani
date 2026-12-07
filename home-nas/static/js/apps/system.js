@@ -167,7 +167,7 @@ function logTable(rows) {
 // كل الأسماء القديمة تبقى تعمل في openApp('control', { section }) و/?app=control&section=…: اسم التبويب يفتح قسمه (TAB_PARENT)،
 // وأسماء الأقسام القديمة التي لم تعد موجودة في OLD_SECTIONS. keys: كلمات إضافية للبحث.
 // admin: للمدير فقط. غير المدير يرى: حسابي، وقرص الشبكة، وربط الهاتف.
-export const SECTION_GROUPS = [['', 'overview'], ['الجهاز', 'system net storage hw'], ['العائلة', 'tv tvch people share backup'], ['المزيد', 'security addons support']];
+export const SECTION_GROUPS = [['', 'overview'], ['الجهاز', 'system net storage hw'], ['العائلة', 'tv people share backup'], ['المزيد', 'security addons support']];
 export const SECTIONS = [
   { id: 'overview', label: 'نظرة عامة', icon: 'grid', color: 'var(--accent)', admin: true, keys: 'الحالة ملخص تنبيهات فحص الجاهزية' },
   { id: 'system', label: 'النظام', icon: 'monitor', color: '#64748b', admin: true, tabs: [
@@ -191,7 +191,6 @@ export const SECTIONS = [
   { id: 'people', label: 'المستخدمون', icon: 'users', color: '#16a34a', tabs: [
     { id: 'users', label: 'المستخدمون', admin: true, keys: 'حساب مستخدم جديد صلاحيات أطفال' },
     { id: 'account', label: 'حسابي', keys: 'كلمة المرور الخلفية الصورة اللغة خروج اللون الوضع الداكن الفاتح سمة أزرق أحمر أخضر' }] },
-  { id: 'tvch', label: 'قنوات TV', icon: 'video', color: '#0ea5e9', admin: true, keys: 'قنوات بث مباشر m3u iptv تلفاز مسلسلات افلام قناة قائمة' },
   { id: 'security', label: 'الأمان والخصوصية', icon: 'lock', color: '#dc2626', admin: true, tabs: [
     { id: 'privacy', label: 'العمل بدون إنترنت', admin: true, keys: 'بدون إنترنت تحديثات الأمان التلقائية الطقس خصوصية اتصال خارجي' },
     { id: 'emergency', label: 'مفتاح الأمان للطوارئ', admin: true, keys: 'مفتاح الأمان طوارئ توقيع' }] },
@@ -199,7 +198,7 @@ export const SECTIONS = [
     { id: 'folders', label: 'المجلدات المشتركة', admin: true, keys: 'مشاركة صلاحيات الألعاب التعليم' },
     { id: 'photos', label: 'الصور والوجوه', admin: true, keys: 'إعدادات الصور الوجوه الأشخاص تمييز فهرسة' },
     { id: 'network', label: 'قرص الشبكة والتلفاز الذكي', keys: 'SMB DLNA ويندوز سامبا ماك قرص الشبكة التلفاز الذكي' }] },
-  { id: 'addons', label: 'التطبيقات', icon: 'layers', color: '#9333ea', admin: true, keys: 'الإضافات إضافة اضافة تطبيق جانبي zip واتساب واتس مركز التطبيقات' },
+  { id: 'addons', label: 'التطبيقات', icon: 'layers', color: '#9333ea', admin: true, keys: 'الإضافات إضافة اضافة تطبيق جانبي zip واتساب واتس مركز التطبيقات قنوات TV بث مباشر m3u iptv' },
   { id: 'backup', label: 'النسخ الاحتياطي', icon: 'save', color: '#0d9488', tabs: [
     { id: 'backup', label: 'النسخ الاحتياطي', admin: true, keys: 'قرص خارجي نسخة استعادة استرجاع يومي أسبوعي شهري usb فلاشة' },
     { id: 'phone', label: 'ربط الهاتف', keys: 'ربط الآيفون والأندرويد هاتف صور آيفون أندرويد اندرويد سامسونج مزامنة' },
@@ -1863,6 +1862,7 @@ const CP = {
       if (ok) { tell(); load(); }
     };
     load();
+    await CP.tvch(sc);   // البند 97: قنوات TV تحت «التطبيقات»
   },
 
   async logs(sc) {
