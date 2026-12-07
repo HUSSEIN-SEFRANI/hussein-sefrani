@@ -284,8 +284,10 @@ def tv_tiles(db, u) -> list[dict]:
                 continue
         except Exception:  # noqa: BLE001  لا نُفسد شاشة التلفاز بسبب إضافة
             continue
+        hexes = re.findall(r"#[0-9a-fA-F]{3,8}\b", m["color"])   # التلفاز يريد «لون1,لون2» لا linear-gradient(...)
+        color = ",".join(hexes[:2]) if hexes else "#6366f1,#8b5cf6"
         out.append({"id": "addon-" + m["id"], "user_id": u["id"], "title": m["name"], "kind": "addon", "path": m["id"],
-                    "icon": m["icon"], "color": m["color"], "position": 950 + len(out), "enabled": 1})
+                    "icon": m["icon"], "color": color, "position": 950 + len(out), "enabled": 1})
     return out
 
 

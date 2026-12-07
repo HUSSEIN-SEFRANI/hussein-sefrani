@@ -313,18 +313,20 @@ def visible(s: dict, kid: bool) -> list[dict]:
 
 
 def tv_visible(u) -> bool:
-    """يستدعيها النظام: هل يظهر مربع «TV» لهذا الشخص؟ (حين يوجد ما يراه)"""
+    """يستدعيها النظام: هل يظهر مربع «TV» لهذا الشخص؟ البالغ: حين توجد قائمة (فيقول له التطبيق إن لم يختر قنوات)،
+    والطفل: حين يوجد ما أُذن له به."""
     s = load_state()
     if _is_kid(u):
         return any(s["kids"].get(L["id"]) for L in s["lists"])
-    return any(s["sel"].get(L["id"]) for L in s["lists"])
+    return bool(s["lists"])
 
 
 @router.get("/tv")
 def api_tv():
     from homenas.tv import tv_user
     u = tv_user()
-    return jsonify(lists=visible(load_state(), _is_kid(u)), kid=_is_kid(u))
+    st = load_state()
+    return jsonify(lists=visible(st, _is_kid(u)), kid=_is_kid(u), has_lists=bool(st["lists"]))
 
 
 def _rewrite_manifest(text: str, base: str) -> str:

@@ -67,6 +67,9 @@ os.environ.pop("HSEF_TVCH_ALLOW_LOCAL");
 res.append(ok(adm.post("/api/addons/tvch/admin/list", json={"url": f"{base}/list.m3u"}).status_code == 400, "العناوين الداخلية ممنوعة (حماية السيرفر)"))
 os.environ["HSEF_TVCH_ALLOW_LOCAL"] = "1"
 res.append(ok(sara.post("/api/addons/tvch/admin/list", json={"url": base}).status_code in (401, 403) and baba.get("/api/addons/tvch/admin").status_code in (401, 403), "غير المدير لا يضيف"))
+res.append(ok("addon-tvch" in tiles(baba) and "addon-tvch" not in tiles(sara), "البالغ يرى مربع TV بمجرد وجود قائمة (فيُخبره التطبيق أن يختار قنوات)، والطفل لا"))
+tl = [t for t in baba.get("/api/tv/home").get_json()["tiles"] if t["id"] == "addon-tvch"][0]
+res.append(ok(tl["color"].count("#") == 2 and "gradient" not in tl["color"] and tl["kind"] == "addon", f"لون المربع بصيغة التلفاز ← {tl['color']}"))
 res.append(ok(baba.get("/api/addons/tvch/tv").get_json()["lists"] == [], "القائمة كلها لا تظهر: المدير يختار أولاً"))
 q = adm.get(f"/api/addons/tvch/admin/list/{lid}/channels?q=قناة 2").get_json()
 res.append(ok(q["total"] == 1 and set(q["groups"]) == {"أخبار", "أطفال"}, "بحث بالاسم والمجموعات"))
