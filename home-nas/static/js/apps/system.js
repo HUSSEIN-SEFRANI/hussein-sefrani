@@ -122,8 +122,9 @@ registerApp({
       box.classList.remove('muted');
       box.innerHTML = healthHtml(r);
       const b = r.backup;
-      $('.v-backup', cards).innerHTML = !b.enabled && !b.last ? '<p class="muted">غير مفعّل. فعّله من لوحة التحكم ← النسخ الاحتياطي.</p>'
-        : `<div style="margin-bottom:6px">${b.running ? '<span class="badge accent">يعمل الآن…</span>' : !b.connected ? '<span class="badge err">القرص غير موصول</span>'
+      $('.v-backup', cards).innerHTML = b.canceled && !b.enabled ? '<p class="muted">ملغى. يمكنك تفعيله من لوحة التحكم ← النسخ الاحتياطي.</p>'
+        : !b.enabled && !b.last ? '<p class="muted">غير مفعّل. فعّله من لوحة التحكم ← النسخ الاحتياطي.</p>'
+        : `<div style="margin-bottom:6px">${b.running ? '<span class="badge accent">يعمل الآن…</span>' : !b.connected ? '<span class="badge">القرص غير موصول الآن</span>'
           : b.last && !b.last.ok ? '<span class="badge err">فشل آخر نسخ</span>' : '<span class="badge ok">سليم</span>'}</div>
           <dl class="kv"><dt>آخر نسخة ناجحة</dt><dd>${esc(fmtDateTime(b.last_success) || '—')}</dd></dl>`;
     }
@@ -542,8 +543,9 @@ const CP = {
       const arraysBad = (he.arrays || []).some((x) => !x.healthy), disksBad = (he.disks || []).some((d) => d.passed === false);
       chips.push([arraysBad || disksBad ? 'warn' : 'ok', arraysBad || disksBad ? 'مشكلة في الأقراص' : 'الأقراص سليمة']);
       const b = he.backup || {};
-      chips.push(!b.enabled && !b.last_success ? ['warn', 'النسخ الاحتياطي متوقف']
-        : [b.last && b.last.ok === false ? 'warn' : 'ok', b.last_success ? `آخر نسخة: ${agoText(b.last_success)}` : 'لا توجد نسخة بعد']);
+      // البند 95: لا تحذير إن ألغاه المدير، ولا إن كان القرص غير موصول الآن
+      if (!(b.canceled && !b.enabled)) chips.push(!b.enabled && !b.last_success ? ['warn', 'النسخ الاحتياطي متوقف']
+        : [b.connected !== false && b.last && b.last.ok === false ? 'warn' : 'ok', b.last_success ? `آخر نسخة: ${agoText(b.last_success)}` : 'لا توجد نسخة بعد']);
     }
     const upd = last && last.rows.find((r) => r.key === 'update');
     if (upd && upd.state !== 'none') chips.push([upd.state === 'ok' ? 'ok' : 'warn', upd.text]);
@@ -1519,12 +1521,15 @@ const CP = {
         <p class="bk-state" style="margin:0 0 10px"></p>
         <div class="run-st muted" style="font-size:12px;margin-bottom:8px"></div>
         <button class="btn primary" data-b="run" ${tg.connected && !status.running ? '' : 'disabled'}>${icon('save')} انسخ الآن</button>
-        ${!tg.connected ? '<span class="muted small" style="margin-inline-start:8px">اختر القرص في الخطوة ١ ليعمل الزر.</span>' : ''}</div></div>`);
+        ${!tg.connected ? '<span class="muted small" style="margin-inline-start:8px">اختر القرص في الخطوة ١ ليعمل الزر.</span>' : ''}
+        ${st.enabled ? `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)"><button class="btn ghost sm danger" data-b="cancel">${icon('trash')} إلغاء النسخ الاحتياطي</button>
+          <span class="muted small" style="margin-inline-start:8px">يوقف النسخ التلقائي وتختفي تنبيهاته. النسخ الموجودة على القرص تبقى.</span></div>` : ''}</div></div>`);
     $('[name=target]', card).value = st.usb_uuid ? '' : (st.target || '');
     // الحالة في سطر واحد: يعمل الآن، أو القرص غير موصول، أو آخر نسخة (ناجحة أو سبب الفشل)
     $('.bk-state', card).innerHTML = status.running ? '<span class="badge accent">يعمل الآن…</span>'
+      : st.canceled && !st.enabled ? '<span class="badge">ملغى</span> لا نسخ تلقائي ولا تنبيهات. لتفعيله من جديد اختر «كل يوم» (أو أسبوع/شهر) في الخطوة ٢ ثم «حفظ».'
       : !st.target ? '<span class="badge">لم يُختر القرص بعد</span>'
-      : !tg.connected ? '<span class="badge err">القرص غير موصول</span> صِله بالجهاز ليعمل النسخ.'
+      : !tg.connected ? '<span class="badge">القرص غير موصول الآن</span> صِله بالجهاز لينسخ (لا تنبيه حتى توصله).'
       : last && !last.ok ? `<span class="badge err">فشل آخر نسخ</span> <bdi>${esc(fmtDateTime(last.finished))}</bdi>: ${esc(last.error || last.summary || '')}${st.last_success ? `<br><span class="muted small">آخر نسخة ناجحة: <bdi>${esc(fmtDateTime(st.last_success))}</bdi></span>` : ''}`
       : st.last_success ? `<span class="badge ok">سليم</span> آخر نسخة: <bdi>${esc(fmtDateTime(st.last_success))}</bdi>${last && last.summary ? ` <span class="muted small">(${esc(last.summary)})</span>` : ''}`
       : '<span class="badge warn">لم يُنسخ بعد</span>';
@@ -1566,6 +1571,11 @@ const CP = {
     $('[data-b=save]', card).onclick = async () => { if (await saveSettings()) { toast('تم الحفظ', 'ok'); reload(); } };
     $('[data-b=save-path]', card).onclick = async () => {
       if (await guard(() => api.post('/api/backup/settings', { target: $('[name=target]', card).value.trim() }))) { toast('تم الحفظ', 'ok'); reload(); }
+    };
+    const cancel = $('[data-b=cancel]', card);   // البند 95
+    if (cancel) cancel.onclick = async () => {
+      if (!await confirmBox('إلغاء النسخ الاحتياطي؟ يتوقف النسخ التلقائي ولا تظهر أي تنبيهات عنه. النسخ الموجودة على القرص تبقى ويمكنك الاسترجاع منها، وتستطيع تفعيله من جديد في أي وقت.', { ok: 'إلغاء النسخ الاحتياطي', danger: true })) return;
+      if (await guard(() => api.post('/api/backup/cancel'))) { toast('أُلغي النسخ الاحتياطي', 'ok'); window.dispatchEvent(new Event('nas-health')); reload(); }
     };
     const init = $('[data-b=init]', card);
     if (init) init.onclick = async () => { if (await guard(() => api.post('/api/backup/init'))) { toast('أصبح المجلد جاهزاً للنسخ الاحتياطي', 'ok'); reload(); } };

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from flask import Blueprint, jsonify
 
-from .backup import backup_engine, backup_root
+from .backup import backup_engine, backup_root, is_connected
 from .core import current_user, get_db, login_required, paths
 
 bp = Blueprint("health", __name__)
@@ -136,7 +136,8 @@ def build_alerts(db, arrays, disks) -> list[dict]:
     except OSError:
         pass
     s = backup_engine().settings(db)
-    if s["enabled"]:
+    # البند 95: لا تنبيه إن كان القرص غير موصول الآن (فُصل عمداً مثلاً)، ولا إن ألغى المدير النسخ
+    if s["enabled"] and is_connected(db, s):
         last_ok = s["last_success"]
         stale = not last_ok or datetime.fromisoformat(last_ok) < datetime.now() - timedelta(days=3)
         if s["last"] and not s["last"].get("ok"):
@@ -158,5 +159,5 @@ def api_health():
     db = get_db()
     s = backup_engine().settings(db)
     return jsonify(alerts=build_alerts(db, arrays, disks), arrays=arrays, disks=disks,
-                   backup={"enabled": s["enabled"], "last": s["last"], "last_success": s["last_success"],
-                           "connected": bool(backup_root(s["target"])), "running": backup_engine().status["running"]})
+                   backup={"enabled": s["enabled"], "canceled": s["canceled"], "last": s["last"], "last_success": s["last_success"],
+                           "connected": is_connected(db, s), "running": backup_engine().status["running"]})

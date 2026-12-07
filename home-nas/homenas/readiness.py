@@ -191,17 +191,20 @@ def evaluate(raw: dict | None, upd: dict | None = None, arrays=None, disks=None,
                              first["tip"]))
         p = raw.get("pads") or {}
         bt_pads = p.get("bt") or []
+        on_pads = [d for d in bt_pads if d.get("connected", True)]   # البند 96: لا تنبيه عن يد غير موصولة
+        nin_on = any(any(w in (d.get("name") or "").lower() for w in hwdb.NINTENDO) for d in on_pads)
         bad_pads = [j for j in judged if j["kind"] == "pad"]
         if bad_pads:
             rows.append(_row("pads", "القبضات", "bad", f"«{bad_pads[0]['name']}» تعيد الاتصال ولا تصل أزرارها"
                              + (f" ({hwdb.times_ar(bad_pads[0]['reconnects'])})" if bad_pads[0].get("reconnects") else ""), hwdb.PAD_BAD_TIP))
-        elif p.get("generic"):
+        elif p.get("generic") and nin_on:
             rows.append(_row("pads", "القبضات", "warn", "التعريف العام لأيادي سويتش مفعّل",
                              "إن كانت يدك أصلية فأرجع تعريف نينتندو من التلفاز: الإعدادات ← يد التحكم ← تشخيص اليد."))
-        elif p.get("nintendo_failed"):
+        elif p.get("nintendo_failed") and nin_on:
             rows.append(_row("pads", "القبضات", "warn", "تعريف نينتندو رفض يداً (غالباً غير أصلية)", hwdb.PAD_BAD_TIP))
         elif bt_pads:
-            rows.append(_row("pads", "القبضات", "ok", f"{len(bt_pads)} مقترنة · {sum(1 for d in bt_pads if d.get('connected'))} متصلة"))
+            rows.append(_row("pads", "القبضات", "ok", f"{len(bt_pads)} مقترنة · {len(on_pads)} متصلة"
+                             + ("" if on_pads else " (لا قبضة متصلة الآن، وهذا طبيعي)")))
         else:
             rows.append(_row("pads", "القبضات", "none", "لا توجد قبضة مقترنة"))
         mons = raw.get("monitors") or []
@@ -241,8 +244,13 @@ def evaluate(raw: dict | None, upd: dict | None = None, arrays=None, disks=None,
     # النسخ الاحتياطي
     b = backup or {}
     if not b.get("enabled"):
-        rows.append(_row("backup", "النسخ الاحتياطي", "warn", "غير مضبوط",
-                         "في «النسخ الاحتياطي» اختر قرص USB وفعّل النسخ اليومي."))
+        if b.get("canceled"):   # البند 95: ألغاه المدير بنفسه ← لا تذكير
+            rows.append(_row("backup", "النسخ الاحتياطي", "none", "ملغى بقرارك"))
+        else:
+            rows.append(_row("backup", "النسخ الاحتياطي", "warn", "غير مضبوط",
+                             "في «النسخ الاحتياطي» اختر قرص USB وفعّل النسخ اليومي."))
+    elif b.get("connected") is False:   # البند 95: القرص غير موصول الآن ← ليس تنبيهاً
+        rows.append(_row("backup", "النسخ الاحتياطي", "none", "قرص النسخ غير موصول الآن (ينسخ حين تصله)"))
     elif b.get("last") and not b["last"].get("ok"):
         rows.append(_row("backup", "النسخ الاحتياطي", "bad", "فشل آخر نسخ", "تأكد أن قرص النسخ موصول، ثم «انسخ الآن» في «النسخ الاحتياطي»."))
     elif not b.get("last_success") or datetime.fromisoformat(b["last_success"]) < datetime.now() - timedelta(days=3):
@@ -281,7 +289,7 @@ def _update_info():
 
 def run() -> dict:
     from . import activation, health
-    from .backup import backup_engine
+    from .backup import backup_engine, is_connected
     db = get_db()
     raw = _raw()
     upd = None
@@ -294,8 +302,9 @@ def run() -> dict:
         du = shutil.disk_usage(paths().data)
     except OSError:
         du = None
-    rows = evaluate(raw, upd, health.raid_arrays(), health.smart_disks(force=True), du,
-                    backup_engine().settings(db), activation.status(db))
+    bset = backup_engine().settings(db)
+    bset["connected"] = is_connected(db, bset)
+    rows = evaluate(raw, upd, health.raid_arrays(), health.smart_disks(force=True), du, bset, activation.status(db))
     out = {"t": datetime.now().isoformat(timespec="seconds"), "rows": rows, "appliance": raw is not None,
            "bad": sum(r["state"] == "bad" for r in rows), "warn": sum(r["state"] == "warn" for r in rows)}
     set_setting(SETTING, json.dumps(out, ensure_ascii=False))
