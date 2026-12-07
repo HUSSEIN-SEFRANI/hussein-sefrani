@@ -115,7 +115,8 @@ def judge_pads(p: dict | None) -> list[dict]:
     if not p:
         return []
     out = []
-    names = {d.get("name") or "" for d in p.get("bt") or []} | set((p.get("inputs") or {}).keys())
+    # البند 96: نحكم فقط على القبضات الموصولة الآن؛ يد غير موصولة لا تُنبَّه عنها (سجل النواة يحفظ اتصالاتها القديمة)
+    names = {d.get("name") or "" for d in p.get("bt") or [] if d.get("connected", True)}
     for n in sorted(x for x in names if x):
         again = (p.get("inputs") or {}).get(n, 0)
         low = n.lower()

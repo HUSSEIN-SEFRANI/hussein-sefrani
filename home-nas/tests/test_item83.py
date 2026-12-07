@@ -42,7 +42,7 @@ res.append(ok(v("148f:7601")["verdict"] == "warn" and v("2357:011e", ["rtw88_882
               "الحكم يتبع التعريف الآن: «تعمل» بلا تعريف ← ⚠️، و«لا تعمل» أخذت تعريفاً ← ✅، والقطعة غير المعروفة لا حكم لها"))
 
 # 2) القبضات: Battletron باسم «Pro Controller»
-bp = hwdb.judge_pads({"bt": [{"name": "Pro Controller", "connected": False}], "inputs": {"Pro Controller": 6}, "generic": True, "nintendo_failed": False})
+bp = hwdb.judge_pads({"bt": [{"name": "Pro Controller", "connected": True}], "inputs": {"Pro Controller": 6}, "generic": True, "nintendo_failed": False})
 nf = hwdb.judge_pads({"bt": [{"name": "Pro Controller"}], "inputs": {}, "generic": False, "nintendo_failed": True})
 fine = hwdb.judge_pads({"bt": [{"name": "DualSense Wireless Controller"}], "inputs": {"DualSense Wireless Controller": 2}, "generic": True, "nintendo_failed": True})
 res.append(ok(bp and bp[0]["verdict"] == "bad" and bp[0]["reconnects"] == 5 and "8BitDo" in bp[0]["tip"] and "السلك" in bp[0]["tip"]

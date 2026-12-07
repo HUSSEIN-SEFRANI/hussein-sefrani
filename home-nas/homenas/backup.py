@@ -60,6 +60,14 @@ def backup_root(target: str | None) -> Path | None:
     return None
 
 
+def is_connected(db, s: dict | None = None) -> bool:
+    """البند 95: هل قرص/مجلد النسخ الاحتياطي موصول الآن؟ خفيفة (للتنبيهات): بلا تجهيز القرص ولا أوامر root."""
+    s = s or backup_engine().settings(db)
+    if s["usb_uuid"]:
+        return any(x.get("uuid") == s["usb_uuid"] for x in _cards(force=False))
+    return bool(backup_root(s["target"]))
+
+
 def list_snapshots(root: Path) -> list[str]:
     try:
         return sorted((p.name for p in root.iterdir() if p.is_dir() and p.name[:4].isdigit()), reverse=True)
@@ -100,6 +108,7 @@ class Backup:
         return {
             "target": g("backup_target", ""),
             "enabled": g("backup_enabled", "0") == "1",
+            "canceled": g("backup_canceled", "0") == "1",   # البند 95: ألغاه المدير بنفسه ← لا تنبيه ولا تذكير
             "hour": int(g("backup_hour", "3")),
             "keep": int(g("backup_keep", "14")),
             "last": json.loads(last) if last else None,
@@ -144,9 +153,7 @@ class Backup:
                         db.close()
                     if backup_root(s["target"]):
                         self.run()
-                    else:
-                        self.save_result({"ok": False, "started": now_iso(), "finished": now_iso(),
-                                          "error": "قرص النسخ الاحتياطي غير موصول"})
+                    # البند 95: القرص غير موصول وقت النسخ المجدول ← نتخطى بصمت (لا «فشل»، ولا تنبيه): ينسخ حين يُوصَل
             except Exception as exc:  # pragma: no cover
                 print(f"[backup] scheduler: {exc}")
 
@@ -511,6 +518,8 @@ def api_backup_settings():
         set_setting("backup_usb_label", None)
     if "enabled" in data:
         set_setting("backup_enabled", "1" if data["enabled"] else "0")
+        if data["enabled"]:
+            set_setting("backup_canceled", None)   # البند 95: فعّله من جديد
     if "hour" in data:
         set_setting("backup_hour", str(max(0, min(23, int(data["hour"])))))
     if "keep" in data:
@@ -520,6 +529,20 @@ def api_backup_settings():
     if data.get("freq") in FREQ:
         set_setting("backup_freq", data["freq"])
     log_action("تعديل إعدادات النسخ الاحتياطي")
+    return jsonify(ok=True)
+
+
+@bp.post("/api/backup/cancel")
+@admin_required
+def api_backup_cancel():
+    """البند 95: إلغاء النسخ الاحتياطي: يتوقف النسخ التلقائي، وتختفي كل تنبيهاته وتذكيراته. النسخ الموجودة على القرص تبقى
+    (ويبقى القرص المختار ليُسترجع منها)، ويعود بحفظ جدول جديد في «النسخ الاحتياطي»."""
+    if backup_engine().status["running"]:
+        abort(409, "يعمل نسخ احتياطي الآن، انتظر حتى ينتهي ثم ألغِ.")
+    set_setting("backup_enabled", "0")
+    set_setting("backup_canceled", "1")
+    set_setting("backup_last", None)
+    log_action("إلغاء النسخ الاحتياطي")
     return jsonify(ok=True)
 
 
