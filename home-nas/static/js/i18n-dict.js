@@ -1241,6 +1241,10 @@ window.I18N_DICT = {
 "تم إيقاف تحديثات الأمان التلقائية": ["Automatic security updates turned off", "Mises à jour de sécurité automatiques désactivées", "Otomatik güvenlik güncellemeleri kapatıldı", "Automatische beveiligingsupdates uitgezet"],
 "الطقس مفعّل على التلفاز": ["Weather on the TV is on", "Météo activée sur la TV", "TV'de hava durumu açık", "Weer op de tv staat aan"],
 "تم إيقاف الطقس": ["Weather turned off", "Météo désactivée", "Hava durumu kapatıldı", "Weer uitgezet"],
+// البند 93 (المرحلة 2)
+"وضع بدون إنترنت": ["Offline mode", "Mode hors ligne", "İnternetsiz mod", "Offline modus"],
+"الشاشة والدقة": ["Screen & resolution", "Écran et résolution", "Ekran ve çözünürlük", "Scherm en resolutie"],
+"ريموت التلفاز": ["TV remote", "Télécommande TV", "TV kumandası", "Tv-afstandsbediening"],
 // البند 93: لوحة التحكم الجديدة
 "مفتاح الأمان للطوارئ": ["Emergency security key", "Clé de sécurité d'urgence", "Acil durum güvenlik anahtarı", "Noodbeveiligingssleutel"],
 "دليل الاستخدام": ["User guide", "Guide d'utilisation", "Kullanım kılavuzu", "Gebruikershandleiding"],

@@ -863,3 +863,56 @@ pre.applog.big { max-height: 60vh; font-size: 12px; }
   .ov-two { grid-template-columns: 1fr; }
   .cp-head { padding: 14px 14px 2px; } .cp .section-h, .cp .cp-tabs { padding-inline: 14px; } .cp .section-p, .cp .pad { padding-inline: 14px; }
 }
+
+/* ===================================================================
+   البند 93 (المرحلة 2): أسطر بأسلوب الآيفون، ومفاتيح التشغيل، وشكل الهاتف (قائمة ← قسم مع «رجوع»)
+   =================================================================== */
+.ios-grp { background: var(--surface); border: 1px solid color-mix(in srgb, var(--border) 60%, transparent); border-radius: 16px;
+  box-shadow: var(--card-shadow); max-width: 680px; margin: 0 0 16px; overflow: hidden; grid-column: 1 / -1; }
+.ios-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 10px 14px; border: 0; background: none;
+  font: inherit; color: var(--text); cursor: pointer; text-align: start; border-top: 1px solid var(--border); }
+.ios-grp > .ios-row:first-child { border-top: 0; }
+.ios-row:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.ios-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ios-l { flex: 1; min-width: 0; font-weight: 600; font-size: 15px; }
+.ios-v { color: var(--muted); font-size: 13.5px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ios-chev { display: inline-flex; color: var(--muted); transition: transform .18s; }
+.ios-chev svg.i { width: 16px; height: 16px; }
+.ios-row.ios-open .ios-chev { transform: rotate(-90deg); }
+[dir=ltr] .ios-row.ios-open .ios-chev { transform: rotate(90deg); }
+.ios-body { display: none !important; }
+.ios-row.ios-open + .ios-body { display: block !important; }
+.ios-grp > .ios-body { margin: 0 !important; max-width: none !important; border: 0 !important; border-top: 1px solid var(--border) !important;
+  border-radius: 0 !important; box-shadow: none !important; background: var(--surface-2) !important; padding: 14px 16px !important; }
+.ios-grp > .ios-body > h4:first-child, .ios-grp > details.ios-body > summary { display: none; }
+.ios-grp > .ios-body.np-port > b:first-child { display: none; }
+.ios-sec .cards, .ios-sec .acc-row { display: block; }
+/* مفاتيح التشغيل (بدل مربعات الاختيار) */
+.check.sw { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.check.sw input[type=checkbox] { appearance: none; -webkit-appearance: none; order: 2; margin-inline-start: auto; flex: none;
+  width: 48px; height: 28px; border-radius: 16px; background: var(--track); position: relative; cursor: pointer; transition: background .2s; accent-color: auto; }
+.check.sw input[type=checkbox]::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: inset-inline-start .2s; }
+.check.sw input[type=checkbox]:checked { background: var(--ok-switch, #16a34a); }
+.check.sw input[type=checkbox]:checked::after { inset-inline-start: 23px; }
+.check.sw input[type=checkbox]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* شريط «رجوع» يظهر على الهاتف فقط */
+.cp .cp-back-bar { display: none; }
+@media (max-width: 760px) {
+  .cp .cp-back-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .cp .cp-back { color: var(--accent-ink); font-weight: 600; padding: 0 6px; }
+  .cp .cp-back-bar .st { flex: 1; text-align: center; margin-inline-end: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cp .app-side { position: static; transform: none; width: 100%; box-shadow: none; border: 0; padding: 12px 14px 24px; transition: none; }
+  .cp.cp-list .app-main { display: none; }
+  .cp.cp-page .app-side { display: none; }
+  .cp.cp-list .app-side { display: flex; }
+  .cp .side-item { min-height: 50px; font-size: 16px; background: var(--surface); border-radius: 0; border-bottom: 1px solid var(--border); }
+  .cp .side-item::after { content: "❮"; margin-inline-start: auto; color: var(--muted); font-size: 13px; }
+  [dir=ltr] .cp .side-item::after { content: "❯"; }
+  .cp .side-item.active { background: var(--surface); }
+  .cp .cp-head h1 { font-size: 26px; }
+  .ios-grp { border-radius: 14px; }
+  .ios-v { max-width: 40%; }
+}
+.ios-grp > .ios-body.tv-box { border-top: 1px solid var(--border) !important; }
+.card > .ios-grp { margin: 14px 0 0; box-shadow: none; }
