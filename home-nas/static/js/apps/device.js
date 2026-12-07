@@ -344,13 +344,13 @@ function timeCard(s, reload) {
 // ------------------------------------------------------------------ وضع بدون إنترنت، والاتصالات التي يبدؤها الجهاز وحده (البند 57)
 function privacyCard(s, reload) {
   const c = h(`<div class="card" style="max-width:640px;margin-top:14px"><h4>${icon('shield')} العمل بدون إنترنت</h4>
-    <label class="check"><input type="checkbox" name="off" ${s.offline ? 'checked' : ''}> <b>وضع بدون إنترنت</b></label>
+    <label class="check sw"><input type="checkbox" name="off" ${s.offline ? 'checked' : ''}> <b>وضع بدون إنترنت</b></label>
     <p class="muted small">يوقف كل اتصال يبدؤه السيرفر بالخارج: التحديثات التلقائية، وضبط الوقت من الإنترنت، والبحث عن تحديثات HOME ANAB. التحديث بعدها من فلاشة (لوحة التحكم ← النظام ← التحديث).</p>
     <hr style="border:0;border-top:1px solid var(--border);margin:14px 0">
     <p class="muted small">${icon('shield')} لا يتصل الجهاز وحده بأي جهة خارجية إلا بما تشغّله هنا. متصفح التلفاز لا يتصل إلا بالسيرفر نفسه.</p>
-    <label class="check"><input type="checkbox" name="au" ${s.auto_updates ? 'checked' : ''}> <b>تحديثات الأمان التلقائية</b></label>
+    <label class="check sw"><input type="checkbox" name="au" ${s.auto_updates ? 'checked' : ''}> <b>تحديثات الأمان التلقائية</b></label>
     <p class="muted small">مرة كل يوم من خوادم ديبيان (تسد ثغرات النظام). لا تُرسل أي بيانات للعائلة. مطفأة افتراضياً.</p>
-    <label class="check"><input type="checkbox" name="wx" ${s.weather ? 'checked' : ''}> <b>الطقس على التلفاز</b></label>
+    <label class="check sw"><input type="checkbox" name="wx" ${s.weather ? 'checked' : ''}> <b>الطقس على التلفاز</b></label>
     <p class="muted small">كل نصف ساعة من Open-Meteo، ويُرسل إحداثيات مدينة المواقيت فقط (لا البيت). مطفأ افتراضياً.</p></div>`);
   $('[name=off]', c).onchange = async (e) => {
     if (await guard(() => api.post('/api/admin/offline', { on: e.target.checked }))) { toast(e.target.checked ? 'وضع بدون إنترنت مفعّل' : 'تم إيقاف وضع بدون إنترنت', 'ok'); reload(); }

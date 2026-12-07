@@ -240,7 +240,7 @@ function kioskCard(d, reload) {
 }
 
 function displayBox() {
-  const box = h(`<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px"><h4 style="margin-top:0">${icon('video')} الشاشة والدقة</h4>
+  const box = h(`<div class="tv-box" style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px"><h4 style="margin-top:0">${icon('video')} الشاشة والدقة</h4>
     <div class="db muted small">جارٍ القراءة…</div></div>`);
   const db = $('.db', box);
   const label = (x) => {
@@ -287,7 +287,7 @@ function displayBox() {
 
 // البند 5: ريموت التلفاز عبر HDMI-CEC
 function cecBox() {
-  const box = h(`<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px"><h4 style="margin-top:0">${icon('tv')} ريموت التلفاز (HDMI-CEC)</h4>
+  const box = h(`<div class="tv-box" style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px"><h4 style="margin-top:0">${icon('tv')} ريموت التلفاز (HDMI-CEC)</h4>
     <div class="cb muted small">جارٍ الفحص…</div></div>`);
   const cb = $('.cb', box);
   const why = {
@@ -328,7 +328,7 @@ function cecBox() {
 }
 
 function audioBox() {
-  const box = h(`<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px"><h4 style="margin-top:0">${icon('audio')} صوت الشاشة</h4>
+  const box = h(`<div class="tv-box" style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px"><h4 style="margin-top:0">${icon('audio')} صوت الشاشة</h4>
     <div class="ab muted small">جارٍ قراءة مخارج الصوت…</div></div>`);
   const ab = $('.ab', box);
   (async () => {

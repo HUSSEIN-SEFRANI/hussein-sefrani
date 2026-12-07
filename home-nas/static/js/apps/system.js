@@ -2,7 +2,7 @@
 // تطبيقات: روابط المشاركة، مراقب النظام، لوحة التحكم
 // ====================================================================
 import {
-  ME, $, $$, h, esc, icon, api, guard, toast, modal, form, confirmBox, registerApp, openApp, linkBox, copyText,
+  ME, $, $$, h, esc, icon, api, guard, toast, modal, form, confirmBox, registerApp, openApp, linkBox, copyText, ARROW,
   fmtSize, fmtDateTime, fmtDuration, download,
 } from '../core.js';
 import { tvSection } from './tvadmin.js';
@@ -277,12 +277,14 @@ function activationSection(sc) {
 registerApp({
   id: 'control', title: 'لوحة التحكم', icon: 'sliders', color: 'linear-gradient(135deg,#536976,#292e49)', width: 1080, height: 700,
   open(win, opts) {
-    win.body.innerHTML = `<div class="app cp"><aside class="app-side"></aside><section class="app-main">
-      <div class="toolbar side-toggle-bar" style="display:none"><button class="btn ghost icon side-toggle">${icon('menu')}</button><strong class="st"></strong></div>
+    // البند 93 (المرحلة 2): على الهاتف قائمة الأقسام صفحة كاملة، والقسم صفحة كاملة فيها «رجوع» (cp-list / cp-page)
+    win.body.innerHTML = `<div class="app cp cp-page"><aside class="app-side"></aside><section class="app-main">
+      <div class="toolbar cp-back-bar"><button class="btn ghost cp-back">${icon(ARROW.back)} <span>الإعدادات</span></button><strong class="st"></strong></div>
       <div class="scroll"></div></section></div>`;
-    const side = $('.app-side', win.body), sc = $('.scroll', win.body);
-    $('.side-toggle', win.body).onclick = () => side.classList.toggle('open');
-    if (matchMedia('(max-width:760px)').matches) $('.side-toggle-bar', win.body).style.display = '';
+    const root = $('.cp', win.body), side = $('.app-side', win.body), sc = $('.scroll', win.body);
+    const phone = () => matchMedia('(max-width:760px)').matches;
+    const toList = () => { root.classList.add('cp-list'); root.classList.remove('cp-page'); side.scrollTop = 0; };
+    $('.cp-back', win.body).onclick = toList;
     // للمستخدم العادي: الأقسام والتبويبات المسموحة فقط (القسم الذي لم يبق فيه تبويب يختفي)
     const ok = (x) => !x.admin || ME.is_admin;
     const mine = SECTIONS.filter((s) => s.tabs ? true : ok(s)).map((s) => (s.tabs ? { ...s, tabs: s.tabs.filter(ok) } : s)).filter((s) => !s.tabs || s.tabs.length)
@@ -292,14 +294,15 @@ registerApp({
       id = OLD_SECTIONS[id] || id;
       const s = mine.find(x => x.id === (TAB_PARENT[id] || id)) || mine[0];
       $$('.side-item', side).forEach(b => b.classList.toggle('active', b.dataset.s === s.id));
-      $('.st', win.body).textContent = s.label; side.classList.remove('open');
+      $('.st', win.body).textContent = s.label;
+      root.classList.add('cp-page'); root.classList.remove('cp-list');
       sc.innerHTML = ''; sc.scrollTop = 0;
       sc.classList.remove('cp-in'); void sc.offsetWidth; sc.classList.add('cp-in');   // حركة خفيفة عند فتح قسم
       sc.dataset.s = s.id;
       const head = h(`<div class="cp-head"><span class="cp-ic" style="background:${s.color}">${icon(s.icon)}</span><h1>${esc(s.label)}</h1></div>`);
       if (!s.tabs) {
         if (s.id === 'overview') { CP.overview(sc, show); return; }   // الشريط العلوي يحل محل العنوان
-        const body = h('<div></div>'); sc.append(head, body); CP[s.id](body, show); return;
+        const body = h('<div></div>'); sc.append(head, body); CP[s.id](body, show); iosify(body, s.id); return;
       }
       // قسم بتبويبات: عنوان القسم وشريط في الأعلى، والجزء المختار تحته
       const tab = s.tabs.find((t) => t.id === id) || s.tabs[0];
@@ -309,9 +312,9 @@ registerApp({
       body.dataset.t = tab.id;
       $$('[data-t]', bar).forEach((b) => (b.onclick = () => {
         $$('[data-t]', bar).forEach((x) => x.classList.toggle('on', x === b));
-        body.innerHTML = ''; body.dataset.t = b.dataset.t; CP[b.dataset.t](body, show);
+        body.innerHTML = ''; body.dataset.t = b.dataset.t; CP[b.dataset.t](body, show); iosify(body, b.dataset.t);
       }));
-      CP[tab.id](body, show);
+      CP[tab.id](body, show); iosify(body, tab.id);
     };
     // الشعار، ثم مربع البحث: يُظهر الأقسام التي في اسمها أو كلماتها ما كُتب، و Enter يفتح أولها
     side.appendChild(h(`<div class="cp-brand"><img src="/static/img/grape.svg" alt=""><div><b>لوحة التحكم</b><small translate="no">HOME ANAB</small></div></div>`));
@@ -335,8 +338,77 @@ registerApp({
     inp.onkeydown = (e) => { if (e.key === 'Enter') { const b = $$('.side-item', side).find(x => !x.hidden); if (b) { show(b.dataset.s); inp.value = ''; inp.oninput(); } } };
     win.reopen = (o) => o.section && show(o.section);
     show(opts.section || (ME.is_admin ? 'overview' : 'account'));
+    if (phone() && !opts.section) toList();   // الهاتف بلا قسم محدد: يبدأ بقائمة الأقسام
   },
 });
+
+// ------------------------------------------------------------------ البند 93 (المرحلة 2): أسطر بأسلوب الآيفون
+// البطاقات الطويلة في الأقسام الأكثر استعمالاً تصير أسطراً في مجموعة: أيقونة ملوّنة، واسم، وقيمة مختصرة، وسهم.
+// الضغط على السطر يفتح البطاقة نفسها تحته كما هي (لا يتغير أي حقل ولا حفظه). البطاقات التي تُرسم لاحقاً أو بعد «تحديث»
+// تُحوَّل وحدها (MutationObserver)، والقيم تُقرأ من البطاقة كلما تغيّرت. ما يفتحه المستخدم يبقى مفتوحاً بعد إعادة الرسم.
+const IOS_COLORS = ['#2563eb', '#16a34a', '#f59e0b', '#db2777', '#0891b2', '#9333ea', '#ea580c', '#64748b'];
+const txt = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
+const firstBadge = (el) => txt($('.badge', el));
+export const IOS = {
+  netaddr: {
+    items: '.np-port, .pad > .card:not(.net-props)',
+    value: (el) => el.classList.contains('np-port') ? (txt($('.ltr.muted', el)) && (el.textContent.match(/\b\d{1,3}(?:\.\d{1,3}){3}\b/) || [''])[0]) || '—' : firstBadge(el),
+    open: [],
+  },
+  account: {
+    items: '.acc-row > .card, .pad > .card',
+    value: (el) => el.classList.contains('theme-card') ? [txt($('.theme-colors .on', el)), txt($('.theme-modes .on', el))].filter(Boolean).join(' · ')
+      : $('.lang-switch .on', el) ? txt($('.lang-switch .on', el)) : '',
+    open: [],
+  },
+  backup: { items: '.cards > .card', value: (el) => firstBadge(el) || txt($('.bk-state', el)).slice(0, 40), open: [2] },
+  update: { items: '.pad > .card, .pad > details.card', value: (el) => firstBadge(el), open: [0] },
+  tv: { items: '.tv-box', value: (el) => firstBadge(el) || txt($('select option:checked', el)).slice(0, 30), open: [] },   // الشاشة والدقة، وصوت الشاشة، وريموت التلفاز
+};
+function iosify(body, key) {
+  const cfg = IOS[key]; if (!cfg) return;
+  body.classList.add('ios-sec');
+  const opened = new Set();
+  let busy = false;
+  const titleOf = (el) => $(':scope > h4', el) || $(':scope > summary', el) || $(':scope > b', el);
+  const run = () => {
+    if (busy || !body.isConnected) return;
+    busy = true;
+    const items = $$(cfg.items, body).filter((el) => !el.closest('.ios-body') || el.classList.contains('ios-body'));
+    items.forEach((el, i) => {
+      if (!el.classList.contains('ios-body')) {
+        const t = titleOf(el); if (!t) return;
+        const name = txt(t).replace(/^[\s·]+/, '');
+        const svg = $('svg', t);
+        const row = h(`<button type="button" class="ios-row"><span class="cp-ic" style="background:${IOS_COLORS[i % IOS_COLORS.length]}">${svg ? svg.outerHTML : icon('sliders')}</span>
+          <span class="ios-l"></span><span class="ios-v"></span><span class="ios-chev">${icon(ARROW.fwd)}</span></button>`);
+        $('.ios-l', row).textContent = name;
+        row.dataset.k = name;
+        el.classList.add('ios-body');
+        if (el.tagName === 'DETAILS') el.open = true;
+        // المجموعة: سطر + البطاقة، وكل البطاقات المتجاورة في المجموعة نفسها
+        const prev = el.previousElementSibling;
+        const grp = prev && prev.classList.contains('ios-grp') ? prev : h('<div class="ios-grp"></div>');
+        if (!grp.isConnected) el.before(grp);
+        grp.append(row, el);
+        const want = opened.has(name) || (!opened.size && (cfg.open || []).includes(i));
+        row.classList.toggle('ios-open', want);
+        if (want) opened.add(name);
+        row.onclick = () => { const on = row.classList.toggle('ios-open'); on ? opened.add(name) : opened.delete(name); };
+      }
+    });
+    for (const row of $$('.ios-row', body)) {
+      const el = row.nextElementSibling; if (!el) continue;
+      const v = cfg.value ? cfg.value(el) : '';
+      const vs = $('.ios-v', row); if (vs.textContent !== v) vs.textContent = v || '';
+    }
+    busy = false;
+  };
+  let raf = 0;
+  const mo = new MutationObserver(() => { if (!busy && !raf) raf = requestAnimationFrame(() => { raf = 0; if (!body.isConnected) { mo.disconnect(); return; } run(); }); });
+  mo.observe(body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+  run();
+}
 
 function section(sc, title, desc, actions = '') {
   const el = h(`<div><div class="section-h"><h2>${esc(title)}</h2>${actions}</div>${desc ? `<p class="section-p">${desc}</p>` : ''}<div class="pad" style="padding-top:0"></div></div>`);
