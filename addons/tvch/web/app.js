@@ -15,7 +15,7 @@ const all = () => data.lists.flatMap((l) => l.channels.map((c) => ({ ...c, list:
 const lastKey = () => { try { return localStorage.getItem("tvch-last"); } catch { return null; } };
 
 async function boot() {
-  try { data = await (await fetch("/api/tv/tvch", { credentials: "same-origin" })).json(); } catch { /* */ }
+  try { data = await (await fetch("/api/addons/tvch/tv", { credentials: "same-origin" })).json(); } catch { /* */ }
   render();
 }
 

@@ -1,9 +1,10 @@
-"""البند 97: «قنوات التلفاز» (تطبيق TV: البث المباشر من قوائم M3U يضيفها المدير).
+"""إضافة «قنوات TV» (البند 97): بث مباشر من قوائم M3U يضيفها المدير، ومربع «TV» على التلفاز.
 
-لا قائمة ولا رابط بث في الكود: المدير يضع رابط M3U (أو ملفاً) من لوحة التحكم، فتُحفظ في بيانات الجهاز
-(@system/tvch). الجلب عند ضغط المدير فقط. المدير يختار القنوات التي تظهر على التلفاز (لا القائمة كاملة)،
-ويحدّد منها ما يراه الأطفال. متصفح التلفاز لا يصل للإنترنت (البند 57: وسيط ميت)، فالسيرفر يمرّر البث بنفسه
-عبر `/api/tv/tvch/p` بروابط موقّعة (HMAC) فلا يصير وسيطاً مفتوحاً، ويمنع العناوين الداخلية.
+لا قائمة ولا رابط بث في الكود: المدير يضع رابط M3U (أو ملفاً) فتُحفظ في بيانات الإضافة. الجلب عند ضغط المدير فقط.
+المدير يختار القنوات التي تظهر على التلفاز (لا القائمة كلها)، ويحدّد ما يراه الأطفال. متصفح التلفاز لا يصل للإنترنت
+(البند 57)، فالسيرفر يمرّر البث بنفسه عبر ‎/api/addons/tvch/p‎ بروابط موقّعة (HMAC) فلا يصير وسيطاً مفتوحاً، ويمنع العناوين الداخلية.
+الطرق (تحت ‎/api/addons/tvch/‎): للمدير: admin، admin/list (POST)، admin/list/<id>/refresh|DELETE|channels، admin/select؛
+للتلفاز: tv (القنوات المرئية للشخص)، p (التمرير).
 """
 from __future__ import annotations
 
@@ -12,29 +13,43 @@ import hashlib
 import hmac
 import ipaddress
 import json
+import os
 import re
 import secrets
 import socket
 import threading
 import urllib.request
 from pathlib import Path
-from urllib.parse import quote, urljoin, urlparse
+from urllib.parse import urljoin, urlparse
 
-from flask import Blueprint, Response, abort, current_app, jsonify, request, send_file, stream_with_context
+from flask import Response, abort, current_app, jsonify, request, stream_with_context
 
-from .core import admin_required, body, log_action, paths
+from homenas.addons import Router
+from homenas.core import body, current_user, log_action, now_iso
 
-bp = Blueprint("tvchannels", __name__)
-
+router = Router()
 MAX_LIST = 25 * 1024 * 1024
 UA = "Mozilla/5.0 (X11; Linux x86_64) HOME-ANAB-TV"
 _lock = threading.Lock()
+D = {"dir": None}
+
+
+def setup(ctx):
+    D["dir"] = Path(ctx.data)
 
 
 def root() -> Path:
-    d = paths().system / "tvch"
+    d = D["dir"]
     d.mkdir(parents=True, exist_ok=True)
     return d
+
+
+def admin_only():
+    u = current_user()
+    if not u:
+        abort(401, "يجب تسجيل الدخول")
+    if not u["is_admin"]:
+        abort(403, "هذه العملية للمدير فقط")
 
 
 def load_state() -> dict:
@@ -97,19 +112,8 @@ def parse_m3u(text: str) -> list[dict]:
     return out
 
 
-def fetch_text(url: str) -> str:
-    check_public(url)
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=25) as r:   # noqa: S310
-        data = r.read(MAX_LIST + 1)
-    if len(data) > MAX_LIST:
-        raise ValueError("القائمة كبيرة جداً (أكثر من 25 ميغا)")
-    return data.decode("utf-8", "replace")
-
-
 def check_public(url: str) -> None:
     """يمنع العناوين الداخلية (الجهاز نفسه وشبكة البيت) لئلا يصير السيرفر جسراً إليها."""
-    import os
     u = urlparse(url)
     if u.scheme not in ("http", "https") or not u.hostname:
         raise ValueError("الرابط يجب أن يبدأ بـ http أو https")
@@ -125,15 +129,25 @@ def check_public(url: str) -> None:
             raise ValueError("عنوان داخلي غير مسموح")
 
 
+def fetch_text(url: str) -> str:
+    check_public(url)
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=25) as r:   # noqa: S310
+        data = r.read(MAX_LIST + 1)
+    if len(data) > MAX_LIST:
+        raise ValueError("القائمة كبيرة جداً (أكثر من 25 ميغا)")
+    return data.decode("utf-8", "replace")
+
+
 # ----------------------------------------------------------------------------- لوحة التحكم (المدير)
 def public_list(s: dict, L: dict) -> dict:
     return {"id": L["id"], "name": L["name"], "url": L.get("url") or "", "count": L.get("count", 0), "at": L.get("at", ""),
             "selected": len(s["sel"].get(L["id"], [])), "kids": len(s["kids"].get(L["id"], []))}
 
 
-@bp.get("/api/admin/tvch")
-@admin_required
+@router.get("/admin")
 def api_admin():
+    admin_only()
     s = load_state()
     return jsonify(lists=[public_list(s, L) for L in s["lists"]])
 
@@ -143,7 +157,6 @@ def _store(s: dict, lid: str, name: str, url: str, text: str) -> dict:
     if not chans:
         raise ValueError("لم أجد قنوات في هذه القائمة (هل هو ملف M3U؟)")
     list_file(lid).write_text(json.dumps(chans, ensure_ascii=False), "utf-8")
-    from .core import now_iso
     L = next((x for x in s["lists"] if x["id"] == lid), None)
     if not L:
         L = {"id": lid}
@@ -155,10 +168,10 @@ def _store(s: dict, lid: str, name: str, url: str, text: str) -> dict:
     return L
 
 
-@bp.post("/api/admin/tvch/list")
-@admin_required
+@router.post("/admin/list")
 def api_add():
     """إضافة قائمة: رابط M3U (JSON: name,url) أو ملف (multipart: file,name). يُجلب عند الضغط فقط."""
+    admin_only()
     s = load_state()
     try:
         if request.files.get("file"):
@@ -170,8 +183,7 @@ def api_add():
             url = str(b.get("url") or "").strip()
             name = str(b.get("name") or "").strip() or "قائمتي"
             text = fetch_text(url)
-        lid = "l" + secrets.token_hex(3)
-        L = _store(s, lid, name[:60], url, text)
+        L = _store(s, "l" + secrets.token_hex(3), name[:60], url, text)
     except ValueError as e:
         return jsonify(error=str(e)), 400
     except Exception as e:  # noqa: BLE001
@@ -181,9 +193,9 @@ def api_add():
     return jsonify(ok=True, list=public_list(s, L))
 
 
-@bp.post("/api/admin/tvch/list/<lid>/refresh")
-@admin_required
+@router.post("/admin/list/<lid>/refresh")
 def api_refresh(lid):
+    admin_only()
     s = load_state()
     L = next((x for x in s["lists"] if x["id"] == lid), None)
     if not L:
@@ -198,9 +210,11 @@ def api_refresh(lid):
     return jsonify(ok=True, list=public_list(s, L))
 
 
-@bp.delete("/api/admin/tvch/list/<lid>")
-@admin_required
+@router.delete("/admin/list/<lid>")
 def api_del(lid):
+    admin_only()
+    if not re.fullmatch(r"l[0-9a-f]{6}", lid):
+        abort(404)
     s = load_state()
     s["lists"] = [x for x in s["lists"] if x["id"] != lid]
     s["sel"].pop(lid, None)
@@ -210,10 +224,10 @@ def api_del(lid):
     return jsonify(ok=True)
 
 
-@bp.get("/api/admin/tvch/list/<lid>/channels")
-@admin_required
+@router.get("/admin/list/<lid>/channels")
 def api_channels(lid):
-    """صفحة من قنوات القائمة (بحث q، مجموعة g) مع علامات المختار والأطفال، و`groups` للتصفية."""
+    """صفحة من قنوات القائمة (بحث q، مجموعة g، only=1 المختارة فقط) مع علامات المختار والأطفال."""
+    admin_only()
     s = load_state()
     if not any(x["id"] == lid for x in s["lists"]):
         abort(404)
@@ -230,11 +244,11 @@ def api_channels(lid):
                           for c in rows[off:off + 120]])
 
 
-@bp.post("/api/admin/tvch/select")
-@admin_required
+@router.post("/admin/select")
 def api_select():
     """{list, keys:[…], on: bool, kids: bool}: يضيف/يزيل قنوات من «تظهر على التلفاز» (أو من «للأطفال»).
     إزالة قناة من التلفاز تزيلها من الأطفال أيضاً؛ وإضافتها للأطفال تضيفها للتلفاز."""
+    admin_only()
     b = body()
     lid = str(b.get("list") or "")
     s = load_state()
@@ -273,11 +287,16 @@ def sign(url: str) -> str:
 
 def proxied(url: str) -> str:
     u = base64.urlsafe_b64encode(url.encode()).decode().rstrip("=")
-    return f"/api/tv/tvch/p?u={u}&s={sign(url)}"
+    return f"/api/addons/tvch/p?u={u}&s={sign(url)}"
+
+
+def _is_kid(u) -> bool:
+    from homenas.kids import _is_kid as f
+    return bool(f(u))
 
 
 def visible(s: dict, kid: bool) -> list[dict]:
-    """القنوات الظاهرة: قائمة كل قائمة بترتيب الاختيار، وللطفل ما أُذن له فقط. الرقم تسلسلي عبر القوائم."""
+    """القنوات الظاهرة: ما اختاره المدير بترتيبه، وللطفل ما أُذن له فقط. الرقم تسلسلي عبر القوائم."""
     out, n = [], 0
     for L in s["lists"]:
         by = {c["k"]: c for c in load_channels(L["id"])}
@@ -287,33 +306,25 @@ def visible(s: dict, kid: bool) -> list[dict]:
             c = by.get(k)
             if c and (allow is None or k in allow):
                 n += 1
-                chans.append({"num": n, "k": k, "n": c["n"], "g": c["g"], "src": proxied(c["u"]),
-                              "hls": bool(re.search(r"\.m3u8?(\?|$)", c["u"], re.I))})
+                chans.append({"num": n, "k": k, "n": c["n"], "g": c["g"], "src": proxied(c["u"])})
         if chans:
             out.append({"id": L["id"], "name": L["name"], "channels": chans})
     return out
 
 
-def has_any(db_, u) -> bool:
-    """للمربع الرئيسي: هل في القنوات ما يراه هذا الشخص؟"""
-    try:
-        from .kids import _is_kid
-        s = load_state()
-        if not s["lists"]:
-            return False
-        if _is_kid(u):
-            return any(s["kids"].get(L["id"]) for L in s["lists"])
-        return any(s["sel"].get(L["id"]) for L in s["lists"])
-    except Exception:  # noqa: BLE001
-        return False
+def tv_visible(u) -> bool:
+    """يستدعيها النظام: هل يظهر مربع «TV» لهذا الشخص؟ (حين يوجد ما يراه)"""
+    s = load_state()
+    if _is_kid(u):
+        return any(s["kids"].get(L["id"]) for L in s["lists"])
+    return any(s["sel"].get(L["id"]) for L in s["lists"])
 
 
-@bp.get("/api/tv/tvch")
+@router.get("/tv")
 def api_tv():
-    from .kids import _is_kid
-    from .tv import tv_user
+    from homenas.tv import tv_user
     u = tv_user()
-    return jsonify(lists=visible(load_state(), _is_kid(u)), kid=bool(_is_kid(u)))
+    return jsonify(lists=visible(load_state(), _is_kid(u)), kid=_is_kid(u))
 
 
 def _rewrite_manifest(text: str, base: str) -> str:
@@ -330,10 +341,10 @@ def _rewrite_manifest(text: str, base: str) -> str:
     return "\n".join(out) + "\n"
 
 
-@bp.get("/api/tv/tvch/p")
+@router.get("/p")
 def api_proxy():
     """يمرّر البث (m3u8 وأجزاءه أو ملفاً مباشراً) للتلفاز؛ الرابط موقّع من السيرفر نفسه فقط."""
-    from .tv import tv_user
+    from homenas.tv import tv_user
     tv_user()
     try:
         raw = request.args.get("u", "")
@@ -369,21 +380,5 @@ def api_proxy():
                 yield chunk
         finally:
             resp.close()
-    out = Response(stream_with_context(gen()), status=resp.status, mimetype=ctype.split(";")[0] or "video/mp2t",
-                   headers={"Cache-Control": "no-store"})
-    return out
-
-
-# ----------------------------------------------------------------------------- التطبيق (مدمج في النظام)
-APP_DIR = Path(__file__).resolve().parent.parent / "static" / "tvapps" / "tv"
-
-
-@bp.get("/tv/tv/", defaults={"sub": "index.html"})
-@bp.get("/tv/tv/<path:sub>")
-def tv_app(sub):
-    from .tv import tv_guard
-    tv_guard()
-    p = (APP_DIR / sub).resolve()
-    if APP_DIR.resolve() not in p.parents or not p.is_file():
-        abort(404)
-    return send_file(p, conditional=True, max_age=0)
+    return Response(stream_with_context(gen()), status=resp.status, mimetype=ctype.split(";")[0] or "video/mp2t",
+                    headers={"Cache-Control": "no-store"})

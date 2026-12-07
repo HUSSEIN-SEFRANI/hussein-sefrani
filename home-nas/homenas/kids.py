@@ -941,12 +941,6 @@ def extra_tiles(db, u) -> list[dict]:
         out[-1]["count"] = unread(db, u["id"])
     except Exception:
         pass
-    try:   # البند 97: مربع TV يظهر فقط حين يضيف المدير قنوات يراها هذا الشخص
-        from .tvchannels import has_any
-        if has_any(db, u):
-            add("tv", "TV", "tvchannels", "monitor", "#0ea5e9,#6366f1")
-    except Exception:
-        pass
     try:
         if _is_kid(u) and db.execute("SELECT 1 FROM chores WHERE user_id=? AND active=1 LIMIT 1", (u["id"],)).fetchone():
             add("chores", "مهامي اليوم", "chores", "star", "#f59e0b,#ef4444")
@@ -957,5 +951,10 @@ def extra_tiles(db, u) -> list[dict]:
         if onthisday_rows(db, u, limit=1):
             add("onthisday", "في مثل هذا اليوم", "onthisday", "photos", "#0ea5e9,#22c55e")
     except Exception:   # لا نُفسد الشاشة الرئيسية بسبب ميزة إضافية
+        pass
+    try:   # البند 97: إضافات التلفاز (tv: true في addon.json)
+        from .addons import tv_tiles
+        out.extend(tv_tiles(db, u))
+    except Exception:
         pass
     return out

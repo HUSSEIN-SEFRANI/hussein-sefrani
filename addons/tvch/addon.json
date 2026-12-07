@@ -1,0 +1,15 @@
+{
+  "id": "tvch",
+  "name": "قنوات TV",
+  "version": "0.1.0",
+  "summary": "بث مباشر على التلفاز من قوائم M3U التي تضيفها: اختر القنوات التي تظهر، وما يراه الأطفال. مربع «TV» على التلفاز.",
+  "icon": "video",
+  "color": "linear-gradient(135deg,#0ea5e9,#6366f1)",
+  "entry": "addon.py",
+  "ui": "ui.js",
+  "admin": true,
+  "tv": true,
+  "min_system": "2.1.1",
+  "width": 760,
+  "height": 640
+}
