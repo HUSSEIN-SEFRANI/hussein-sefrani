@@ -902,6 +902,7 @@ function openTile(t) {
   else if (t.kind === "ramadan") ramadanScreen(t);
   else if (t.kind === "stories") storiesScreen(t);
   else if (t.kind === "onthisday") onThisDayScreen(t);
+  else if (t.kind === "addon") appScreen(`/addons/${t.path}/tv.html`, t.title);   // البند 97: إضافة تلفاز
   else if (t.kind === "messages") appScreen("/tv/letters/", "الرسائل");   // البند 46
   else browseScreen(t, "");
 }

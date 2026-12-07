@@ -952,4 +952,9 @@ def extra_tiles(db, u) -> list[dict]:
             add("onthisday", "في مثل هذا اليوم", "onthisday", "photos", "#0ea5e9,#22c55e")
     except Exception:   # لا نُفسد الشاشة الرئيسية بسبب ميزة إضافية
         pass
+    try:   # البند 97: إضافات التلفاز (tv: true في addon.json)
+        from .addons import tv_tiles
+        out.extend(tv_tiles(db, u))
+    except Exception:
+        pass
     return out

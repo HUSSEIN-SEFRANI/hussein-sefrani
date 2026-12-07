@@ -200,7 +200,7 @@ def validate_meta(d) -> dict:
     color = str(d.get("color") or DEFAULT_COLOR)
     return {"id": aid, "name": name, "version": ver, "summary": _text(d.get("summary"), 300), "entry": entry, "ui": ui,
             "icon": icon if ICON_RE.match(icon) else "grid", "color": color if COLOR_RE.match(color) else DEFAULT_COLOR,
-            "admin": bool(d.get("admin")), "min_system": str(d.get("min_system") or ""),
+            "admin": bool(d.get("admin")), "tv": bool(d.get("tv")), "min_system": str(d.get("min_system") or ""),
             "width": max(360, min(int(d.get("width") or 900), 1600)) if str(d.get("width") or "0").isdigit() else 900,
             "height": max(300, min(int(d.get("height") or 640), 1200)) if str(d.get("height") or "0").isdigit() else 640}
 
@@ -268,7 +268,25 @@ def _check_password():
 
 # ----------------------------------------------------------------------------- الطرق
 def _public(m: dict) -> dict:
-    return {k: m[k] for k in ("id", "name", "version", "summary", "icon", "color", "ui", "admin", "width", "height")}
+    return {k: m[k] for k in ("id", "name", "version", "summary", "icon", "color", "ui", "admin", "width", "height", "tv")}
+
+
+def tv_tiles(db, u) -> list[dict]:
+    """مربعات التلفاز من الإضافات التي تعلن tv: true. الإضافة تقرر ظهورها لهذا الشخص بدالة اختيارية tv_visible(user)."""
+    out = []
+    for m in installed():
+        if not m.get("tv"):
+            continue
+        try:
+            _meta, mod = load(m["id"])
+            fn = getattr(mod, "tv_visible", None)
+            if fn and not fn(u):
+                continue
+        except Exception:  # noqa: BLE001  لا نُفسد شاشة التلفاز بسبب إضافة
+            continue
+        out.append({"id": "addon-" + m["id"], "user_id": u["id"], "title": m["name"], "kind": "addon", "path": m["id"],
+                    "icon": m["icon"], "color": m["color"], "position": 950 + len(out), "enabled": 1})
+    return out
 
 
 @bp.get("/api/addons")
@@ -337,12 +355,28 @@ def api_remove(addon_id):
     return jsonify(ok=True)
 
 
-@bp.route("/api/addons/<addon_id>/<path:sub>", methods=["GET", "POST", "PUT", "DELETE"])
-@login_required
-def api_dispatch(addon_id, sub):
+def tv_session_ok(meta) -> bool:
+    """إضافة تعلن «tv: true» في addon.json تعمل على التلفاز: الشخص الذي اختار نفسه (tv_uid) على الشاشة نفسها."""
+    from flask import session
+    from .tv import tv_allowed
+    return bool(meta.get("tv") and session.get("tv_uid") and tv_allowed())
+
+
+def _gate(addon_id):
+    """يرجع (meta, mod) بعد التحقق: مستخدم مسجّل، أو شخص التلفاز لإضافة تلفاز."""
     meta, mod = load(addon_id)
-    if meta["admin"] and not current_user()["is_admin"]:
+    u = current_user()
+    if u is None:
+        if not tv_session_ok(meta):
+            abort(401, "يجب تسجيل الدخول")
+    elif meta["admin"] and not u["is_admin"]:
         abort(403, "هذه الإضافة للمدير فقط")
+    return meta, mod
+
+
+@bp.route("/api/addons/<addon_id>/<path:sub>", methods=["GET", "POST", "PUT", "DELETE"])
+def api_dispatch(addon_id, sub):
+    meta, mod = _gate(addon_id)
     try:
         return mod.router.dispatch(sub, request.method)
     except HTTPException:
@@ -354,8 +388,10 @@ def api_dispatch(addon_id, sub):
 
 
 @bp.get("/addons/<addon_id>/<path:fname>")
-@login_required
 def web_file(addon_id, fname):
+    if not ID_RE.match(addon_id):
+        abort(404)
+    _gate(addon_id)
     folder = addons_dir() / addon_id / "web"
     if not ID_RE.match(addon_id) or not folder.is_dir():
         abort(404)
