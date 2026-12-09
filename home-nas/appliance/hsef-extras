@@ -2385,7 +2385,13 @@ def time_set(value: str):
         return
     subprocess.run(["timedatectl", "set-ntp", "false"], capture_output=True)
     run(["timedatectl", "set-time", value])
-    subprocess.run(["hwclock", "--systohc"], capture_output=True)
+    # `timedatectl set-time` يكتب ساعة اللوحة بنفسه. و`hwclock` في ديبيان 13 داخل حزمة منفصلة
+    # (util-linux-extra) وقد لا يكون مثبتاً: يُستدعى إن وُجد فقط، وفشله لا يُفشل الضبط (البند 98).
+    if shutil.which("hwclock"):
+        try:
+            subprocess.run(["hwclock", "--systohc"], capture_output=True, timeout=20)
+        except (OSError, subprocess.SubprocessError):
+            pass
 
 
 def offline_set(on: bool):
