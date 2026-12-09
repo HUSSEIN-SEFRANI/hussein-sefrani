@@ -49,6 +49,7 @@ CACHE_LIMIT = 5 * 1024 ** 3   # أقل حد لمساحة النسخ المحوّ
 DEFAULT_SHARE = 0.10          # v1.9.8 (البند 21): الحد التلقائي 10% من القرص (كان 40%)
 IDLE_SECS = 15 * 60           # التلفاز «غير مستعمل» بعد 15 دقيقة بلا مشاهدة أو تصفح
 NIGHT = (1, 7)                # الليل: من 1 إلى 7 صباحاً
+STALL_SECS = 240               # البند 99: ffmpeg بلا أي تقدّم هذه المدة = عالق ← يُقتل وتُجرَّب الطريقة التالية
 
 
 class TvVideo:
@@ -245,14 +246,36 @@ class TvVideo:
             if bg:
                 self.bg_proc, self.bg_paused = p, False
                 self.prep_wake.set()
+            # البند 99: مراقب تقدّم. ffmpeg العالق (كرت الشاشة أو ملف تالف) كان يوقف الطابور كله عند 0% إلى الأبد.
+            # الإيقاف المؤقت المقصود (التلفاز يُستعمل ← SIGSTOP) لا يُحسب تعليقاً.
+            wd = {"t": time.time(), "out": 0, "killed": False}
+
+            def watch(p=p, wd=wd):
+                while p.poll() is None:
+                    time.sleep(min(1.0, max(0.2, STALL_SECS / 4)))
+                    if bg and self.bg_paused:
+                        wd["t"] = time.time()
+                    elif time.time() - wd["t"] > STALL_SECS and p.poll() is None:
+                        wd["killed"] = True
+                        try:
+                            p.kill()
+                        except OSError:
+                            pass
+                        return
+            threading.Thread(target=watch, name="tv-video-watch", daemon=True).start()
             for line in p.stdout:
                 if line.startswith("out_time_us=") or line.startswith("out_time_ms="):
                     try:
-                        job["progress"] = min(99, int(int(line.split("=")[1]) / 1e6 / dur * 100))
+                        us = int(line.split("=")[1])
+                        job["progress"] = min(99, int(us / 1e6 / dur * 100))
+                        if us > wd["out"]:
+                            wd["out"], wd["t"] = us, time.time()
                     except ValueError:
                         pass
             p.wait()
             last_err = (p.stderr.read() or "")[-300:]
+            if wd["killed"]:
+                last_err = f"تعلّق ffmpeg بلا تقدّم أكثر من {int(STALL_SECS)} ثانية فأُوقف"
             if p.returncode == 0 and tmp.exists() and tmp.stat().st_size > 0:
                 tmp.replace(out)
                 job.update(progress=100, error=None)
