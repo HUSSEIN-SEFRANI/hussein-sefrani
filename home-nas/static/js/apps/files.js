@@ -7,6 +7,9 @@ import {
   fileType, THUMBABLE, TEXT_EDITABLE, encPath, isTouch, debounce, download,
 } from '../core.js';
 
+// البند 100: المجلد #recycle يُعرض باسم واضح (اسمه الحقيقي على القرص لا يتغير)
+const binName = (n) => n === '#recycle' ? '🗑️ سلة المحذوفات' : n;
+
 const FOLDER_SVG = '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 
 function fileIcon(it, path, big = false) {
@@ -78,10 +81,37 @@ class FilesApp {
       this.side.appendChild(b);
     }
     this.side.appendChild(h('<div class="sect">اختصارات</div>'));
-    for (const [label, p, ic] of [['الصور', '/home/Photos', 'image'], ['سلة المحذوفات', '/home/#recycle', 'trash']]) {
+    for (const [label, p, ic] of [['الصور', '/home/Photos', 'image'], ['سلة المحذوفات', null, 'trash']]) {
       const b = h(`<button class="side-item">${icon(ic)}<span>${label}</span></button>`);
-      b.onclick = () => { this.go(p); this.side.classList.remove('open'); }; this.side.appendChild(b);
+      b.onclick = () => { p ? this.go(p) : this.openBins(); this.side.classList.remove('open'); }; this.side.appendChild(b);
     }
+  }
+
+  // البند 100: كل سلة محذوفات (الشخصي وكل مجلد مشترك) في قائمة واحدة
+  async openBins() {
+    const r = await guard(() => api.get('/api/files/bins'));
+    if (!r) return;
+    if (!r.bins.length) { toast('سلة المحذوفات فارغة'); return; }
+    const body = h('<div class="bins"><p class="muted" style="margin:0 0 10px">كل مجلد له سلته: اضغط سلة لفتحها، ثم اختر ما تريد وزر «استرجاع».</p></div>');
+    for (const b of r.bins) {
+      const row = h('<button class="btn ghost" style="display:flex;width:100%;justify-content:space-between;gap:12px;margin-bottom:8px"><b translate="no"></b><span class="muted"></span></button>');
+      $('b', row).textContent = '🗑️ ' + b.label;
+      $('.muted', row).textContent = `${b.files} عنصر · ${fmtSize(b.bytes)}`;
+      row.dataset.p = b.path; body.appendChild(row);
+    }
+    let pick = null;
+    await modal({ title: 'سلة المحذوفات', body, buttons: [{ label: 'إغلاق', value: null }], onOpen: (back) => {
+      back.querySelectorAll('[data-p]').forEach((el) => { el.onclick = () => { pick = el.dataset.p; back.querySelector('.modal-f button').click(); }; });
+    } });
+    if (pick) this.go(pick);
+  }
+
+  async restore() {
+    const sel = this.selected(); if (!sel.length) return;
+    const r = await guard(() => api.post('/api/files/restore', { paths: sel.map((x) => this.itemPath(x)) }));
+    if (!r) return;
+    toast(`تم استرجاع ${r.count} عنصر إلى أماكنها${r.renamed ? ' (أُضيف رقم للاسم حيث وُجد ملف بالاسم نفسه)' : ''}`, 'ok');
+    this.refresh();
   }
 
   rootLabel(name) { const r = this.roots.find(x => x.name === name); return r ? r.label : name; }
@@ -92,7 +122,7 @@ class FilesApp {
     if (push && this.path && this.path !== res.path) { this.history.push(this.path); this.fwd = []; }
     this.path = res.path; this.perm = res.perm; this.items = res.items; this.sel.clear(); this.searchMode = false;
     this.searchInput.value = '';
-    this.win.setTitle('الملفات — ' + (res.path.split('/').pop() === res.root.name ? res.root.label : res.path.split('/').pop()));
+    this.win.setTitle('الملفات — ' + (res.path.split('/').pop() === res.root.name ? res.root.label : binName(res.path.split('/').pop())));
     $$('.side-item', this.side).forEach(b => b.classList.toggle('active', b.dataset.root === res.root.name));
     this.renderCrumbs(); this.render();
   }
@@ -112,7 +142,7 @@ class FilesApp {
     parts.forEach((p, i) => {
       acc += '/' + p; const target = acc;
       if (i) c.appendChild(h(`<span class="sep">${ARROW.sep}</span>`));
-      const b = h(i ? '<button translate="no"></button>' : '<button></button>'); b.textContent = i === 0 ? this.rootLabel(p) : p; b.onclick = () => this.go(target);
+      const b = h(i ? '<button translate="no"></button>' : '<button></button>'); b.textContent = i === 0 ? this.rootLabel(p) : binName(p); b.onclick = () => this.go(target);
       c.appendChild(b);
     });
     c.scrollLeft = -c.scrollWidth;
@@ -137,7 +167,7 @@ class FilesApp {
       const g = h('<div class="fgrid"></div>');
       list.forEach((it, idx) => {
         const t = h(`<div class="tile" data-i="${idx}">${fileIcon(it, it.parent || this.path, true)}<div class="nm" translate="no"></div></div>`);
-        $('.nm', t).textContent = it.name; this.bindItem(t, it, idx); g.appendChild(t);
+        $('.nm', t).textContent = binName(it.name); this.bindItem(t, it, idx); g.appendChild(t);
       });
       this.scroll.appendChild(g);
     } else {
@@ -153,7 +183,7 @@ class FilesApp {
         const tr = h(`<tr class="row" data-i="${idx}"><td><div class="nm">${fileIcon(it, it.parent || this.path)}<span translate="no"></span></div></td>
           <td class="c-size">${it.dir ? '—' : fmtSize(it.size)}</td><td class="c-date">${fmtEpoch(it.mtime)}</td>
           <td class="c-more"><button class="btn ghost icon sm more">${icon('more')}</button></td></tr>`);
-        $('.nm span', tr).textContent = it.name + (it.parent ? `  —  ${it.parent}` : '');
+        $('.nm span', tr).textContent = binName(it.name) + (it.parent ? `  —  ${it.parent}` : '');
         $('.more', tr).onclick = (e) => { e.stopPropagation(); if (!this.sel.has(idx)) this.select(idx, false); this.contextMenu(e.currentTarget); };
         this.bindItem(tr, it, idx); tb.appendChild(tr);
       });
@@ -230,7 +260,9 @@ class FilesApp {
 
   contextMenu(anchor, x, y) {
     const sel = this.selected(); const one = sel.length === 1 ? sel[0] : null; const rw = this.perm === 'rw';
+    const inBin = (this.path.endsWith('#recycle') || this.path.includes('#recycle/')) && sel.length > 0;   // البند 100
     const items = [
+      inBin && { label: 'استرجاع إلى مكانه', icon: 'refresh', fn: () => this.restore(), disabled: !rw },
       one && { label: 'فتح', icon: one.dir ? 'folder' : 'file', fn: () => this.open(one) },
       this.searchMode && one && { label: 'فتح المجلد الحاوي', icon: 'folder', fn: () => this.go(one.parent) },
       { label: 'تنزيل', icon: 'download', fn: () => this.download() },

@@ -208,6 +208,74 @@ def api_empty_recycle():
     return jsonify(ok=True)
 
 
+@bp.get("/api/files/bins")
+@login_required
+def api_bins():
+    """البند 100: كل سلال المحذوفات التي يملك المستخدم حذفاً فيها: مجلده الشخصي وكل مجلد مشترك يكتب فيه (وللمدير مجلدات
+    المستخدمين). كل مجلد مشترك له سلته (#recycle) في جذره، والزر القديم كان يفتح سلة المجلد الشخصي وحدها فيبدو أن السلة فارغة."""
+    from .recycle import size_of
+    out, seen = [], set()
+
+    def add(label, vpath, p: Path):
+        try:
+            key = str(p.resolve())
+        except OSError:
+            return
+        if key in seen or not p.is_dir():
+            return
+        seen.add(key)
+        nbytes, count = size_of(p)
+        if count:
+            out.append({"label": label, "path": vpath, "files": count, "bytes": nbytes})
+
+    for root in roots_for(current_user()):
+        if root.kind in ("backup", "removable") or root.perm != "rw":
+            continue
+        if root.kind == "homes":
+            try:
+                users = sorted(d for d in root.path.iterdir() if d.is_dir() and not d.name.startswith((".", "@", "#")))
+            except OSError:
+                users = []
+            for d in users:
+                add(d.name, f"/{root.name}/{d.name}/{RECYCLE}", d / RECYCLE)
+        else:
+            add(root.label, f"/{root.name}/{RECYCLE}", root.path / RECYCLE)
+    return jsonify(bins=out)
+
+
+@bp.post("/api/files/restore")
+@login_required
+def api_restore():
+    """البند 100: يعيد عناصر من سلة المحذوفات إلى مكانها الأصلي (المسار داخل السلة = المسار الأصلي).
+    إن وُجد في المكان الأصلي ما يحمل الاسم نفسه يُضاف إلى الاسم رقم ولا يُستبدل شيء."""
+    user = current_user()
+    items, affected, count, renamed = [], [], 0, 0
+    for vp in body().get("paths") or []:
+        root, target = resolve(user, vp, need_write=True)
+        rbase = recycle_base(root, target)
+        rec = rbase / RECYCLE
+        if not (target.exists() or target.is_symlink()) or target.resolve() == rec.resolve() or not is_within(target.resolve(), rec.resolve()):
+            abort(400, "اختر عناصر داخل سلة المحذوفات")
+        items.append((rbase, rec, target))
+    for rbase, rec, target in items:
+        rel = target.resolve().relative_to(rec.resolve())
+        dest = rbase.resolve() / rel
+        final = unique_path(dest)
+        final.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(target), final)
+        renamed += final != dest
+        count += 1
+        affected.append(final.parent)
+        parent = target.parent   # مجلدات السلة التي فرغت تُحذف
+        while parent != rec and is_within(parent.resolve(), rec.resolve()) and not any(parent.iterdir()):
+            parent.rmdir()
+            parent = parent.parent
+    if count:
+        log_action("استرجاع من سلة المحذوفات", f"{count} عنصر")
+        touched(*set(affected))
+    return jsonify(ok=True, count=count, renamed=renamed)
+
+
 @bp.post("/api/files/transfer")
 @login_required
 def api_transfer():

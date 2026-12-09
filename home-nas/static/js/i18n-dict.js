@@ -1342,5 +1342,11 @@ window.I18N_DICT = {
 "يمكنك الاختيار لاحقاً من لوحة التحكم ← التخزين.": ["You can choose later in Control Panel → Storage.", "Vous pouvez choisir plus tard dans Panneau de configuration → Stockage.", "Daha sonra Denetim Masası → Depolama'dan seçebilirsiniz.", "U kunt later kiezen in Configuratiescherm → Opslag."],
 "دمج مع القرص الحالي: RAID 1 (مرآة)": ["Join with current disk: RAID 1 (mirror)", "Fusion avec le disque actuel : RAID 1 (miroir)", "Mevcut diskle birleştirme: RAID 1 (ayna)", "Samenvoegen met huidige schijf: RAID 1 (spiegel)"],
 "دمج مع القرص الحالي: RAID 0 (جمع المساحة)": ["Join with current disk: RAID 0 (combined space)", "Fusion avec le disque actuel : RAID 0 (espace cumulé)", "Mevcut diskle birleştirme: RAID 0 (alan birleştirme)", "Samenvoegen met huidige schijf: RAID 0 (ruimte samenvoegen)"],
-"نعم، ادمج": ["Yes, join", "Oui, fusionner", "Evet, birleştir", "Ja, samenvoegen"]
+"نعم، ادمج": ["Yes, join", "Oui, fusionner", "Evet, birleştir", "Ja, samenvoegen"],
+"استرجاع إلى مكانه": ["Restore to original place", "Restaurer à son emplacement", "Özgün yerine geri yükle", "Terugzetten op de oorspronkelijke plek"],
+"كل مجلد له سلته: اضغط سلة لفتحها، ثم اختر ما تريد وزر «استرجاع».": ["Each folder has its own bin: open one, select what you want and press “Restore”.", "Chaque dossier a sa corbeille : ouvrez-en une, sélectionnez puis appuyez sur « Restaurer ».", "Her klasörün kendi kutusu var: birini açın, seçin ve «Geri yükle»ye basın.", "Elke map heeft een eigen prullenbak: open er een, selecteer en kies «Terugzetten»."],
+"تم استرجاع": ["Restored", "Restauré", "Geri yüklendi", "Teruggezet"],
+"إلى أماكنها": ["to their places", "à leur place", "yerlerine", "naar hun plek"],
+"(أُضيف رقم للاسم حيث وُجد ملف بالاسم نفسه)": ["(a number was added where the name already existed)", "(un numéro a été ajouté si le nom existait déjà)", "(aynı ad varsa numara eklendi)", "(nummer toegevoegd waar de naam al bestond)"],
+"اختر عناصر داخل سلة المحذوفات": ["Select items inside the recycle bin", "Sélectionnez des éléments dans la corbeille", "Geri dönüşüm kutusundaki öğeleri seçin", "Selecteer items in de prullenbak"]
 };
