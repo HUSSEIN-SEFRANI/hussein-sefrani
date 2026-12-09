@@ -1,0 +1,33 @@
+#sky { --sky: linear-gradient(180deg, #7dd3fc 0%, #e0f2fe 62%, #86efac 62%, #4ade80 100%); }
+.mode { width: 26vw; height: 40vh; }
+.help { font-size: 2.2vh; }
+.top h2 { font-size: 5vh; }
+.endh { font-size: 8vh; }
+.score { font-size: 7vh; font-weight: 800; color: #fff; -webkit-text-stroke: .35vh #7c2d12; paint-order: stroke fill; margin: 1vh 0; }
+.sub b { color: #be123c; }
+.hero { width: 40vh; height: 20vh; }
+.legend { font-size: 2.6vh; background: rgba(255,255,255,.82); border-radius: 3vh; padding: .8vh 3vh; margin-top: 2vh; text-align: center; max-width: 92vw; line-height: 1.5; }
+canvas.bm { position: fixed; inset: 0; width: 100vw; height: 100vh; touch-action: none; }
+/* شاشة اختيار الشخصية */
+.chooser { display: flex; flex-direction: column; align-items: center; gap: 1.6vh; width: 100%; }
+.chars { display: grid; grid-template-columns: repeat(3, 17vw); gap: 2vh 2vw; direction: ltr; margin-top: 1vh; }
+.chc { position: relative; background: rgba(255,255,255,.88); border: .6vh solid #fff; border-radius: 3vh; padding: 1.2vh 0 .8vh; text-align: center; font-weight: 800; font-size: 3.2vh; color: #1e3a8a; box-shadow: 0 1vh 2vh rgba(30,58,138,.2); transition: transform .12s; direction: rtl; }
+.chc canvas { width: 14vh; height: 14vh; display: block; margin: 0 auto; }
+.chc.p1 { border-color: #3b82f6; box-shadow: 0 0 0 .6vh rgba(59,130,246,.35), 0 1vh 2vh rgba(30,58,138,.2); transform: translateY(-.4vh); }
+.chc.p2 { border-color: #f97316; box-shadow: 0 0 0 .6vh rgba(249,115,22,.35), 0 1vh 2vh rgba(30,58,138,.2); transform: translateY(-.4vh); }
+.chc.p1.p2 { border-image: none; border-color: #a855f7; }
+.chc .tag { position: absolute; top: -1.4vh; width: 4.6vh; height: 4.6vh; border-radius: 50%; color: #fff; font-size: 2.8vh; line-height: 4.6vh; display: none; }
+.chc .t1 { right: -1vh; background: #3b82f6; }
+.chc .t2 { left: -1vh; background: #f97316; }
+.chc.p1 .t1, .chc.p2 .t2 { display: block; }
+.chc.r1 .t1::after, .chc.r2 .t2::after { content: "✓"; position: absolute; inset: 0; background: #22c55e; border-radius: 50%; }
+.chc.shake { animation: shk .25s; }
+@keyframes shk { 25% { transform: translateX(-1vh) } 75% { transform: translateX(1vh) } }
+.pickhelp { font-size: 2.6vh; background: rgba(255,255,255,.85); border-radius: 3vh; padding: .8vh 3vh; text-align: center; line-height: 1.6; }
+.pickhelp b { color: #be123c; }
+@media (orientation: portrait) {
+  .mode { width: 80vw; height: 15vh; flex-direction: row; gap: 4vw; }
+  .mode .big { font-size: 8vh; }
+  .chars { grid-template-columns: repeat(2, 38vw); }
+  .help, .pickhelp { font-size: 1.8vh; }
+}
