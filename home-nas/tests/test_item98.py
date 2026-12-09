@@ -52,5 +52,5 @@ src = EXTRAS.read_text(encoding="utf-8")
 i = src.index("def time_set")
 body = src[i:src.index("def offline_set")]
 res.append(ok("shutil.which(\"hwclock\")" in body, "الكود يتحقق من وجود hwclock قبل استدعائه"))
-print(f"{sum(res)}/{len(res)}")
+print(f"\n{sum(res)}/{len(res)} نجح")
 sys.exit(0 if all(res) else 1)
