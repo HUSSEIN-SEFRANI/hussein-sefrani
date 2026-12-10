@@ -2107,11 +2107,11 @@ function updateCard() {
       return;
     }
     box.innerHTML = `<p>يتوفر إصدار جديد: <b translate="no">v${esc(r.latest)}</b> (الحالي <span translate="no">v${esc(r.current)}</span>)</p>
-      <details><summary>ما الجديد</summary><div class="muted small" style="white-space:pre-wrap"></div></details>
+      ${r.notes ? '<details open><summary>ما الجديد</summary><div class="muted small" style="white-space:pre-wrap"></div></details>' : ''}
       ${SIG_NOTE[r.signature] || ''}
       <p class="muted small">التحديث يحافظ على كل الملفات والصور والإعدادات.</p>
       <button class="btn primary">${icon('download')} تحديث الآن</button>`;
-    $('details div', box).textContent = r.notes || '';
+    if (r.notes) $('details div', box).textContent = r.notes;   // البند 102: النص البسيط من CHANGELOG.md عبر latest.json
     $('button', box).onclick = async () => {
       if (!await confirmBox(`تحديث HOME ANAB إلى v${r.latest}؟ سيتوقف السيرفر لحظات أثناء التحديث.`, { ok: 'تحديث' })) return;
       if (await guard(() => api.post('/api/admin/update', {}))) {

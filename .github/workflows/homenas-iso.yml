@@ -120,6 +120,10 @@ jobs:
           D="$RUNNER_TEMP/updates"
           mkdir -p "$D" && cp "home-nas/$F" "$D/"
           SUM=$(sha256sum "$D/$F" | cut -d' ' -f1)
+          # «ما الجديد» على الجهاز: نص بسيط من قسم هذا الإصدار في CHANGELOG.md (tools/release-notes.py). لا يدخل في التوقيع،
+          # وغيابه (أو غياب الأداة) لا يوقف النشر.
+          NOTES=$(python3 tools/release-notes.py "$V" home-nas/CHANGELOG.md 2>/dev/null || true)
+          mklatest() { python3 -c 'import json,sys; v,f,s,g,n=sys.argv[1:6]; d={"version":v,"file":f,"sha256":s}; d.update({"sig":g} if g else {}); d.update({"notes":n} if n else {}); print(json.dumps(d))' "$V" "$F" "$SUM" "$1" "$NOTES" > "$D/latest.json"; }
           # البند 3: توقيع Ed25519 للنص نفسه الذي يبنيه الجهاز (sig_message في hsef-extras)، بالمفتاح السري من GitHub Secrets
           if [ -n "$UPDATE_SIGNING_KEY" ]; then
             umask 077
@@ -128,7 +132,7 @@ jobs:
             openssl pkeyutl -sign -inkey "$RUNNER_TEMP/k.pem" -rawin -in "$RUNNER_TEMP/msg" -out "$RUNNER_TEMP/sig"
             rm -f "$RUNNER_TEMP/k.pem"
             SIG=$(base64 -w0 "$RUNNER_TEMP/sig")
-            printf '{"version": "%s", "file": "%s", "sha256": "%s", "sig": "%s"}\n' "$V" "$F" "$SUM" "$SIG" > "$D/latest.json"
+            mklatest "$SIG"
             # يتحقق بكود الجهاز نفسه: إن لم يكن المفتاح السري زوج أحد المفاتيح العامة في hsef-extras يتوقف النشر
             CHECK=$(HSEF_EXTRAS_FAKE=1 python3 home-nas/appliance/hsef-extras update-sig-check "$D/latest.json")
             echo "$CHECK"
@@ -147,7 +151,7 @@ jobs:
               echo "::error::UPDATE_SIGNING_KEY is missing: the devices would refuse this update"; exit 1
             fi
             echo "::warning::UPDATE_SIGNING_KEY is not set: this update is NOT signed"
-            printf '{"version": "%s", "file": "%s", "sha256": "%s"}\n' "$V" "$F" "$SUM" > "$D/latest.json"
+            mklatest ""
           fi
           cd "$D"
           git init -q -b updates
