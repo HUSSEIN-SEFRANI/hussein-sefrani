@@ -31,7 +31,10 @@ HELPER = "/usr/local/sbin/hsef-extras"
 APPLIANCE = os.environ.get("HOMENAS_APPLIANCE") == "1"
 CONFIRM_WORD = "123"   # البند 38: أرقام تُكتب بأي لغة (مثل إعادة ضبط المصنع)
 OP_LABEL = {"add": "قرص منفصل", "backup-disk": "قرص النسخ الاحتياطي", "mirror": "مرآة RAID 1", "replace": "استبدال قرص في المرآة",
-            "join-mirror": "دمج مع القرص الحالي: RAID 1 (مرآة)", "join-stripe": "دمج مع القرص الحالي: RAID 0 (جمع المساحة)"}
+            "join-mirror": "دمج مع القرص الحالي: RAID 1 (مرآة)", "join-stripe": "دمج مع القرص الحالي: RAID 0 (جمع المساحة)",
+            "detach": "فصل القرص عن المصفوفة", "wipe": "مسح القرص"}   # البند 103
+DISKS_MNT = "/srv/homenas/disks/"
+BACKUP_MNT = "/srv/homenas/backup"
 MIB = 1048576
 GB = 1000 ** 3
 
@@ -281,6 +284,44 @@ def _disks() -> list[dict]:
     return out
 
 
+# ----------------------------------------------------------------------------- البند 103: إدارة قرص موجود
+def disk_actions(d: dict, arrays: list, folders: list[tuple[str, str]]) -> dict:
+    """ماذا يمكن أن يُفعل بهذا القرص الآن، ولماذا لا: فصل عن المصفوفة، مسح، استعمال (منفصل/مصفوفة/نسخ)."""
+    role = d.get("role")
+    out = {"detach": {"ok": False, "why": ""}, "wipe": {"ok": False, "why": ""}, "use": role == "new"}
+    det = out["detach"]
+    if d.get("raid"):
+        a = next((x for x in arrays if x["name"] == d["raid"]), None)
+        active = [m for m in (a or {}).get("members", []) if not m["failed"] and not m["spare"]]
+        if not a:
+            det["why"] = "لم تُعرف المصفوفة."
+        elif a["level"] != "raid1":
+            det["why"] = f"هذا القرص جزء من {a['level'].upper()}: فصله يُضيع بيانات القرصين. يُفصل قرص من مرآة RAID 1 فقط."
+        elif not a["healthy"] or a.get("action"):
+            det["why"] = "المرآة ناقصة أو تُبنى الآن. انتظر حتى تصبح «سليمة»."
+        elif len(active) < 2:
+            det["why"] = "لا يبقى في المرآة قرص آخر يعمل."
+        else:
+            det["ok"] = True
+    else:
+        det["why"] = "القرص ليس في مصفوفة RAID."
+    w = out["wipe"]
+    mounts = d.get("mounts") or []
+    if role == "system":
+        w["why"] = "قرص النظام لا يُمسح."
+    elif d.get("raid") or role == "raid":
+        w["why"] = "القرص في مصفوفة RAID: افصله عن المصفوفة أولاً."
+    elif any(not (m.startswith(DISKS_MNT) or m == BACKUP_MNT) for m in mounts):
+        w["why"] = "هذا القرص يحمل بيانات HOME ANAB."
+    else:
+        used = [n for n, fp in folders for m in mounts if m.startswith(DISKS_MNT) and (fp == m or fp.startswith(m.rstrip("/") + "/"))]
+        if used:
+            w["why"] = f"المجلد المشترك «{used[0]}» على هذا القرص: احذفه من «المجلدات المشتركة» أولاً (أو انقل ملفاته)."
+        else:
+            w["ok"] = True
+    return out
+
+
 def _volumes() -> list[dict]:
     vols, seen = [], set()
     cand = [("البيانات", paths().data)] + [(r["name"], Path(r["path"])) for r in get_db().execute("SELECT name, path FROM folders")]
@@ -320,7 +361,9 @@ def api_storage():
     disks = _disks()
     info = _info_cache["v"] or {"disks": [], "system": {}}
     fresh = {d["name"]: d for d in new_disks(info, arrays, all_=True)}
+    folders = [(r["name"], r["path"]) for r in get_db().execute("SELECT name, path FROM folders")]
     for d in disks:
+        d["actions"] = disk_actions(d, arrays, folders)
         if d["name"] in fresh:
             d["fresh"] = True
             d["plan"] = fresh[d["name"]]["plan"]
@@ -352,6 +395,18 @@ def api_new_disks_later():
     (later.discard if d.get("undo") else later.add)(key)
     set_setting("disk_later", json.dumps(sorted(later)[-50:], ensure_ascii=False))
     return jsonify(ok=True)
+
+
+@bp.get("/api/admin/storage/smart/<name>")
+@admin_required
+def api_storage_smart(name):
+    """البند 103: «حالة القرص»: تفاصيل SMART لقرص واحد."""
+    if not re.match(r"^[a-zA-Z0-9]+$", name) or name not in {d["name"] for d in disk_info()["disks"]}:
+        abort(404, "قرص غير موجود")
+    ok, out = helper("disk-smart", name, timeout=90)
+    if not ok:
+        abort(500, out[-300:] or "تعذّرت قراءة حالة القرص")
+    return jsonify(json.loads(out))
 
 
 @bp.post("/api/admin/storage/usage")
@@ -390,13 +445,20 @@ def api_storage_run():
         abort(400, f"اكتب «{CONFIRM_WORD}» للتأكيد")
     op = d.get("op")
     devs = [str(x) for x in d.get("devs") or []]
-    need = {"add": 1, "backup-disk": 1, "mirror": 2, "replace": 1, "join-mirror": 1, "join-stripe": 1}.get(op)
+    need = {"add": 1, "backup-disk": 1, "mirror": 2, "replace": 1, "join-mirror": 1, "join-stripe": 1,
+            "detach": 1, "wipe": 1}.get(op)
     if not need or len(devs) != need or len(set(devs)) != need:
         abort(400, "اختر القرص المناسب")
     disks = {x["name"]: x for x in _disks()}
     for n in devs:
         if not re.match(r"^[a-zA-Z0-9]+$", n) or n not in disks:
             abort(400, "قرص غير موجود")
+        if op in ("detach", "wipe"):   # البند 103: قرص مستعمل، بشروطه
+            from .health import raid_arrays
+            act = disk_actions(disks[n], raid_arrays(), [(r["name"], r["path"]) for r in get_db().execute("SELECT name, path FROM folders")])[op]
+            if not act["ok"]:
+                abort(400, act["why"])
+            continue
         if disks[n].get("role") != "new":
             abort(400, f"القرص {n} مستعمل ({disks[n].get('role')}). العمليات هنا للأقراص الجديدة فقط، حتى لا يُمسح قرص فيه بياناتك.")
     if op == "replace":

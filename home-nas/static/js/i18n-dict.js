@@ -1348,5 +1348,20 @@ window.I18N_DICT = {
 "تم استرجاع": ["Restored", "Restauré", "Geri yüklendi", "Teruggezet"],
 "إلى أماكنها": ["to their places", "à leur place", "yerlerine", "naar hun plek"],
 "(أُضيف رقم للاسم حيث وُجد ملف بالاسم نفسه)": ["(a number was added where the name already existed)", "(un numéro a été ajouté si le nom existait déjà)", "(aynı ad varsa numara eklendi)", "(nummer toegevoegd waar de naam al bestond)"],
-"اختر عناصر داخل سلة المحذوفات": ["Select items inside the recycle bin", "Sélectionnez des éléments dans la corbeille", "Geri dönüşüm kutusundaki öğeleri seçin", "Selecteer items in de prullenbak"]
+"اختر عناصر داخل سلة المحذوفات": ["Select items inside the recycle bin", "Sélectionnez des éléments dans la corbeille", "Geri dönüşüm kutusundaki öğeleri seçin", "Selecteer items in de prullenbak"],
+"إدارة القرص": ["Manage disk", "Gérer le disque", "Diski yönet", "Schijf beheren"],
+"إدارة": ["Manage", "Gérer", "Yönet", "Beheren"],
+"ماذا تريد أن تفعل بالقرص؟": ["What do you want to do with the disk?", "Que voulez-vous faire du disque ?", "Diskle ne yapmak istiyorsunuz?", "Wat wilt u met de schijf doen?"],
+"🩺 حالة القرص (SMART)": ["🩺 Disk health (SMART)", "🩺 État du disque (SMART)", "🩺 Disk sağlığı (SMART)", "🩺 Schijfstatus (SMART)"],
+"⛓️ فصل القرص عن المصفوفة": ["⛓️ Remove the disk from the array", "⛓️ Retirer le disque de la grappe", "⛓️ Diski diziden çıkar", "⛓️ Schijf uit de array halen"],
+"فصل القرص عن المصفوفة": ["Remove the disk from the array", "Retirer le disque de la grappe", "Diski diziden çıkar", "Schijf uit de array halen"],
+"🧹 مسح القرص": ["🧹 Erase the disk", "🧹 Effacer le disque", "🧹 Diski sil", "🧹 Schijf wissen"],
+"مسح القرص": ["Erase the disk", "Effacer le disque", "Diski sil", "Schijf wissen"],
+"➕ استعماله: قرص منفصل، أو في مصفوفة، أو للنسخ الاحتياطي": ["➕ Use it: separate disk, in an array, or for backup", "➕ L'utiliser : disque séparé, en grappe ou pour la sauvegarde", "➕ Kullan: ayrı disk, dizide veya yedekleme için", "➕ Gebruiken: aparte schijf, in een array of voor back-up"],
+"الحالة العامة": ["Overall health", "État général", "Genel durum", "Algemene status"],
+"ساعات التشغيل": ["Power-on hours", "Heures de fonctionnement", "Çalışma saatleri", "Bedrijfsuren"],
+"مرات التشغيل": ["Power cycles", "Démarrages", "Açılma sayısı", "Aantal keer aangezet"],
+"آخر فحص ذاتي": ["Last self-test", "Dernier auto-test", "Son öz test", "Laatste zelftest"],
+"كل القيم (للخبراء)": ["All values (for experts)", "Toutes les valeurs (experts)", "Tüm değerler (uzmanlar için)", "Alle waarden (voor experts)"],
+"إغلاق": ["Close", "Fermer", "Kapat", "Sluiten"]
 };
