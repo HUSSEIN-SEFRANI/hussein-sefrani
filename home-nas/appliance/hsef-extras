@@ -29,6 +29,7 @@
     hsef-extras disk-run OP DEV [DEV|NAME]   run homenas-disk OP in the background (add, backup-disk, mirror, replace,
                                          join-mirror, join-stripe: البند 94، دمج قرص داخلي جديد مع قرص النظام)
     hsef-extras disk-status              progress of disk-run as JSON
+    hsef-extras disk-smart NAME          البند 103: SMART details of one disk (smartctl -a) as JSON
 """
 import json
 import os
@@ -3601,7 +3602,8 @@ def _write_device_cache(data: dict):
 DISK_OP = Path("/var/lib/homenas/disk-op.json")
 DISK_LOG = Path("/var/lib/homenas/disk-op.log")
 DISK_OPS = {"add": 2, "backup-disk": 1, "mirror": 2, "replace": 1,   # العملية ← عدد الوسائط بعد الاسم
-            "join-mirror": 1, "join-stripe": 1}   # البند 94
+            "join-mirror": 1, "join-stripe": 1,   # البند 94
+            "detach": 1, "wipe": 1}   # البند 103
 HSEF_LABELS = ("HOMENAS", "HSEF")   # ملصقات أقسامنا (HOMENAS-DATA/BKP، hsef-root، hsef-diskN): ليس قرصاً جديداً
 
 
@@ -3743,6 +3745,48 @@ def disk_run(op: str, args: list[str]):
     state["pid"] = p.pid
     DISK_OP.write_text(json.dumps(state))
     print(json.dumps(state))
+
+
+def disk_smart(name: str):
+    """البند 103: تفاصيل SMART لقرص واحد (للنافذة «حالة القرص»)، بلغة بسيطة في الواجهة."""
+    if not _re.match(r"^[a-zA-Z0-9]+$", name):
+        die("bad disk")
+    if FAKE:
+        j = {"model_name": "WDC WD20EFRX", "serial_number": "WD-FAKE", "firmware_version": "82.00A82",
+             "user_capacity": {"bytes": 2000398934016}, "smart_status": {"passed": True},
+             "temperature": {"current": 34}, "power_on_time": {"hours": 12034}, "power_cycle_count": 410,
+             "rotation_rate": 5400, "ata_smart_attributes": {"table": [
+                 {"id": 5, "name": "Reallocated_Sector_Ct", "value": 200, "worst": 200, "thresh": 140, "raw": {"value": 0}},
+                 {"id": 197, "name": "Current_Pending_Sector", "value": 200, "worst": 200, "thresh": 0, "raw": {"value": 0}},
+                 {"id": 198, "name": "Offline_Uncorrectable", "value": 100, "worst": 253, "thresh": 0, "raw": {"value": 0}},
+                 {"id": 199, "name": "UDMA_CRC_Error_Count", "value": 200, "worst": 200, "thresh": 0, "raw": {"value": 3}}]},
+             "ata_smart_self_test_log": {"standard": {"table": [{"type": {"string": "Short offline"}, "status": {"passed": True, "string": "Completed without error"}, "lifetime_hours": 12000}]}}}
+    else:
+        r = subprocess.run(["smartctl", "-a", "-j", f"/dev/{name}"], capture_output=True, text=True, timeout=60)
+        try:
+            j = json.loads(r.stdout or "{}")
+        except ValueError:
+            j = {}
+    raw = {a.get("id"): (a.get("raw") or {}).get("value") for a in (j.get("ata_smart_attributes") or {}).get("table", [])}
+    nv = j.get("nvme_smart_health_information_log") or {}
+    tests = ((j.get("ata_smart_self_test_log") or {}).get("standard") or {}).get("table") or \
+        (j.get("nvme_self_test_log") or {}).get("table") or []
+    last = tests[0] if tests else None
+    print(json.dumps({
+        "name": name, "available": "smart_status" in j, "model": j.get("model_name"), "serial": j.get("serial_number"),
+        "firmware": j.get("firmware_version"), "size": (j.get("user_capacity") or {}).get("bytes") or j.get("nvme_total_capacity"),
+        "passed": (j.get("smart_status") or {}).get("passed"), "temp": (j.get("temperature") or {}).get("current") or nv.get("temperature"),
+        "hours": (j.get("power_on_time") or {}).get("hours") or nv.get("power_on_hours"),
+        "cycles": j.get("power_cycle_count") or nv.get("power_cycles"), "rpm": j.get("rotation_rate"),
+        "reallocated": raw.get(5), "pending": raw.get(197), "uncorrectable": raw[198] if 198 in raw else nv.get("media_errors"),
+        "crc": raw.get(199), "used_pct": nv.get("percentage_used") if nv else None, "spare_pct": nv.get("available_spare") if nv else None,
+        "last_test": ({"type": (last.get("type") or {}).get("string"), "ok": (last.get("status") or {}).get("passed"),
+                       "text": (last.get("status") or {}).get("string"), "hours": last.get("lifetime_hours")} if last else None),
+        "attrs": [{"id": a.get("id"), "name": a.get("name"), "value": a.get("value"), "worst": a.get("worst"),
+                   "thresh": a.get("thresh"), "raw": (a.get("raw") or {}).get("string") or (a.get("raw") or {}).get("value")}
+                  for a in (j.get("ata_smart_attributes") or {}).get("table", [])][:40],
+        "messages": [m.get("string") for m in (j.get("smartctl") or {}).get("messages", [])][:3],
+    }))
 
 
 def disk_status():
@@ -3984,6 +4028,8 @@ def main():
         disk_info()
     elif len(a) >= 3 and a[0] == "disk-run":
         disk_run(a[1], a[2:])
+    elif len(a) == 2 and a[0] == "disk-smart":
+        disk_smart(a[1])
     elif a == ["disk-status"]:
         disk_status()
     elif a == ["audio-fix"]:

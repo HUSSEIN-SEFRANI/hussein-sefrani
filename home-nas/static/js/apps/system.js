@@ -764,13 +764,14 @@ const CP = {
         <td>${ROLE[x.role] ? `<span class="badge ${ROLE[x.role][1]}">${ROLE[x.role][0]}</span>` : '—'}${x.raid ? ` <span class="muted small" translate="no">${esc(x.raid)}</span>` : ''}</td>
         <td>${HEALTH[x.health] ? `<span class="badge ${HEALTH[x.health][1]}">${HEALTH[x.health][0]}</span>` : '<span class="muted small">—</span>'}</td>
         <td translate="no" dir="ltr">${x.temp != null ? x.temp + '°' : '—'}</td>
-        <td>${x.role === 'new' && d.available ? `<button class="btn sm primary" data-use="${esc(x.name)}">${x.fresh ? 'قرص داخلي جديد: اختر' : 'استعمال القرص'}</button>` : ''}</td></tr>`).join('')}</tbody></table>`
+        <td style="white-space:nowrap">${x.role === 'new' && d.available ? `<button class="btn sm primary" data-use="${esc(x.name)}">${x.fresh ? 'قرص داخلي جديد: اختر' : 'استعمال القرص'}</button> ` : ''}${d.available ? `<button class="btn sm ghost" data-manage="${esc(x.name)}">${icon('sliders')} إدارة</button>` : ''}</td></tr>`).join('')}</tbody></table>`
       : '<p class="muted">لا توجد معلومات عن الأقراص على هذا الجهاز.</p>'}
       ${d.arrays.map((a) => `<div style="margin-top:12px"><div class="ov-row"><b translate="no">RAID ${esc(a.name)} (${esc(a.level)})</b>
         <span class="badge ${a.healthy ? 'ok' : 'err'}">${a.healthy ? 'سليم' : 'متدهور: قرص معطّل'}</span></div>
         ${a.action ? `<div class="ov-row small"><span>${a.action === 'recovery' ? 'إعادة البناء' : 'مزامنة'}</span><span dir="ltr">${a.progress}% · ${esc(a.finish || '')}</span></div>${bar(a.progress)}` : ''}</div>`).join('')}</div>`);
     p.appendChild(dc);
     $$('[data-use]', dc).forEach((b) => (b.onclick = () => useDisk(b.dataset.use)));
+    $$('[data-manage]', dc).forEach((b) => (b.onclick = () => manageDisk(b.dataset.manage)));
     // البند 94: من نافذة «وُجد قرص جديد» في سطح المكتب
     if (window.hsefUseDisk && d.disks.some((k) => k.name === window.hsefUseDisk && k.role === 'new')) { const n = window.hsefUseDisk; window.hsefUseDisk = null; setTimeout(() => useDisk(n), 50); }
     // ---- المساحة
@@ -916,6 +917,75 @@ const CP = {
     api.get('/api/admin/recycle').then(drawRecycle).catch((e) => { $('.rb', rc).textContent = e.message; });
 
     // ---- استعمال قرص جديد
+    // البند 103: «إدارة» قرص موجود: حالته (SMART)، وفصله عن المصفوفة، ومسحه، ثم استعماله من جديد
+    async function runDiskOp(op, dev, title, html) {
+      const body = h(`<div>${html}
+        <div class="tv-grid" style="margin-top:12px"><label>كلمة مرور حسابك<input class="field" type="password" name="pw" autocomplete="current-password"></label>
+          <label>اكتب «${esc(d.confirm_word)}» للتأكيد<input class="field" name="cw" autocomplete="off" inputmode="numeric" dir="ltr" maxlength="6"></label></div></div>`);
+      const ok = await modal({ title, body, wide: true, buttons: [{ label: 'إلغاء', value: null }, { label: title, cls: 'danger', value: true, validate: async () => {
+        const r = await guard(() => api.post('/api/admin/storage/run', { op, devs: [dev], password: $('[name=pw]', body).value, confirm: $('[name=cw]', body).value }));
+        if (r) drawOp(r.op);
+        return !!r;
+      } }] });
+      if (ok) { toast('بدأت العملية', 'ok'); setTimeout(() => { if (sc.isConnected) { sc.innerHTML = ''; CP.storage(sc, go); } }, 4000); }
+    }
+
+    async function manageDisk(dev) {
+      const x = d.disks.find((k) => k.name === dev);
+      const act = x.actions || { detach: {}, wipe: {} };
+      const name = esc(x.model || x.name);
+      const smartBox = h('<div class="card" style="margin:0 0 12px"><h4>🩺 حالة القرص (SMART)</h4><div class="sm-b muted small">جارٍ القراءة… (قد تأخذ ثواني)</div></div>');
+      const row = (k, v, cls = '') => `<div class="ov-row small"><span>${k}</span><b class="${cls}" dir="auto">${v}</b></div>`;
+      const btn = (key, label, cls, show) => !show ? '' : `<div style="margin:8px 0">
+        <button class="btn sm ${cls}" data-a="${key}" ${key === 'use' || (act[key] || {}).ok ? '' : 'disabled'}>${label}</button>
+        ${key !== 'use' && !(act[key] || {}).ok && act[key].why ? `<div class="muted small" style="margin-top:4px">${esc(act[key].why)}</div>` : ''}</div>`;
+      const body = h(`<div>
+        <p>القرص <b translate="no">${name}</b> (<span dir="ltr" translate="no">${fmtSize(x.size || 0)}</span>)
+          ${ROLE[x.role] ? `<span class="badge ${ROLE[x.role][1]}">${ROLE[x.role][0]}</span>` : ''}${x.raid ? ` <span class="muted small" translate="no">${esc(x.raid)}</span>` : ''}</p>
+        <div class="sm-slot"></div>
+        <h4 style="margin:6px 0">ماذا تريد أن تفعل بالقرص؟</h4>
+        ${btn('detach', '⛓️ فصل القرص عن المصفوفة', 'ghost', !!x.raid)}
+        ${btn('wipe', '🧹 مسح القرص', 'danger', x.role !== 'system')}
+        ${btn('use', '➕ استعماله: قرص منفصل، أو في مصفوفة، أو للنسخ الاحتياطي', 'primary', x.role === 'new')}
+        ${x.role === 'new' && degraded ? '<p class="small" style="margin:4px 0">لإعادته إلى المرآة الناقصة: «استعماله» ← «استبدال القرص المعطّل في المرآة».</p>' : ''}
+        ${x.role !== 'new' && !x.raid && x.role !== 'system' ? '<p class="muted small" style="margin:4px 0">لاستعماله بطريقة أخرى (منفصلاً أو في مصفوفة): امسحه أولاً.</p>' : ''}
+        ${x.role === 'system' && !x.raid ? '<p class="muted small" style="margin:4px 0">هذا قرص النظام: لا يُفصل ولا يُمسح. لإضافة حماية له ركّب قرصاً داخلياً جديداً وادمجه معه بـ RAID 1.</p>' : ''}
+      </div>`);
+      $('.sm-slot', body).appendChild(smartBox);
+      api.get(`/api/admin/storage/smart/${encodeURIComponent(dev)}`).then((s) => {
+        const b = $('.sm-b', smartBox); b.classList.remove('muted');
+        if (!s.available) { b.innerHTML = `<p class="muted small">هذا القرص لا يعطي معلومات SMART${s.messages && s.messages.length ? ` (${esc(s.messages[0])})` : ''}. هذا شائع في أقراص USB.</p>`; return; }
+        const yrs = s.hours != null ? ` (≈ ${(s.hours / 8760).toFixed(1)} سنة)` : '';
+        const bad = (s.reallocated || 0) + (s.pending || 0) + (s.uncorrectable || 0);
+        b.innerHTML = row('الحالة العامة', s.passed ? '✅ سليم' : '❌ يوشك على التعطّل: انسخ بياناتك واستبدله', s.passed ? '' : 'err')
+          + (s.temp != null ? row('الحرارة', `${s.temp}°`, s.temp >= 55 ? 'warn' : '') : '')
+          + (s.hours != null ? row('ساعات التشغيل', `${s.hours.toLocaleString('en')}${yrs}`) : '')
+          + (s.cycles != null ? row('مرات التشغيل', s.cycles.toLocaleString('en')) : '')
+          + (s.reallocated != null ? row('قطاعات معطوبة استُبدلت', s.reallocated, s.reallocated ? 'warn' : '') : '')
+          + (s.pending != null ? row('قطاعات مشكوك فيها', s.pending, s.pending ? 'warn' : '') : '')
+          + (s.uncorrectable != null ? row('أخطاء لا تُصحَّح', s.uncorrectable, s.uncorrectable ? 'warn' : '') : '')
+          + (s.crc ? row('أخطاء الكابل (CRC)', `${s.crc}: تحقق من كابل SATA`, 'warn') : '')
+          + (s.used_pct != null ? row('الاستهلاك (SSD)', `${s.used_pct}%`, s.used_pct >= 90 ? 'warn' : '') : '')
+          + (s.spare_pct != null ? row('المساحة الاحتياطية (SSD)', `${s.spare_pct}%`) : '')
+          + (s.last_test ? row('آخر فحص ذاتي', `${s.last_test.ok ? '✅' : '❌'} ${esc(s.last_test.text || '')}`) : '')
+          + `<p class="small" style="margin:8px 0 0">${!s.passed ? '⛔ استبدل هذا القرص في أقرب وقت.' : bad ? '⚠️ فيه علامات تلف: راقبه، وتأكد أن عندك نسخة احتياطية.' : '👍 لا توجد علامات تلف.'}</p>`
+          + `<p class="muted small" style="margin:4px 0 0" translate="no" dir="ltr">${esc([s.model, s.serial, s.firmware].filter(Boolean).join(' · '))}</p>`
+          + (s.attrs && s.attrs.length ? `<details style="margin-top:6px"><summary class="small muted">كل القيم (للخبراء)</summary><table class="tbl small" dir="ltr" translate="no"><thead><tr><th>ID</th><th>Name</th><th>Value</th><th>Worst</th><th>Thresh</th><th>Raw</th></tr></thead><tbody>
+            ${s.attrs.map((a) => `<tr><td>${a.id}</td><td>${esc(a.name || '')}</td><td>${a.value ?? ''}</td><td>${a.worst ?? ''}</td><td>${a.thresh ?? ''}</td><td>${esc(String(a.raw ?? ''))}</td></tr>`).join('')}</tbody></table></details>` : '');
+      }).catch((e) => { $('.sm-b', smartBox).textContent = e.message; });
+      let pick = null;
+      $$('[data-a]', body).forEach((b) => (b.onclick = () => { pick = b.dataset.a; const f = body.closest('.modal'); if (f) $('.modal-f button', f).click(); }));
+      await modal({ title: 'إدارة القرص', body, wide: true, buttons: [{ label: 'إغلاق', value: null }] });
+      if (pick === 'use') return useDisk(dev);
+      if (pick === 'detach') return runDiskOp('detach', dev, 'فصل القرص عن المصفوفة', `<p>سيخرج القرص <b translate="no">${name}</b> من المرآة <span translate="no">${esc(x.raid || '')}</span>.</p>
+        <ul class="small" style="line-height:1.8;padding-inline-start:20px;margin:6px 0">
+          <li>تبقى كل البيانات على القرص الآخر، ويستمر الجهاز بالعمل كالعادة.</li>
+          <li>تظهر المرآة «ناقصة» حتى تعيد هذا القرص إليها أو تضع قرصاً آخر مكانه (بلا حماية من تعطّل القرص الباقي حتى ذلك).</li>
+          <li>بعد الفصل يظهر القرص «جديداً»: أعده إلى المرآة، أو استعمله منفصلاً، أو للنسخ الاحتياطي.</li></ul>`);
+      if (pick === 'wipe') return runDiskOp('wipe', dev, 'مسح القرص', `<div class="alert err small"><div>⛔ سيُمسح <strong>كل ما على</strong> القرص <strong translate="no">${name}</strong> نهائياً، ولا يمكن استرجاعه.</div></div>
+        <p class="small">بعد المسح يظهر القرص «جديداً» تستطيع استعماله: قرصاً منفصلاً، أو في مصفوفة، أو للنسخ الاحتياطي.${x.role === 'backup' ? ' <b>هذا قرص النسخ الاحتياطي:</b> ستُمسح النسخ التي عليه.' : ''}</p>`);
+    }
+
     async function useDisk(dev) {
       const x = d.disks.find((k) => k.name === dev);
       const others = news.filter((k) => k.name !== dev);
