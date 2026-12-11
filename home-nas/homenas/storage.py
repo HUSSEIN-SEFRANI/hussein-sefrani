@@ -247,7 +247,7 @@ def new_disks(info: dict | None = None, arrays: list | None = None, all_: bool =
         if not all_ and k in later:
             continue
         out.append({"name": d["name"], "model": d.get("model") or "", "size": d.get("size") or 0, "serial": d.get("serial") or "",
-                    "key": k, "rota": d.get("rota"), "tran": d.get("tran"), "later": k in later,
+                    "key": k, "rota": d.get("rota"), "tran": d.get("tran"), "later": k in later, "foreign": d.get("foreign"),
                     "plan": join_plan(d, info["system"], arrays)})
     return out
 
@@ -260,9 +260,19 @@ def alerts() -> list[dict]:
         news = new_disks(disk_info(max_age=60))
     except Exception:   # noqa: BLE001
         return []
-    return [{"level": "warn", "title": "وُجد قرص داخلي جديد",
-             "text": f"{d['model'] or d['name']} ({d['size'] / GB:.0f} GB): اختر كيف تستعمله من «التخزين».",
+    return [{"level": "warn", "title": "وُجد قرص مستعمل من جهاز آخر" if d.get("foreign") else "وُجد قرص داخلي جديد",
+             "text": f"{d['model'] or d['name']} ({d['size'] / GB:.0f} GB)"
+                     + (f": عليه بيانات من جهاز آخر ({foreign_text(d['foreign'])}). اختر من «التخزين» هل تعيد استعماله (يُمسح كل ما عليه)."
+                        if d.get("foreign") else ": اختر كيف تستعمله من «التخزين»."),
              "go": "storage", "disk": d["name"]} for d in news]
+
+
+def foreign_text(f: dict | None) -> str:
+    """البند 104: ما وُجد على القرص المستعمل، بلغة بسيطة: «مصفوفة RAID وLVM وntfs»."""
+    if not f:
+        return ""
+    parts = (["مصفوفة RAID"] if "raid" in f.get("kinds", []) else []) + (["LVM"] if "lvm" in f.get("kinds", []) else []) + list(f.get("fstypes") or [])
+    return " و".join(parts) if parts else "أقسام قديمة"
 
 
 def _disks() -> list[dict]:
