@@ -8,7 +8,7 @@
   أو مرآة RAID 1 من قرصين، أو استبدال قرص معطوب في مرآة. كلها تمسح القرص، فتحتاج كلمة مرور المدير وكتابة «مسح».
 - البند 94: قرص داخلي جديد في جهاز مستعمل (نُصِّب بقرص واحد) ← تنبيه ونافذة للمدير، ودمجه مع قرص النظام
   بـ RAID 1 (join-mirror) أو RAID 0 (join-stripe)، مع الحجم الناتج قبل التأكيد. «لاحقاً» يُحفظ بالرقم التسلسلي.
-- البند 104: مجمّعات التخزين (مثل Synology): أقراص جديدة ← مجمّع Basic أو RAID 0/1/5/6/10 في /srv/homenas/disks/<الاسم>،
+- البند 106: مجمّعات التخزين (مثل Synology): أقراص جديدة ← مجمّع Basic أو RAID 0/1/5/6/10 في /srv/homenas/disks/<الاسم>،
   للبيانات فقط (قرص النظام لا يدخل فيها)، ثم مجلدات مشتركة عليه. pools() تعرضها مع حالتها، وpool-delete يحذفها.
 """
 from __future__ import annotations
@@ -35,7 +35,7 @@ CONFIRM_WORD = "123"   # البند 38: أرقام تُكتب بأي لغة (م�
 OP_LABEL = {"add": "قرص منفصل", "backup-disk": "قرص النسخ الاحتياطي", "mirror": "مرآة RAID 1", "replace": "استبدال قرص في المرآة",
             "join-mirror": "دمج مع القرص الحالي: RAID 1 (مرآة)", "join-stripe": "دمج مع القرص الحالي: RAID 0 (جمع المساحة)",
             "detach": "فصل القرص عن المصفوفة", "wipe": "مسح القرص",   # البند 103
-            "pool": "إنشاء مجمّع تخزين", "pool-delete": "حذف مجمّع التخزين"}   # البند 104
+            "pool": "إنشاء مجمّع تخزين", "pool-delete": "حذف مجمّع التخزين"}   # البند 106
 DISKS_MNT = "/srv/homenas/disks/"
 BACKUP_MNT = "/srv/homenas/backup"
 MIB = 1048576
@@ -250,7 +250,7 @@ def new_disks(info: dict | None = None, arrays: list | None = None, all_: bool =
         if not all_ and k in later:
             continue
         out.append({"name": d["name"], "model": d.get("model") or "", "size": d.get("size") or 0, "serial": d.get("serial") or "",
-                    "key": k, "rota": d.get("rota"), "tran": d.get("tran"), "later": k in later,
+                    "key": k, "rota": d.get("rota"), "tran": d.get("tran"), "later": k in later, "foreign": d.get("foreign"),
                     "plan": join_plan(d, info["system"], arrays)})
     return out
 
@@ -263,9 +263,19 @@ def alerts() -> list[dict]:
         news = new_disks(disk_info(max_age=60))
     except Exception:   # noqa: BLE001
         return []
-    return [{"level": "warn", "title": "وُجد قرص داخلي جديد",
-             "text": f"{d['model'] or d['name']} ({d['size'] / GB:.0f} GB): اختر كيف تستعمله من «التخزين».",
+    return [{"level": "warn", "title": "وُجد قرص مستعمل من جهاز آخر" if d.get("foreign") else "وُجد قرص داخلي جديد",
+             "text": f"{d['model'] or d['name']} ({d['size'] / GB:.0f} GB)"
+                     + (f": عليه بيانات من جهاز آخر ({foreign_text(d['foreign'])}). اختر من «التخزين» هل تعيد استعماله (يُمسح كل ما عليه)."
+                        if d.get("foreign") else ": اختر كيف تستعمله من «التخزين»."),
              "go": "storage", "disk": d["name"]} for d in news]
+
+
+def foreign_text(f: dict | None) -> str:
+    """البند 105: ما وُجد على القرص المستعمل، بلغة بسيطة: «مصفوفة RAID وLVM وntfs»."""
+    if not f:
+        return ""
+    parts = (["مصفوفة RAID"] if "raid" in f.get("kinds", []) else []) + (["LVM"] if "lvm" in f.get("kinds", []) else []) + list(f.get("fstypes") or [])
+    return " و".join(parts) if parts else "أقسام قديمة"
 
 
 def _disks() -> list[dict]:
@@ -312,7 +322,7 @@ def disk_actions(d: dict, arrays: list, folders: list[tuple[str, str]]) -> dict:
     mounts = d.get("mounts") or []
     if role == "system":
         w["why"] = "قرص النظام لا يُمسح."
-    elif (d.get("raid") or role == "raid") and any(m.startswith(DISKS_MNT) for m in mounts):   # البند 104
+    elif (d.get("raid") or role == "raid") and any(m.startswith(DISKS_MNT) for m in mounts):   # البند 106
         w["why"] = "القرص في مجمّع تخزين: احذف المجمّع كله من «مجمّعات التخزين» (بعد نقل مجلداته)."
     elif d.get("raid") or role == "raid":
         w["why"] = "القرص في مصفوفة RAID: افصله عن المصفوفة أولاً."
@@ -327,7 +337,7 @@ def disk_actions(d: dict, arrays: list, folders: list[tuple[str, str]]) -> dict:
     return out
 
 
-# ----------------------------------------------------------------------------- البند 104: مجمّعات التخزين
+# ----------------------------------------------------------------------------- البند 106: مجمّعات التخزين
 # min: أقل عدد أقراص، max: أكثر عدد، even: عدد زوجي، lose(n): كم قرصاً يمكن أن يتعطل بلا ضياع، space(n, s): المساحة
 POOL_LEVELS = {
     "basic": {"label": "Basic", "min": 1, "max": 1, "lose": lambda n: 0, "space": lambda n, s: s,
@@ -526,7 +536,7 @@ def api_storage_op():
 @admin_required
 def api_storage_run():
     """عملية على قرص جديد. JSON: {op, devs: [..], name?, password, confirm}
-    البند 104: {op: "pool", level, name, devs: [1..12]} و{op: "pool-delete", name}."""
+    البند 106: {op: "pool", level, name, devs: [1..12]} و{op: "pool-delete", name}."""
     if not available():
         abort(400, "إدارة الأقراص متاحة على جهاز HOME ANAB المثبّت من ملف ISO فقط")
     d = body()
@@ -540,7 +550,7 @@ def api_storage_run():
     devs = [str(x) for x in d.get("devs") or []]
     need = {"add": 1, "backup-disk": 1, "mirror": 2, "replace": 1, "join-mirror": 1, "join-stripe": 1,
             "detach": 1, "wipe": 1, "pool-delete": 0}.get(op)
-    if op == "pool":   # البند 104: العدد حسب الصيغة
+    if op == "pool":   # البند 106: العدد حسب الصيغة
         need = len(devs) if 1 <= len(devs) <= 12 else None
     if need is None or len(devs) != need or len(set(devs)) != need:
         abort(400, "اختر القرص المناسب")

@@ -1378,5 +1378,8 @@ window.I18N_DICT = {
 "مرات التشغيل": ["Power cycles", "Démarrages", "Açılma sayısı", "Aantal keer aangezet"],
 "آخر فحص ذاتي": ["Last self-test", "Dernier auto-test", "Son öz test", "Laatste zelftest"],
 "كل القيم (للخبراء)": ["All values (for experts)", "Toutes les valeurs (experts)", "Tüm değerler (uzmanlar için)", "Alle waarden (voor experts)"],
-"إغلاق": ["Close", "Fermer", "Kapat", "Sluiten"]
+"إغلاق": ["Close", "Fermer", "Kapat", "Sluiten"],
+"قرص مستعمل من جهاز آخر": ["Used disk from another device", "Disque utilisé d'un autre appareil", "Başka cihazdan kullanılmış disk", "Gebruikte schijf van een ander apparaat"],
+"وُجد قرص مستعمل من جهاز آخر": ["A used disk from another device was found", "Disque utilisé d'un autre appareil détecté", "Başka cihazdan kullanılmış disk bulundu", "Gebruikte schijf van een ander apparaat gevonden"],
+"عليه بيانات من جهاز آخر:": ["It has data from another device:", "Il contient des données d'un autre appareil :", "Başka cihazdan veriler içeriyor:", "Er staan gegevens van een ander apparaat op:"]
 };

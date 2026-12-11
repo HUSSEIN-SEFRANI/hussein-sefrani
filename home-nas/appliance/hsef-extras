@@ -28,7 +28,7 @@
     hsef-extras disk-info                all disks with their partitions, mounts and role (system/raid/data/backup/new) as JSON
     hsef-extras disk-run OP DEV [DEV|NAME]   run homenas-disk OP in the background (add, backup-disk, mirror, replace,
                                          join-mirror, join-stripe: البند 94، دمج قرص داخلي جديد مع قرص النظام،
-                                         pool LEVEL NAME DEV..., pool-delete NAME: البند 104، مجمّعات التخزين)
+                                         pool LEVEL NAME DEV..., pool-delete NAME: البند 106، مجمّعات التخزين)
     hsef-extras disk-status              progress of disk-run as JSON
     hsef-extras disk-smart NAME          البند 103: SMART details of one disk (smartctl -a) as JSON
 """
@@ -3605,7 +3605,7 @@ DISK_LOG = Path("/var/lib/homenas/disk-op.log")
 DISK_OPS = {"add": 2, "backup-disk": 1, "mirror": 2, "replace": 1,   # العملية ← عدد الوسائط بعد الاسم
             "join-mirror": 1, "join-stripe": 1,   # البند 94
             "detach": 1, "wipe": 1,   # البند 103
-            "pool": None, "pool-delete": 1}   # البند 104: pool = الصيغة والاسم ثم 1–12 قرصاً
+            "pool": None, "pool-delete": 1}   # البند 106: pool = الصيغة والاسم ثم 1–12 قرصاً
 POOL_LEVELS = ("basic", "raid0", "raid1", "raid5", "raid6", "raid10")
 HSEF_LABELS = ("HOMENAS", "HSEF")   # ملصقات أقسامنا (HOMENAS-DATA/BKP، hsef-root، hsef-diskN): ليس قرصاً جديداً
 
@@ -3624,7 +3624,7 @@ def disk_info():
     if FAKE and os.environ.get("HSEF_DISK_FAKE"):   # البند 94 (للاختبار): ملف JSON بالأقراص والنظام
         print(Path(os.environ["HSEF_DISK_FAKE"]).read_text())
         return
-    if FAKE:
+    if FAKE and not os.environ.get("HSEF_LSBLK_JSON"):
         print(json.dumps({"disks": [
             {"name": "sda", "size": 500107862016, "model": "Samsung SSD 870", "tran": "sata", "rota": False, "role": "system", "mounts": ["/"], "fstypes": ["ext4"]},
             {"name": "sdb", "size": 2000398934016, "model": "WDC WD20EFRX", "tran": "sata", "rota": True, "role": "raid", "mounts": [], "fstypes": ["linux_raid_member"], "raid": "md0"},
@@ -3634,38 +3634,125 @@ def disk_info():
         return
     sysd = _system_disks()
     fstab = _fstab_ids()
-    out = subprocess.run(["lsblk", "-J", "-b", "-o", "NAME,SIZE,MODEL,SERIAL,TYPE,TRAN,ROTA,RM,FSTYPE,MOUNTPOINT,LABEL,UUID,PARTUUID"],
-                         capture_output=True, text=True, timeout=15).stdout
+    if FAKE and os.environ.get("HSEF_LSBLK_JSON"):   # البند 105 (للاختبار): شجرة lsblk مزيّفة
+        out = Path(os.environ["HSEF_LSBLK_JSON"]).read_text()
+        sysd = set(filter(None, os.environ.get("HSEF_SYS_DISKS", "").split(",")))
+    else:
+        out = subprocess.run(["lsblk", "-J", "-b", "-o", "NAME,SIZE,MODEL,SERIAL,TYPE,TRAN,ROTA,RM,FSTYPE,MOUNTPOINT,LABEL,UUID,PARTUUID"],
+                             capture_output=True, text=True, timeout=15).stdout
+    conf = mdadm_conf_uuids()
     disks = []
     for d in json.loads(out or "{}").get("blockdevices", []):
         if d.get("type") != "disk" or d["name"].startswith(("zram", "loop", "sr", "fd", "mmcblk0boot")):
             continue
         mounts, fstypes, raid, labels, ids = [], [], None, [], []
+        members, lvm = [], False   # البند 105: أعضاء md على هذا القرص (القسم، المصفوفة)، وLVM
 
         def walk(n):
-            nonlocal raid
+            nonlocal raid, lvm
             ids.extend(x for x in (n.get("uuid"), n.get("partuuid")) if x)
+            if n.get("fstype") == "linux_raid_member":
+                md = next((c["name"] for c in n.get("children") or [] if _is_md(c)), None)
+                members.append((n["name"], md))
+            if n.get("type") == "lvm" or n.get("fstype") == "LVM2_member":
+                lvm = True
             if n.get("mountpoint"):
                 mounts.append(n["mountpoint"])
             if n.get("fstype"):
                 fstypes.append(n["fstype"])
             if n.get("label"):
                 labels.append(n["label"])
-            if str(n.get("type", "")).startswith("raid"):
+            if _is_md(n):
                 raid = n["name"]
             for c in n.get("children") or []:
                 walk(c)
         walk(d)
-        role = ("system" if d["name"] in sysd else "raid" if raid or "linux_raid_member" in fstypes
+        ours = any(str(x).upper().startswith(HSEF_LABELS) for x in labels)
+        in_fs = any(i.lower() in fstab for i in ids)
+        foreign = foreign_info(d["name"], sysd, mounts, ours, in_fs, members, lvm, fstypes, md_slave_disks, md_member_uuid, conf)
+        if foreign:   # البند 105: مصفوفات/LVM من جهاز آخر ← قرص «جديد» يُسأل عنه، لا «مرآة RAID»
+            raid = None
+        role = ("system" if d["name"] in sysd else "new" if foreign else "raid" if raid or "linux_raid_member" in fstypes
                 else "backup" if "HOMENAS-BKP" in labels or "/srv/homenas/backup" in mounts
                 else "data" if mounts else "new")
         internal = d.get("tran") not in ("usb", "ieee1394", "mmc") and not _truthy(d.get("rm"))
         disks.append({"name": d["name"], "size": d.get("size"), "model": (d.get("model") or "").strip(), "tran": d.get("tran"),
                       "rota": _truthy(d.get("rota")), "role": role, "mounts": mounts, "fstypes": sorted(set(fstypes)), "raid": raid,
                       "serial": (d.get("serial") or "").strip(), "internal": internal, "labels": labels,
-                      "ours": any(str(x).upper().startswith(HSEF_LABELS) for x in labels),
-                      "in_fstab": any(i.lower() in fstab for i in ids)})
+                      "ours": ours, "in_fstab": in_fs, "foreign": foreign})
     print(json.dumps({"disks": disks, "system": _system_layout()}))
+
+
+# ----------------------------------------------------------------------------- البند 105: قرص مستعمل من جهاز آخر
+SYS_BLOCK = Path(os.environ.get("HSEF_SYS_BLOCK") or "/sys/block")
+MDADM_CONF = Path(os.environ.get("HSEF_MDADM_CONF") or "/etc/mdadm/mdadm.conf")
+
+
+def _is_md(n) -> bool:
+    t = str(n.get("type") or "")
+    return t.startswith("raid") or t == "md"   # md = مصفوفة غير نشطة (S)
+
+
+def _norm_uuid(u) -> str:
+    return _re.sub(r"[^0-9a-f]", "", str(u or "").lower())
+
+
+def mdadm_conf_uuids(text: str | None = None) -> set:
+    """UUID مصفوفات هذا الجهاز (mdadm.conf): مصفوفة منها ليست «غريبة» أبداً."""
+    if text is None:
+        try:
+            text = MDADM_CONF.read_text()
+        except OSError:
+            text = ""
+    return {_norm_uuid(u) for u in _re.findall(r"UUID=([0-9A-Fa-f:.-]+)", text)}
+
+
+def md_slave_disks(md: str):
+    """الأقراص التي تحمل أعضاء المصفوفة (من /sys/block/<md>/slaves)، أو None إن لم تُعرف."""
+    d = SYS_BLOCK / md / "slaves"
+    if not d.is_dir():
+        return None
+    out = set()
+    for sl in d.iterdir():
+        parent = sl.resolve().parent.name
+        out.add(sl.name if parent == "block" else parent)
+    return out or None
+
+
+def md_member_uuid(part: str):
+    """MD_UUID من توقيع العضو نفسه (mdadm --examine --export)، أو None."""
+    if FAKE:
+        try:
+            return json.loads(os.environ.get("HSEF_MD_UUIDS") or "{}").get(part)
+        except ValueError:
+            return None
+    try:
+        r = subprocess.run(["mdadm", "--examine", "--export", f"/dev/{part}"], capture_output=True, text=True, timeout=10)
+    except Exception:   # noqa: BLE001
+        return None
+    m = _re.search(r"^MD_UUID=(\S+)", r.stdout, _re.M)
+    return m.group(1) if m else None
+
+
+def foreign_info(name, sysd, mounts, ours, in_fstab, members, lvm, fstypes, slaves_of, uuid_of, conf):
+    """هل على القرص مصفوفة RAID أو LVM من جهاز آخر يمكن مسحها بأمان؟ كل الشروط معاً، وعند أي شك ← None (يبقى «raid»):
+    ليس قرص النظام، لا تركيب ولا swap، ليس من أقسامنا ولا في fstab، كل أعضاء كل مصفوفة على هذا القرص وحده،
+    ولا UUID مصفوفة في mdadm.conf."""
+    if name in sysd or mounts or ours or in_fstab or not (members or lvm):
+        return None
+    arrays = set()
+    for part, md in members:
+        u = uuid_of(part)
+        if not u or _norm_uuid(u) in conf:
+            return None
+        if md:
+            sl = slaves_of(md)
+            if not sl or sl - {name}:
+                return None
+            arrays.add(md)
+    kinds = (["raid"] if members else []) + (["lvm"] if lvm else [])
+    other = sorted({f for f in fstypes if f not in ("linux_raid_member", "LVM2_member", "swap")})
+    return {"kinds": kinds, "arrays": sorted(arrays), "fstypes": other}
 
 
 def _truthy(v) -> bool:
@@ -3715,7 +3802,7 @@ def disk_run(op: str, args: list[str]):
     """يشغّل homenas-disk في الخلفية (قد يأخذ ساعات مع نسخ البيانات) ويكتب التقدّم في disk-op.json/log."""
     if op not in DISK_OPS or (DISK_OPS[op] is not None and len(args) != DISK_OPS[op]):
         die("bad disk operation")
-    if op == "pool":   # البند 104
+    if op == "pool":   # البند 106
         if not (3 <= len(args) <= 14) or args[0] not in POOL_LEVELS or not _re.match(r"^[A-Za-z0-9_-]{1,16}$", args[1]):
             die("bad pool")
         devs = args[2:]

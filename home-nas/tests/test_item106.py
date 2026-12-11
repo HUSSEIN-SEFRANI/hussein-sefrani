@@ -1,4 +1,4 @@
-"""البند 104: مجمّعات التخزين مثل Synology (المرحلة 1): أقراص جديدة ← Basic أو RAID 0/1/5/6/10 في /srv/homenas/disks/<الاسم>،
+"""البند 106: مجمّعات التخزين مثل Synology (المرحلة 1): أقراص جديدة ← Basic أو RAID 0/1/5/6/10 في /srv/homenas/disks/<الاسم>،
 للبيانات فقط (قرص النظام لا يدخل)، مع حالتها وحذفها وإصلاحها. homenas-disk pool/pool-delete تُجرَّب بأوامر مزيّفة."""
 import json, os, shutil, subprocess, sys, tempfile
 from pathlib import Path
@@ -243,7 +243,7 @@ else:
     res.append(ok(True, "(لا يوجد Playwright هنا: فُحصت الواجهة نصاً فقط)"))
 
 js = (APP / "static/js/apps/system.js").read_text(encoding="utf-8")
-res.append(ok(all(k in js for k in ("مجمّعات التخزين", "createPool", "deletePool", "repairPool", "poolPlan", "'pool-delete'", "pl-danger", "data-x=\"pool\"")),
+res.append(ok(all(k in js for k in ("مجمّعات التخزين", "createPool", "deletePool", "repairPool", "poolPlan", "'pool-delete'", "pl-danger", "pl-foreign", "data-x=\"pool\"")),
               "الواجهة: «مجمّعات التخزين»: إنشاء (الأقراص، الصيغة، الاسم)، والحذف، والإصلاح، وتحذير RAID 0"))
 dd = (APP / "static/js/i18n-dict.js").read_text(encoding="utf-8")
 res.append(ok(all(f'"{k}"' in dd for k in ("مجمّعات التخزين", "إنشاء مجمّع تخزين", "حذف المجمّع", "إصلاح المجمّع")), "الترجمات"))

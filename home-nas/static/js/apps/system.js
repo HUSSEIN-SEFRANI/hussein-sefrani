@@ -411,6 +411,13 @@ function iosify(body, key) {
   run();
 }
 
+// البند 105: ما وُجد على القرص المستعمل من جهاز آخر
+function foreignText(f) {
+  if (!f) return '';
+  const parts = [...((f.kinds || []).includes('raid') ? ['مصفوفة RAID'] : []), ...((f.kinds || []).includes('lvm') ? ['LVM'] : []), ...(f.fstypes || [])];
+  return parts.length ? parts.join(' و') : 'أقسام قديمة';
+}
+
 function section(sc, title, desc, actions = '') {
   const el = h(`<div><div class="section-h"><h2>${esc(title)}</h2>${actions}</div>${desc ? `<p class="section-p">${desc}</p>` : ''}<div class="pad" style="padding-top:0"></div></div>`);
   sc.appendChild(el); return $('.pad', el);
@@ -754,7 +761,7 @@ const CP = {
       if (run) poll = setTimeout(async () => { if (!sc.isConnected) return; const r = await api.get('/api/admin/storage/op').catch(() => null); if (r) drawOp(r.op); }, 5000);
     };
     drawOp(d.op);
-    // ---- البند 104: مجمّعات التخزين (قرص النظام للنظام، والمجمّعات للبيانات)
+    // ---- البند 106: مجمّعات التخزين (قرص النظام للنظام، والمجمّعات للبيانات)
     const news = d.disks.filter((x) => x.role === 'new');
     const POOL_ST = { ok: ['سليم', 'ok'], building: ['يُبنى الآن', 'warn'], degraded: ['ناقص: قرص معطّل', 'err'], warn: ['قرص فيه علامات تلف', 'warn'] };
     const nDisks = (n) => (n === 1 ? 'قرص واحد' : n === 2 ? 'قرصين' : `${n} أقراص`);
@@ -786,7 +793,7 @@ const CP = {
       ${d.disks.length ? `<table class="tbl"><thead><tr><th>القرص</th><th>الحجم</th><th>الدور</th><th>الصحة</th><th>الحرارة</th><th></th></tr></thead><tbody>
       ${d.disks.map((x) => `<tr><td><b translate="no">${esc(x.model || x.name)}</b><div class="muted small" translate="no">${esc(x.name)} · ${x.tran === 'usb' ? 'USB' : x.tran === 'nvme' ? 'NVMe' : x.rota ? 'HDD' : 'SSD'}</div></td>
         <td translate="no" dir="ltr">${x.size ? fmtSize(x.size) : '—'}</td>
-        <td>${ROLE[x.role] ? `<span class="badge ${ROLE[x.role][1]}">${ROLE[x.role][0]}</span>` : '—'}${x.raid ? ` <span class="muted small" translate="no">${esc(x.raid)}</span>` : ''}</td>
+        <td>${x.foreign ? '<span class="badge warn">قرص مستعمل من جهاز آخر</span>' : ROLE[x.role] ? `<span class="badge ${ROLE[x.role][1]}">${ROLE[x.role][0]}</span>` : '—'}${x.raid ? ` <span class="muted small" translate="no">${esc(x.raid)}</span>` : ''}</td>
         <td>${HEALTH[x.health] ? `<span class="badge ${HEALTH[x.health][1]}">${HEALTH[x.health][0]}</span>` : '<span class="muted small">—</span>'}</td>
         <td translate="no" dir="ltr">${x.temp != null ? x.temp + '°' : '—'}</td>
         <td style="white-space:nowrap">${x.role === 'new' && d.available ? `<button class="btn sm primary" data-use="${esc(x.name)}">${x.fresh ? 'قرص داخلي جديد: اختر' : 'استعمال القرص'}</button> ` : ''}${d.available ? `<button class="btn sm ghost" data-manage="${esc(x.name)}">${icon('sliders')} إدارة</button>` : ''}</td></tr>`).join('')}</tbody></table>`
@@ -955,7 +962,7 @@ const CP = {
       if (ok) { toast('بدأت العملية', 'ok'); setTimeout(() => { if (sc.isConnected) { sc.innerHTML = ''; CP.storage(sc, go); } }, 4000); }
     }
 
-    // البند 104: إنشاء مجمّع من الأقراص الجديدة، وحذفه، وإصلاحه
+    // البند 106: إنشاء مجمّع من الأقراص الجديدة، وحذفه، وإصلاحه
     function poolPlan(level, sel) {   // مثل storage.pool_plan في السيرفر (للعرض فقط؛ السيرفر يفحص من جديد)
       const L = (d.pool_levels || []).find((x) => x.id === level); const n = sel.length;
       if (!L) return { ok: false, why: '' };
@@ -974,7 +981,8 @@ const CP = {
       const body = h(`<div>
         <h4 style="margin:0 0 6px">١. اختر الأقراص</h4>
         <div class="pl-disks">${news.map((k) => `<label class="check"><input type="checkbox" name="dk" value="${esc(k.name)}" ${k.name === first || news.length === 1 ? 'checked' : ''}>
-          <b translate="no">${esc(k.model || k.name)}</b> <span class="muted small" dir="ltr" translate="no">${fmtSize(k.size || 0)} · ${k.tran === 'usb' ? 'USB' : k.tran === 'nvme' ? 'NVMe' : k.rota ? 'HDD' : 'SSD'}</span></label>`).join('')}</div>
+          <b translate="no">${esc(k.model || k.name)}</b> <span class="muted small" dir="ltr" translate="no">${fmtSize(k.size || 0)} · ${k.tran === 'usb' ? 'USB' : k.tran === 'nvme' ? 'NVMe' : k.rota ? 'HDD' : 'SSD'}</span></label>
+          ${k.foreign ? `<div class="small pl-foreign" style="color:var(--err);margin:0 26px 6px">⛔ عليه بيانات من جهاز آخر (${esc(foreignText(k.foreign))}): تُمسح نهائياً إن اخترته.</div>` : ''}`).join('')}</div>
         <p class="muted small" style="margin:4px 0 10px">الأقراص الجديدة فقط. قرص النظام لا يدخل في المجمّع.</p>
         <h4 style="margin:0 0 6px">٢. اختر الصيغة</h4>
         <div class="pl-levels">${(d.pool_levels || []).map((L) => `<div class="nd-opt"><label class="check"><input type="radio" name="lv" value="${L.id}"> <b translate="no">${esc(L.label)}</b> <span class="badge pl-res" data-r="${L.id}" dir="ltr" translate="no" style="display:none"></span></label>
@@ -1116,6 +1124,7 @@ const CP = {
           ${sys.disk_size ? `<br>القرص الحالي: <span dir="ltr" translate="no">${fmtSize(sys.disk_size)}</span>، المستعمل الآن: <span dir="ltr" translate="no">${fmtSize(sys.used || 0)}</span>.` : ''}</div></div>` : '';
       const body = h(`<div>
         <p>القرص <b translate="no">${esc(x.model || x.name)}</b> (<span dir="ltr" translate="no">${fmtSize(x.size || 0)}</span>). اختر كيف تستعمله:</p>
+        ${x.foreign ? `<div class="alert err small"><div>⛔ <strong>عليه بيانات من جهاز آخر:</strong> ${esc(foreignText(x.foreign))}. أي خيار هنا <strong>يمسح كل ما عليه نهائياً</strong>. إن كانت عليه ملفات تحتاجها فانسخها أولاً.</div></div>` : ''}
         <p class="small" style="margin:-4px 0 10px">📦 أو اجعله في <a href="#" data-x="pool">مجمّع تخزين</a> (Basic، أو RAID 1/5/6/10 مع أقراص جديدة أخرى).</p>
         <div class="nd-opt"><label class="check"><input type="radio" name="op" value="add" checked> <b>قرص منفصل</b> ${x.size ? `<span class="badge" dir="ltr" translate="no">${fmtSize(x.size)}</span>` : ''}</label>
           <p class="small" style="margin:2px 26px 6px">مساحة إضافية تظهر كمجلد يمكن مشاركته. إن تعطّل لا يضيع إلا ما عليه.</p></div>
@@ -1142,7 +1151,7 @@ const CP = {
       // «افتح النسخ الاحتياطي»: يغلق النافذة (زر «إلغاء») ثم يفتح القسم
       if (bk) bk.onclick = (e) => { e.preventDefault(); const f = body.closest('.modal'); if (f) $('.modal-f button', f).click(); go('backup'); };
       $('[data-x=pool]', body).onclick = (e) => { e.preventDefault(); const f = body.closest('.modal'); if (f) $('.modal-f button', f).click(); setTimeout(() => createPool(dev), 50); };
-      const ok = await modal({ title: x.fresh ? 'وُجد قرص داخلي جديد' : 'استعمال قرص جديد', body, wide: true, buttons: [{ label: 'إلغاء', value: null }, { label: 'ابدأ', cls: 'danger', value: true, validate: async () => {
+      const ok = await modal({ title: x.foreign ? 'وُجد قرص مستعمل من جهاز آخر' : x.fresh ? 'وُجد قرص داخلي جديد' : 'استعمال قرص جديد', body, wide: true, buttons: [{ label: 'إلغاء', value: null }, { label: 'ابدأ', cls: 'danger', value: true, validate: async () => {
         const op = $('[name=op]:checked', body).value;
         const devs = op === 'mirror' ? [dev, $('[name=second]', body).value] : [dev];
         const cw = $('[name=cw]', body).value.replace(/\s/g, '').replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g, (c) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
