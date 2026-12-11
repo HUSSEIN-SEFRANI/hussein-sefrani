@@ -31,6 +31,12 @@
 #    البند 94 — دمج قرص داخلي جديد مع قرص النظام (جهاز نُصِّب بقرص واحد):
 #    sudo homenas-disk join-mirror /dev/sdX
 #        RAID 1: the system + data on both disks (same space, safe if one dies).
+#    البند 103 — إدارة قرص موجود:
+#    sudo homenas-disk detach /dev/sdX
+#        Take /dev/sdX out of its RAID 1 mirror(s) (the mirror keeps working on the other disk).
+#        Then the disk can be added back ("replace") or erased and used as a separate disk.
+#    sudo homenas-disk wipe /dev/sdX
+#        ERASE /dev/sdX (not the system, not a RAID member, not the main data) so it shows as new.
 #    sudo homenas-disk join-stripe /dev/sdX
 #        RAID 0: the space of both disks together (if ONE disk dies, EVERYTHING is lost).
 #        Both: ERASE /dev/sdX, copy the running system onto a RAID on it, make it bootable,
@@ -349,6 +355,98 @@ join_finish() {
     echo "Done."
 }
 
+# ============================================================ البند 103: فصل قرص عن المصفوفة، ومسح قرص
+raid_parts() {   # أقسام القرص (أو القرص نفسه) الأعضاء في مصفوفة: "القسم المصفوفة" في كل سطر
+    local dev=$1 p md
+    for p in $(lsblk -lnpo NAME "$dev"); do
+        md=$(lsblk -lnpo NAME,TYPE "$p" | awk '$2 ~ /^raid/{print $1; exit}')
+        [ -n "$md" ] && echo "$p $md"
+    done
+    return 0
+}
+
+detach_disk() {
+    local dev=$1 line p md info level active other odisk oesp efisrc uuid n=0
+    is_blk "$dev" || die "$dev is not a disk"
+    [ "$(lsblk -dno TYPE "$dev")" = disk ] || die "$dev is a partition; give the whole disk"
+    while read -r p md; do
+        [ -n "$p" ] || continue
+        n=$((n + 1))
+        info=$(mdadm --detail "$md")
+        level=$(echo "$info" | awk -F': *' '/Raid Level/{print $2; exit}' | tr -d ' ')
+        [ "$level" = raid1 ] || die "$md is $level: taking a disk out would destroy it (only RAID 1 mirrors)"
+        echo "$info" | grep -qiE 'State :.*(degraded|recovering|resyncing|reshaping)' && die "$md is not healthy or is still synchronising; wait until it is clean"
+        active=$(echo "$info" | awk -F': *' '/Active Devices/{print $2+0; exit}')
+        [ "${active:-0}" -ge 2 ] || die "$md has only one working disk"
+        other=$(echo "$info" | awk '/active sync/{print $NF}' | grep -v "^$p$" | head -n1)
+        [ -n "$other" ] && odisk=/dev/$(lsblk -dno PKNAME "$other")
+    done < <(raid_parts "$dev")
+    [ "$n" -gt 0 ] || die "$dev is not part of a RAID array"
+    echo "Taking $dev out of the mirror. The other disk (${odisk:-?}) keeps everything."
+    # قسم EFI المركّب من هذا القرص ← ننقله إلى القرص الآخر قبل الفصل
+    efisrc=$(findmnt -no SOURCE /boot/efi 2>/dev/null || true)
+    if [ -n "$efisrc" ] && [ "/dev/$(lsblk -dno PKNAME "$efisrc")" = "$dev" ]; then
+        [ -n "${odisk:-}" ] || die "cannot find the other disk of the mirror"
+        oesp=$(lsblk -lnpo NAME,PARTTYPE "$odisk" | awk -v g="$ESP_GUID" 'tolower($2)==g{print $1; exit}')
+        [ -n "$oesp" ] || die "the other disk has no EFI partition: $dev holds the boot files"
+        echo "Moving the boot files (EFI) to $oesp"
+        mkdir -p /mnt/hsef-efi2 && mount "$oesp" /mnt/hsef-efi2
+        cp -a /boot/efi/. /mnt/hsef-efi2/ && umount /mnt/hsef-efi2
+        uuid=$(blkid -s UUID -o value "$oesp")
+        umount /boot/efi
+        awk -v e="UUID=$uuid" '$2=="/boot/efi"{$1=e} {print}' "$FSTAB" > "$FSTAB.hsef" && cat "$FSTAB.hsef" > "$FSTAB" && rm -f "$FSTAB.hsef"
+        systemctl daemon-reload 2>/dev/null || true
+        mount /boot/efi
+    fi
+    while read -r p md; do
+        [ -n "$p" ] || continue
+        echo "Removing $p from $md"
+        mdadm --manage "$md" --fail "$p"
+        mdadm --manage "$md" --remove "$p"
+        mdadm --zero-superblock "$p" || true
+    done < <(raid_parts "$dev")
+    if [ ! -d /sys/firmware/efi ] && [ -n "${odisk:-}" ]; then
+        grub-install --target=i386-pc "$odisk" >/dev/null 2>&1 || echo "warning: grub-install on $odisk failed"
+    fi
+    update-initramfs -u >/dev/null 2>&1 || true
+    echo
+    echo "Done. $dev is out of the mirror; the mirror works on ${odisk:-the other disk} alone (degraded)."
+    echo "Next: add it back (Storage > the disk > Replace), or erase it and use it as a separate disk."
+}
+
+wipe_disk() {
+    local dev=$1 p mp uuids="" mps="" u
+    is_blk "$dev" || die "$dev is not a disk"
+    [ "$(lsblk -dno TYPE "$dev")" = disk ] || die "$dev is a partition; give the whole disk"
+    system_disks | grep -qx "$(basename "$dev")" && die "$dev holds the operating system"
+    [ -z "$(raid_parts "$dev")" ] || die "$dev is in a RAID array: take it out of the array first (detach)"
+    for p in $(lsblk -lnpo NAME "$dev"); do
+        u=$(blkid -s UUID -o value "$p" 2>/dev/null || true); [ -n "$u" ] && uuids="$uuids $u"
+    done
+    # أين يُركَّب؟ (الآن، أو في fstab: قرص النسخ الاحتياطي يُركَّب عند الحاجة فقط)
+    mps=$(lsblk -lno MOUNTPOINT "$dev" | grep . || true)
+    for u in $uuids; do mps="$mps $(awk -v u="UUID=$u" '$1==u{print $2}' "$FSTAB")"; done
+    for mp in $mps; do
+        [ "$mp" = "$DATA" ] && die "$dev holds the HOME ANAB data ($DATA)"
+        case "$mp" in /srv/homenas/disks/*|"$BACKUP_MNT") ;; *) die "$dev is used at $mp" ;; esac
+    done
+    confirm_erase "$dev"
+    for mp in $(echo "$mps" | tr ' ' '\n' | sort -u); do
+        systemctl stop "$(systemd-escape -p --suffix=automount "$mp")" 2>/dev/null || true
+        umount "$mp" 2>/dev/null || true
+    done
+    for u in $uuids; do sed -i "/^UUID=$u[[:space:]]/d" "$FSTAB"; done
+    systemctl daemon-reload 2>/dev/null || true
+    for p in $(lsblk -lnpo NAME "$dev" | tail -n +2); do wipefs -aq "$p" 2>/dev/null || true; done
+    wipefs -aq "$dev"
+    sgdisk --zap-all "$dev" >/dev/null 2>&1 || true
+    partprobe "$dev" 2>/dev/null || true; udevadm settle 2>/dev/null || true
+    for mp in $(echo "$mps" | tr ' ' '\n' | sort -u); do
+        case "$mp" in /srv/homenas/disks/*) rmdir "$mp" 2>/dev/null || true ;; esac
+    done
+    echo "Done. $dev is empty and can be used again (Storage > Use the disk)."
+}
+
 case "${1:-}" in
 list)
     echo "System disk(s): $(system_disks | sed 's#^#/dev/#' | tr '\n' ' ')"
@@ -464,6 +562,14 @@ join-mirror|join-stripe)
     ;;
 join-finish)
     join_finish
+    ;;
+detach)
+    dev=${2:-}; [ -n "$dev" ] || die "usage: homenas-disk detach /dev/sdX"
+    detach_disk "$dev"
+    ;;
+wipe)
+    dev=${2:-}; [ -n "$dev" ] || die "usage: homenas-disk wipe /dev/sdX"
+    wipe_disk "$dev"
     ;;
 *)
     sed -n '3,40p' "$0" | sed 's/^# \{0,1\}//'
