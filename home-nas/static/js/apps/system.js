@@ -1529,7 +1529,7 @@ const CP = {
     $('.bk-state', card).innerHTML = status.running ? '<span class="badge accent">يعمل الآن…</span>'
       : st.canceled && !st.enabled ? '<span class="badge">ملغى</span> لا نسخ تلقائي ولا تنبيهات. لتفعيله من جديد اختر «كل يوم» (أو أسبوع/شهر) في الخطوة ٢ ثم «حفظ».'
       : !st.target ? '<span class="badge">لم يُختر القرص بعد</span>'
-      : !tg.connected ? '<span class="badge">القرص غير موصول الآن</span> صِله بالجهاز لينسخ (لا تنبيه حتى توصله).'
+      : !tg.connected ? '<span class="badge">القرص غير موصول الآن</span> صِله بالجهاز لينسخ (لا تنبيه حتى توصله). لا تنوي توصيله؟ اضغط «إلغاء النسخ الاحتياطي» أدناه.'
       : last && !last.ok ? `<span class="badge err">فشل آخر نسخ</span> <bdi>${esc(fmtDateTime(last.finished))}</bdi>: ${esc(last.error || last.summary || '')}${st.last_success ? `<br><span class="muted small">آخر نسخة ناجحة: <bdi>${esc(fmtDateTime(st.last_success))}</bdi></span>` : ''}`
       : st.last_success ? `<span class="badge ok">سليم</span> آخر نسخة: <bdi>${esc(fmtDateTime(st.last_success))}</bdi>${last && last.summary ? ` <span class="muted small">(${esc(last.summary)})</span>` : ''}`
       : '<span class="badge warn">لم يُنسخ بعد</span>';
@@ -1539,12 +1539,29 @@ const CP = {
     p.appendChild(card);
     // ١. الأقراص الموصولة: الحالي عليه علامة ومساحته المتاحة
     const dests = $('.bk-dests', card);
+    // البند 95/104: الإلغاء من الخطوة ٣ ومن صندوق «غير موصول» في الخطوة ١، وإزالة اختيار قرص غير موصول
+    const askCancel = async () => {
+      if (!await confirmBox('إلغاء النسخ الاحتياطي؟ يتوقف النسخ التلقائي ولا تظهر أي تنبيهات عنه. النسخ الموجودة على القرص تبقى ويمكنك الاسترجاع منها، وتستطيع تفعيله من جديد في أي وقت.', { ok: 'إلغاء النسخ الاحتياطي', danger: true })) return;
+      if (await guard(() => api.post('/api/backup/cancel'))) { toast('أُلغي النسخ الاحتياطي', 'ok'); window.dispatchEvent(new Event('nas-health')); reload(); }
+    };
+    const forgetTarget = async () => {
+      if (!await confirmBox('إزالة اختيار هذا القرص؟ لن يبقى قرص مختار للنسخ. النسخ الموجودة عليه تبقى، وتستطيع اختياره من جديد حين توصله.', { ok: 'إزالة الاختيار' })) return;
+      if (await guard(() => api.post('/api/backup/settings', { target: '' }))) { toast('أُزيل اختيار القرص', 'ok'); reload(); }
+    };
     const drawDests = async () => {
       const t = await api.get('/api/backup/targets').catch(() => null);
       if (!t) { dests.textContent = 'تعذرت قراءة الأقراص.'; return; }
       dests.classList.remove('muted', 'small');
       const cur = t.targets.some((x) => x.current);
-      dests.innerHTML = (st.target && !cur ? `<div class="alert ${tg.connected ? '' : 'err'} small" style="margin:0 0 6px">القرص المختار: <b translate="no">${st.usb_label ? esc(st.usb_label) : `<bdi dir="ltr">${esc(st.target)}</bdi>`}</b>${tg.connected ? (tg.total ? ` · متاح ${fmtSize(tg.free)} من ${fmtSize(tg.total)}` : '') : ' — غير موصول'}</div>` : '')
+      // البند 104: غير موصول لا يعني خطأً: أصفر إن كان النسخ مفعّلاً (مع زر إلغاء)، ورمادي إن كان ملغى أو متوقفاً (مع إزالة الاختيار)
+      const chosen = `<b translate="no">${st.usb_label ? esc(st.usb_label) : `<bdi dir="ltr">${esc(st.target)}</bdi>`}</b>`;
+      const chosenBox = !st.target || cur ? ''
+        : tg.connected ? `<div class="alert small" style="margin:0 0 6px">القرص المختار: ${chosen}${tg.total ? ` · متاح ${fmtSize(tg.free)} من ${fmtSize(tg.total)}` : ''}</div>`
+        : st.enabled ? `<div class="alert warn small bk-off" style="margin:0 0 6px">القرص المختار: ${chosen} — غير موصول الآن. لن يُنسخ شيء حتى توصله، ولا تنبيه بسبب ذلك.
+            <div style="margin-top:6px">لا تنوي توصيله؟ <button class="btn ghost sm danger" data-b="cancel2">إلغاء النسخ الاحتياطي</button></div></div>`
+        : `<div class="alert small bk-off" style="margin:0 0 6px">القرص المختار سابقاً: ${chosen} — غير موصول الآن${st.canceled ? ' (النسخ الاحتياطي ملغى)' : ''}.
+            <div style="margin-top:6px"><button class="btn ghost sm" data-b="forget">إزالة اختيار هذا القرص</button></div></div>`;
+      dests.innerHTML = chosenBox
         + (t.targets.length ? t.targets.map((x) => `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
           <div style="flex:1;min-width:0"><b translate="no">${esc(x.title)}</b>
             <div class="muted small" translate="no">${[x.model ? `<bdi>${esc(x.model)}</bdi>` : '', (x.size || x.total) ? `<bdi dir="ltr">${fmtSize(x.size || x.total)}</bdi>` : '', x.free != null ? `متاح <bdi dir="ltr">${fmtSize(x.free)}</bdi>` : '', x.fstype ? `<bdi>${esc(x.fstype)}</bdi>` : ''].filter(Boolean).join(' · ')}</div>
@@ -1554,6 +1571,8 @@ const CP = {
         : '<div class="alert warn small" style="margin:0">لا يوجد قرص موصول. صِل قرصاً خارجياً أو فلاشة بمنفذ USB.</div>')
         + '<button class="btn ghost sm" data-b="rescan" style="margin-top:6px">بحث مرة أخرى</button>';
       $('[data-b=rescan]', dests).onclick = () => { dests.innerHTML = '<span class="muted small">جارٍ البحث…</span>'; drawDests(); };
+      const c2 = $('[data-b=cancel2]', dests); if (c2) c2.onclick = askCancel;
+      const fg = $('[data-b=forget]', dests); if (fg) fg.onclick = forgetTarget;
       $$('[data-use]', dests).forEach((b) => (b.onclick = async () => {
         b.disabled = true;
         const v = b.dataset.use;
@@ -1573,10 +1592,7 @@ const CP = {
       if (await guard(() => api.post('/api/backup/settings', { target: $('[name=target]', card).value.trim() }))) { toast('تم الحفظ', 'ok'); reload(); }
     };
     const cancel = $('[data-b=cancel]', card);   // البند 95
-    if (cancel) cancel.onclick = async () => {
-      if (!await confirmBox('إلغاء النسخ الاحتياطي؟ يتوقف النسخ التلقائي ولا تظهر أي تنبيهات عنه. النسخ الموجودة على القرص تبقى ويمكنك الاسترجاع منها، وتستطيع تفعيله من جديد في أي وقت.', { ok: 'إلغاء النسخ الاحتياطي', danger: true })) return;
-      if (await guard(() => api.post('/api/backup/cancel'))) { toast('أُلغي النسخ الاحتياطي', 'ok'); window.dispatchEvent(new Event('nas-health')); reload(); }
-    };
+    if (cancel) cancel.onclick = askCancel;
     const init = $('[data-b=init]', card);
     if (init) init.onclick = async () => { if (await guard(() => api.post('/api/backup/init'))) { toast('أصبح المجلد جاهزاً للنسخ الاحتياطي', 'ok'); reload(); } };
     const runBtn = $('[data-b=run]', card);

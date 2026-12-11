@@ -1348,5 +1348,8 @@ window.I18N_DICT = {
 "تم استرجاع": ["Restored", "Restauré", "Geri yüklendi", "Teruggezet"],
 "إلى أماكنها": ["to their places", "à leur place", "yerlerine", "naar hun plek"],
 "(أُضيف رقم للاسم حيث وُجد ملف بالاسم نفسه)": ["(a number was added where the name already existed)", "(un numéro a été ajouté si le nom existait déjà)", "(aynı ad varsa numara eklendi)", "(nummer toegevoegd waar de naam al bestond)"],
-"اختر عناصر داخل سلة المحذوفات": ["Select items inside the recycle bin", "Sélectionnez des éléments dans la corbeille", "Geri dönüşüm kutusundaki öğeleri seçin", "Selecteer items in de prullenbak"]
+"اختر عناصر داخل سلة المحذوفات": ["Select items inside the recycle bin", "Sélectionnez des éléments dans la corbeille", "Geri dönüşüm kutusundaki öğeleri seçin", "Selecteer items in de prullenbak"],
+"إزالة اختيار هذا القرص": ["Forget this disk", "Oublier ce disque", "Bu diski unut", "Deze schijf vergeten"],
+"إلغاء النسخ الاحتياطي": ["Cancel backup", "Annuler la sauvegarde", "Yedeklemeyi iptal et", "Back-up annuleren"],
+"لا تنوي توصيله؟": ["Not going to connect it?", "Vous ne comptez pas le brancher ?", "Takmayacak mısınız?", "Wilt u hem niet aansluiten?"],
 };
