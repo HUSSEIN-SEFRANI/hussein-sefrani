@@ -237,7 +237,9 @@ if (ME.is_admin) {
     const x = r && r.disks && r.disks[0];
     if (!x) return;
     const ok = (op) => ((x.plan || []).find((o) => o.op === op) || {}).ok;
-    const body = h(`<div><p>وُجد قرص داخلي جديد: <b translate="no">${esc(x.model || x.name)}</b> (<span dir="ltr" translate="no">${fmtSize(x.size)}</span>). ماذا تريد أن تفعل به؟</p>
+    const fk = x.foreign ? [...((x.foreign.kinds || []).includes('raid') ? ['مصفوفة RAID'] : []), ...((x.foreign.kinds || []).includes('lvm') ? ['LVM'] : []), ...(x.foreign.fstypes || [])].join(' و') : '';
+    const body = h(`<div><p>${x.foreign ? 'وُجد قرص مستعمل من جهاز آخر' : 'وُجد قرص داخلي جديد'}: <b translate="no">${esc(x.model || x.name)}</b> (<span dir="ltr" translate="no">${fmtSize(x.size)}</span>). ماذا تريد أن تفعل به؟</p>
+      ${x.foreign ? `<div class="alert err small"><div>⛔ عليه بيانات من جهاز آخر (${esc(fk || 'أقسام قديمة')}). إعادة استعماله <strong>تمسح كل ما عليه</strong>.</div></div>` : ''}
       <ul class="small" style="margin:6px 0;padding-inline-start:20px;line-height:1.8">
         <li><b>قرص منفصل</b>: مساحة إضافية كمجلد مشترك.</li>
         ${ok('join-mirror') ? '<li><b>RAID 1 (مرآة، موصى به)</b>: نسختان على القرصين، فلا يضيع شيء إن تعطّل أحدهما. المساحة لا تزيد.</li>' : ''}

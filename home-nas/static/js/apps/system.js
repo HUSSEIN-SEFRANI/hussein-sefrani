@@ -411,6 +411,13 @@ function iosify(body, key) {
   run();
 }
 
+// البند 105: ما وُجد على القرص المستعمل من جهاز آخر
+function foreignText(f) {
+  if (!f) return '';
+  const parts = [...((f.kinds || []).includes('raid') ? ['مصفوفة RAID'] : []), ...((f.kinds || []).includes('lvm') ? ['LVM'] : []), ...(f.fstypes || [])];
+  return parts.length ? parts.join(' و') : 'أقسام قديمة';
+}
+
 function section(sc, title, desc, actions = '') {
   const el = h(`<div><div class="section-h"><h2>${esc(title)}</h2>${actions}</div>${desc ? `<p class="section-p">${desc}</p>` : ''}<div class="pad" style="padding-top:0"></div></div>`);
   sc.appendChild(el); return $('.pad', el);
@@ -761,7 +768,7 @@ const CP = {
       ${d.disks.length ? `<table class="tbl"><thead><tr><th>القرص</th><th>الحجم</th><th>الدور</th><th>الصحة</th><th>الحرارة</th><th></th></tr></thead><tbody>
       ${d.disks.map((x) => `<tr><td><b translate="no">${esc(x.model || x.name)}</b><div class="muted small" translate="no">${esc(x.name)} · ${x.tran === 'usb' ? 'USB' : x.tran === 'nvme' ? 'NVMe' : x.rota ? 'HDD' : 'SSD'}</div></td>
         <td translate="no" dir="ltr">${x.size ? fmtSize(x.size) : '—'}</td>
-        <td>${ROLE[x.role] ? `<span class="badge ${ROLE[x.role][1]}">${ROLE[x.role][0]}</span>` : '—'}${x.raid ? ` <span class="muted small" translate="no">${esc(x.raid)}</span>` : ''}</td>
+        <td>${x.foreign ? '<span class="badge warn">قرص مستعمل من جهاز آخر</span>' : ROLE[x.role] ? `<span class="badge ${ROLE[x.role][1]}">${ROLE[x.role][0]}</span>` : '—'}${x.raid ? ` <span class="muted small" translate="no">${esc(x.raid)}</span>` : ''}</td>
         <td>${HEALTH[x.health] ? `<span class="badge ${HEALTH[x.health][1]}">${HEALTH[x.health][0]}</span>` : '<span class="muted small">—</span>'}</td>
         <td translate="no" dir="ltr">${x.temp != null ? x.temp + '°' : '—'}</td>
         <td style="white-space:nowrap">${x.role === 'new' && d.available ? `<button class="btn sm primary" data-use="${esc(x.name)}">${x.fresh ? 'قرص داخلي جديد: اختر' : 'استعمال القرص'}</button> ` : ''}${d.available ? `<button class="btn sm ghost" data-manage="${esc(x.name)}">${icon('sliders')} إدارة</button>` : ''}</td></tr>`).join('')}</tbody></table>`
@@ -1008,6 +1015,7 @@ const CP = {
           ${sys.disk_size ? `<br>القرص الحالي: <span dir="ltr" translate="no">${fmtSize(sys.disk_size)}</span>، المستعمل الآن: <span dir="ltr" translate="no">${fmtSize(sys.used || 0)}</span>.` : ''}</div></div>` : '';
       const body = h(`<div>
         <p>القرص <b translate="no">${esc(x.model || x.name)}</b> (<span dir="ltr" translate="no">${fmtSize(x.size || 0)}</span>). اختر كيف تستعمله:</p>
+        ${x.foreign ? `<div class="alert err small"><div>⛔ <strong>عليه بيانات من جهاز آخر:</strong> ${esc(foreignText(x.foreign))}. أي خيار هنا <strong>يمسح كل ما عليه نهائياً</strong>. إن كانت عليه ملفات تحتاجها فانسخها أولاً.</div></div>` : ''}
         <div class="nd-opt"><label class="check"><input type="radio" name="op" value="add" checked> <b>قرص منفصل</b> ${x.size ? `<span class="badge" dir="ltr" translate="no">${fmtSize(x.size)}</span>` : ''}</label>
           <p class="small" style="margin:2px 26px 6px">مساحة إضافية تظهر كمجلد يمكن مشاركته. إن تعطّل لا يضيع إلا ما عليه.</p></div>
         <div class="op-add" style="margin:4px 26px 8px"><input class="field" name="nm" placeholder="اسم القرص بالإنجليزية، مثل extra1" dir="ltr" style="max-width:260px"></div>
@@ -1032,7 +1040,7 @@ const CP = {
       const bk = $('[data-x=backup]', body);
       // «افتح النسخ الاحتياطي»: يغلق النافذة (زر «إلغاء») ثم يفتح القسم
       if (bk) bk.onclick = (e) => { e.preventDefault(); const f = body.closest('.modal'); if (f) $('.modal-f button', f).click(); go('backup'); };
-      const ok = await modal({ title: x.fresh ? 'وُجد قرص داخلي جديد' : 'استعمال قرص جديد', body, wide: true, buttons: [{ label: 'إلغاء', value: null }, { label: 'ابدأ', cls: 'danger', value: true, validate: async () => {
+      const ok = await modal({ title: x.foreign ? 'وُجد قرص مستعمل من جهاز آخر' : x.fresh ? 'وُجد قرص داخلي جديد' : 'استعمال قرص جديد', body, wide: true, buttons: [{ label: 'إلغاء', value: null }, { label: 'ابدأ', cls: 'danger', value: true, validate: async () => {
         const op = $('[name=op]:checked', body).value;
         const devs = op === 'mirror' ? [dev, $('[name=second]', body).value] : [dev];
         const cw = $('[name=cw]', body).value.replace(/\s/g, '').replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g, (c) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
