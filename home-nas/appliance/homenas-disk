@@ -68,7 +68,59 @@ check_disk() {
     [ "$(lsblk -dno TYPE "$dev")" = "disk" ] || die "$dev is a partition; give the whole disk (e.g. /dev/sdb)"
     system_disks | grep -qx "$(basename "$dev")" && die "$dev holds the operating system"
     if lsblk -no MOUNTPOINT "$dev" | grep -q .; then die "$dev (or one of its partitions) is mounted"; fi
-    if lsblk -no TYPE "$dev" | grep -q raid; then die "$dev is already part of a RAID array"; fi
+    foreign_ok "$dev" || die "$dev is part of a RAID array of this device or one that uses another disk"
+}
+
+# البند 105: مصفوفات RAID/LVM «غريبة» (من جهاز آخر) على القرص: كل أعضائها على هذا القرص وحده، وليست في mdadm.conf
+SYS_BLOCK=${HSEF_SYS_BLOCK:-/sys/block}
+MDADM_CONF=${HSEF_MDADM_CONF:-/etc/mdadm/mdadm.conf}
+disk_mds() {   # المصفوفات (نشطة أو غير نشطة) فوق القرص أو أقسامه
+    lsblk -lnpo NAME,TYPE "$1" | awk '$2 ~ /^raid/ || $2 == "md" {print $1}' | sort -u
+}
+raid_members() {   # أقسام القرص التي عليها توقيع md
+    lsblk -lnpo NAME,FSTYPE "$1" | awk '$2 == "linux_raid_member" {print $1}'
+}
+foreign_ok() {
+    local dev=$1 md sl base u
+    for md in $(disk_mds "$dev"); do
+        [ -d "$SYS_BLOCK/$(basename "$md")/slaves" ] || return 1
+        for sl in "$SYS_BLOCK/$(basename "$md")/slaves"/*; do
+            [ -e "$sl" ] || return 1
+            base=$(basename "$(dirname "$(readlink -f "$sl")")")
+            [ "$base" = block ] && base=$(basename "$sl")
+            [ "/dev/$base" = "$dev" ] || return 1
+        done
+    done
+    for p in $(raid_members "$dev"); do
+        u=$(mdadm --examine --export "$p" 2>/dev/null | sed -n 's/^MD_UUID=//p' | tr -d ':.-' | tr 'A-Z' 'a-z')
+        [ -n "$u" ] || return 1
+        tr -d ':.-' < "$MDADM_CONF" 2>/dev/null | tr 'A-Z' 'a-z' | grep -q "uuid=$u" && return 1
+    done
+    return 0
+}
+
+# بعد confirm_erase وقبل أي مسح: إيقاف ما رفعه لينكس من القرص المستعمل (LVM ثم md) ومسح توقيعاته القديمة
+release_disk() {
+    local dev=$1 md vg p
+    foreign_ok "$dev" || die "$dev is part of a RAID array of this device or one that uses another disk"
+    for md in $(disk_mds "$dev"); do
+        if command -v pvs >/dev/null 2>&1; then
+            for vg in $(pvs --noheadings -o vg_name "$md" 2>/dev/null | sort -u); do
+                vgchange -an "$vg" >/dev/null || die "the old LVM volume group $vg on $dev is busy; restart the device and try again"
+            done
+        fi
+        echo "Stopping the old array $md (from another device)"
+        mdadm --stop "$md" || die "the old array $md on $dev is busy; restart the device and try again"
+    done
+    if command -v pvs >/dev/null 2>&1; then
+        for p in $(lsblk -lnpo NAME,FSTYPE "$dev" | awk '$2 == "LVM2_member" {print $1}'); do
+            for vg in $(pvs --noheadings -o vg_name "$p" 2>/dev/null | sort -u); do
+                vgchange -an "$vg" >/dev/null || die "the old LVM volume group $vg on $dev is busy"
+            done
+        done
+    fi
+    for p in $(raid_members "$dev"); do mdadm --zero-superblock "$p" 2>/dev/null || true; done
+    for p in $(lsblk -lnpo NAME "$dev" | tail -n +2); do wipefs -aq "$p" 2>/dev/null || true; done
 }
 
 confirm_erase() {
@@ -89,14 +141,14 @@ new_partition() {   # $1=device $2=name $3=type(ext4|raid) → prints partition 
     [ "$3" = raid ] && parted -s "$dev" set 1 raid on
     partprobe "$dev" 2>/dev/null || true; udevadm settle
     local part; part=$(part_name "$dev" 1)
-    [ -b "$part" ] || die "partition $part was not created"
+    is_blk "$part" || die "partition $part was not created"
     wipefs -aq "$part"
     echo "$part"
 }
 
 add_fstab() {   # $1=UUID $2=mountpoint $3=extra options
-    sed -i "\# $2 #d" /etc/fstab
-    echo "UUID=$1 $2 ext4 defaults,noatime,nofail${3:+,$3} 0 2" >> /etc/fstab
+    sed -i "\# $2 #d" "${FSTAB:-/etc/fstab}"
+    echo "UUID=$1 $2 ext4 defaults,noatime,nofail${3:+,$3} 0 2" >> "${FSTAB:-/etc/fstab}"
     systemctl daemon-reload
 }
 
@@ -209,6 +261,7 @@ join_start() {
     J_OLD=$old
     comp=$(join_component_kib "$(lsblk -dbno SIZE "$new")" "$(lsblk -dbno SIZE "$src")")
     confirm_erase "$new"
+    release_disk "$new"
     trap join_rollback ERR
     echo "== 1/6 Preparing the new disk $new"
     installer_layout "$new"
@@ -419,7 +472,7 @@ wipe_disk() {
     is_blk "$dev" || die "$dev is not a disk"
     [ "$(lsblk -dno TYPE "$dev")" = disk ] || die "$dev is a partition; give the whole disk"
     system_disks | grep -qx "$(basename "$dev")" && die "$dev holds the operating system"
-    [ -z "$(raid_parts "$dev")" ] || die "$dev is in a RAID array: take it out of the array first (detach)"
+    [ -z "$(raid_parts "$dev")" ] || foreign_ok "$dev" || die "$dev is in a RAID array: take it out of the array first (detach)"
     for p in $(lsblk -lnpo NAME "$dev"); do
         u=$(blkid -s UUID -o value "$p" 2>/dev/null || true); [ -n "$u" ] && uuids="$uuids $u"
     done
@@ -431,6 +484,7 @@ wipe_disk() {
         case "$mp" in /srv/homenas/disks/*|"$BACKUP_MNT") ;; *) die "$dev is used at $mp" ;; esac
     done
     confirm_erase "$dev"
+    release_disk "$dev"
     for mp in $(echo "$mps" | tr ' ' '\n' | sort -u); do
         systemctl stop "$(systemd-escape -p --suffix=automount "$mp")" 2>/dev/null || true
         umount "$mp" 2>/dev/null || true
@@ -469,6 +523,7 @@ mirror)
     [ "$a" != "$b" ] || die "give two different disks"
     check_disk "$a"; check_disk "$b"
     confirm_erase "$a" "$b"
+    release_disk "$a"; release_disk "$b"
     pa=$(new_partition "$a" homenas-raid raid | tail -n1)
     pb=$(new_partition "$b" homenas-raid raid | tail -n1)
     md=/dev/md/homenas-data
@@ -494,6 +549,7 @@ replace)
     echo "Degraded arrays: $degraded"
     echo "Copying the partition layout from $src_disk"
     confirm_erase "$new"
+    release_disk "$new"
     wipefs -aq "$new"
     # same layout, but new unique IDs for the disk and its partitions
     sfdisk -d "$src_disk" | sed -e '/^label-id:/d' -e 's/, *uuid=[^,]*//' | sfdisk -q "$new"
@@ -520,7 +576,7 @@ replace)
     ;;
 move-data)
     dev=${2:-}; [ -n "$dev" ] || die "usage: homenas-disk move-data /dev/sdX"
-    check_disk "$dev"; confirm_erase "$dev"
+    check_disk "$dev"; confirm_erase "$dev"; release_disk "$dev"
     part=$(new_partition "$dev" homenas-data ext4 | tail -n1)
     mkfs.ext4 -q -F -L HOMENAS-DATA -m 1 "$part"
     move_data_to "$part"
@@ -530,10 +586,10 @@ add)
     dev=${2:-}; name=${3:-}
     [ -n "$dev" ] && [ -n "$name" ] || die "usage: homenas-disk add /dev/sdX NAME"
     [[ "$name" =~ ^[A-Za-z0-9_-]{1,32}$ ]] || die "NAME: letters, digits, - and _ only"
-    check_disk "$dev"; confirm_erase "$dev"
+    check_disk "$dev"; confirm_erase "$dev"; release_disk "$dev"
     part=$(new_partition "$dev" "$name" ext4 | tail -n1)
     mkfs.ext4 -q -F -L "$name" -m 1 "$part"
-    mnt=/srv/homenas/disks/$name
+    mnt=${HSEF_DISKS_DIR:-/srv/homenas/disks}/$name
     mkdir -p "$mnt"
     add_fstab "$(blkid -s UUID -o value "$part")" "$mnt"
     mount "$mnt"; chown homenas:homenas "$mnt"
@@ -542,7 +598,7 @@ add)
     ;;
 backup-disk)
     dev=${2:-}; [ -n "$dev" ] || die "usage: homenas-disk backup-disk /dev/sdX"
-    check_disk "$dev"; confirm_erase "$dev"
+    check_disk "$dev"; confirm_erase "$dev"; release_disk "$dev"
     part=$(new_partition "$dev" homenas-backup ext4 | tail -n1)
     mkfs.ext4 -q -F -L HOMENAS-BKP -m 0 "$part"
     mkdir -p "$BACKUP_MNT"
