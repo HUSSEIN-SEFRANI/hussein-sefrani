@@ -27,7 +27,8 @@
     hsef-extras host-set NAME            the device's name on the network (NAME.local)
     hsef-extras disk-info                all disks with their partitions, mounts and role (system/raid/data/backup/new) as JSON
     hsef-extras disk-run OP DEV [DEV|NAME]   run homenas-disk OP in the background (add, backup-disk, mirror, replace,
-                                         join-mirror, join-stripe: البند 94، دمج قرص داخلي جديد مع قرص النظام)
+                                         join-mirror, join-stripe: البند 94، دمج قرص داخلي جديد مع قرص النظام،
+                                         pool LEVEL NAME DEV..., pool-delete NAME: البند 104، مجمّعات التخزين)
     hsef-extras disk-status              progress of disk-run as JSON
     hsef-extras disk-smart NAME          البند 103: SMART details of one disk (smartctl -a) as JSON
 """
@@ -3603,7 +3604,9 @@ DISK_OP = Path("/var/lib/homenas/disk-op.json")
 DISK_LOG = Path("/var/lib/homenas/disk-op.log")
 DISK_OPS = {"add": 2, "backup-disk": 1, "mirror": 2, "replace": 1,   # العملية ← عدد الوسائط بعد الاسم
             "join-mirror": 1, "join-stripe": 1,   # البند 94
-            "detach": 1, "wipe": 1}   # البند 103
+            "detach": 1, "wipe": 1,   # البند 103
+            "pool": None, "pool-delete": 1}   # البند 104: pool = الصيغة والاسم ثم 1–12 قرصاً
+POOL_LEVELS = ("basic", "raid0", "raid1", "raid5", "raid6", "raid10")
 HSEF_LABELS = ("HOMENAS", "HSEF")   # ملصقات أقسامنا (HOMENAS-DATA/BKP، hsef-root، hsef-diskN): ليس قرصاً جديداً
 
 
@@ -3710,8 +3713,16 @@ def _system_layout() -> dict:
 
 def disk_run(op: str, args: list[str]):
     """يشغّل homenas-disk في الخلفية (قد يأخذ ساعات مع نسخ البيانات) ويكتب التقدّم في disk-op.json/log."""
-    if op not in DISK_OPS or len(args) != DISK_OPS[op]:
+    if op not in DISK_OPS or (DISK_OPS[op] is not None and len(args) != DISK_OPS[op]):
         die("bad disk operation")
+    if op == "pool":   # البند 104
+        if not (3 <= len(args) <= 14) or args[0] not in POOL_LEVELS or not _re.match(r"^[A-Za-z0-9_-]{1,16}$", args[1]):
+            die("bad pool")
+        devs = args[2:]
+        if len(set(devs)) != len(devs) or any(not _re.match(r"^/dev/[a-zA-Z0-9]+$", x) or x[5:] in _system_disks() for x in devs):
+            die("bad device")
+    if op == "pool-delete" and not _re.match(r"^[A-Za-z0-9_-]{1,16}$", args[0]):
+        die("bad pool")
     for x in args:
         if x.startswith("/dev/") and not _re.match(r"^/dev/[a-zA-Z0-9]+$", x):
             die("bad device")

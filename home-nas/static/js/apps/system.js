@@ -754,8 +754,33 @@ const CP = {
       if (run) poll = setTimeout(async () => { if (!sc.isConnected) return; const r = await api.get('/api/admin/storage/op').catch(() => null); if (r) drawOp(r.op); }, 5000);
     };
     drawOp(d.op);
-    // ---- الأقراص
+    // ---- البند 104: مجمّعات التخزين (قرص النظام للنظام، والمجمّعات للبيانات)
     const news = d.disks.filter((x) => x.role === 'new');
+    const POOL_ST = { ok: ['سليم', 'ok'], building: ['يُبنى الآن', 'warn'], degraded: ['ناقص: قرص معطّل', 'err'], warn: ['قرص فيه علامات تلف', 'warn'] };
+    const nDisks = (n) => (n === 1 ? 'قرص واحد' : n === 2 ? 'قرصين' : `${n} أقراص`);
+    const loseText = (lose, level) => (lose == null ? '' : lose === 0 ? (level === 'basic' ? 'بلا حماية: إن تعطّل القرص يضيع ما عليه.' : 'بلا حماية: إن تعطّل أي قرص يضيع كل ما في المجمّع.') : `يتحمّل تعطّل ${nDisks(lose)} بلا ضياع.`);
+    const pc = h(`<div class="card pools" style="margin-bottom:14px"><div class="ov-row"><h4 style="margin:0">${icon('layers')} مجمّعات التخزين</h4>
+      ${d.available ? `<button class="btn sm primary" data-x="newpool" ${news.length ? '' : 'disabled title="ركّب قرصاً جديداً أولاً"'}>➕ إنشاء مجمّع</button>` : ''}</div>
+      <p class="muted small" style="margin:6px 0 4px">قرص النظام للنظام فقط، والمجمّعات للبيانات: تجمع قرصاً أو أكثر (Basic أو RAID)، ثم تضع عليها المجلدات المشتركة.</p>
+      ${(d.pools || []).map((pl) => { const st = POOL_ST[pl.state] || ['—', '']; const pct = pl.total ? 100 * pl.used / pl.total : 0;
+        return `<div class="pool" data-pool="${esc(pl.name)}" style="border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-top:10px">
+          <div class="ov-row"><span><b translate="no">${esc(pl.name)}</b> <span class="badge" translate="no">${esc(pl.label)}</span> <span class="badge ${st[1]}">${st[0]}</span></span>
+            <span class="muted small" dir="ltr" translate="no">${pl.total ? `${fmtSize(pl.used)} / ${fmtSize(pl.total)}` : ''}</span></div>
+          ${pl.total ? bar(pct) : ''}
+          ${pl.action ? `<div class="ov-row small"><span>${pl.action === 'recovery' ? 'إعادة البناء' : pl.action === 'reshape' ? 'إعادة الترتيب' : 'مزامنة الأقراص'}</span><span dir="ltr">${pl.progress}% · ${esc(pl.finish || '')}</span></div>${bar(pl.progress)}` : ''}
+          <div class="small" style="margin-top:6px">${loseText(pl.lose, pl.level)}</div>
+          <div class="muted small" translate="no">${nDisks(pl.members)}: ${pl.disks.map((k) => esc(k.model || k.name)).join('، ')}</div>
+          ${pl.folders.length ? `<div class="small">المجلدات المشتركة عليه: <span translate="no">${pl.folders.map(esc).join('، ')}</span></div>` : '<div class="muted small">لا مجلدات مشتركة عليه بعد: أضفها من «المجلدات المشتركة».</div>'}
+          ${d.available ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+            ${pl.repair ? `<button class="btn sm primary" data-repair="${esc(pl.name)}" ${news.length ? '' : 'disabled title="ركّب قرصاً جديداً مكان المعطّل أولاً"'}>🔧 إصلاح بقرص جديد</button>` : ''}
+            <button class="btn sm ghost" data-delpool="${esc(pl.name)}" ${pl.delete.ok ? '' : 'disabled'}>🗑️ حذف المجمّع</button></div>
+            ${pl.delete.ok ? '' : `<div class="muted small" style="margin-top:4px">${esc(pl.delete.why)}</div>`}` : ''}</div>`; }).join('')
+        || `<p class="muted small" style="margin:8px 0 0">لا توجد مجمّعات بعد.${news.length ? ' عندك قرص جديد: اضغط «إنشاء مجمّع».' : ' ركّب قرصاً جديداً (أو أكثر) ثم أنشئ مجمّعاً.'}</p>`}</div>`);
+    p.appendChild(pc);
+    const np = $('[data-x=newpool]', pc); if (np) np.onclick = () => createPool();
+    $$('[data-delpool]', pc).forEach((b) => (b.onclick = () => deletePool(b.dataset.delpool)));
+    $$('[data-repair]', pc).forEach((b) => (b.onclick = () => repairPool(b.dataset.repair)));
+    // ---- الأقراص
     const degraded = d.arrays.some((a) => !a.healthy);
     const dc = h(`<div class="card"><h4>${icon('hdd')} الأقراص</h4>
       ${d.disks.length ? `<table class="tbl"><thead><tr><th>القرص</th><th>الحجم</th><th>الدور</th><th>الصحة</th><th>الحرارة</th><th></th></tr></thead><tbody>
@@ -918,16 +943,99 @@ const CP = {
 
     // ---- استعمال قرص جديد
     // البند 103: «إدارة» قرص موجود: حالته (SMART)، وفصله عن المصفوفة، ومسحه، ثم استعماله من جديد
-    async function runDiskOp(op, dev, title, html) {
+    async function runDiskOp(op, dev, title, html, extra = {}) {
       const body = h(`<div>${html}
         <div class="tv-grid" style="margin-top:12px"><label>كلمة مرور حسابك<input class="field" type="password" name="pw" autocomplete="current-password"></label>
           <label>اكتب «${esc(d.confirm_word)}» للتأكيد<input class="field" name="cw" autocomplete="off" inputmode="numeric" dir="ltr" maxlength="6"></label></div></div>`);
       const ok = await modal({ title, body, wide: true, buttons: [{ label: 'إلغاء', value: null }, { label: title, cls: 'danger', value: true, validate: async () => {
-        const r = await guard(() => api.post('/api/admin/storage/run', { op, devs: [dev], password: $('[name=pw]', body).value, confirm: $('[name=cw]', body).value }));
+        const r = await guard(() => api.post('/api/admin/storage/run', { op, devs: dev ? [dev] : [], ...extra, password: $('[name=pw]', body).value, confirm: $('[name=cw]', body).value }));
         if (r) drawOp(r.op);
         return !!r;
       } }] });
       if (ok) { toast('بدأت العملية', 'ok'); setTimeout(() => { if (sc.isConnected) { sc.innerHTML = ''; CP.storage(sc, go); } }, 4000); }
+    }
+
+    // البند 104: إنشاء مجمّع من الأقراص الجديدة، وحذفه، وإصلاحه
+    function poolPlan(level, sel) {   // مثل storage.pool_plan في السيرفر (للعرض فقط؛ السيرفر يفحص من جديد)
+      const L = (d.pool_levels || []).find((x) => x.id === level); const n = sel.length;
+      if (!L) return { ok: false, why: '' };
+      if (n < L.min) return { ok: false, why: L.min > 1 ? `${L.label} يحتاج ${L.min} أقراص على الأقل.` : 'اختر قرصاً.' };
+      if (n > L.max) return { ok: false, why: level === 'basic' ? 'Basic لقرص واحد. لأكثر من قرص اختر صيغة RAID.' : `${L.label}: ${L.max} أقراص على الأكثر.` };
+      if (L.even && n % 2) return { ok: false, why: `${L.label} يحتاج عدداً زوجياً من الأقراص.` };
+      if (level !== 'basic' && sel.some((k) => k.tran === 'usb' || k.internal === false)) return { ok: false, why: 'RAID للأقراص الداخلية فقط: قرص USB قد ينفصل فتتعطل المصفوفة.' };
+      const s = Math.max(0, Math.min(...sel.map((k) => k.size || 0)) - (level === 'basic' ? 1 : 136) * 1048576);
+      const space = { basic: s, raid0: n * s, raid1: s, raid5: (n - 1) * s, raid6: (n - 2) * s, raid10: Math.floor(n / 2) * s }[level];
+      const lose = { basic: 0, raid0: 0, raid1: n - 1, raid5: 1, raid6: 2, raid10: 1 }[level];
+      const unused = level === 'basic' ? 0 : sel.reduce((t, k) => t + Math.max(0, (k.size || 0) - Math.min(...sel.map((x) => x.size || 0))), 0);
+      return { ok: true, result: space, lose, unused };
+    }
+
+    async function createPool(first) {
+      const body = h(`<div>
+        <h4 style="margin:0 0 6px">١. اختر الأقراص</h4>
+        <div class="pl-disks">${news.map((k) => `<label class="check"><input type="checkbox" name="dk" value="${esc(k.name)}" ${k.name === first || news.length === 1 ? 'checked' : ''}>
+          <b translate="no">${esc(k.model || k.name)}</b> <span class="muted small" dir="ltr" translate="no">${fmtSize(k.size || 0)} · ${k.tran === 'usb' ? 'USB' : k.tran === 'nvme' ? 'NVMe' : k.rota ? 'HDD' : 'SSD'}</span></label>`).join('')}</div>
+        <p class="muted small" style="margin:4px 0 10px">الأقراص الجديدة فقط. قرص النظام لا يدخل في المجمّع.</p>
+        <h4 style="margin:0 0 6px">٢. اختر الصيغة</h4>
+        <div class="pl-levels">${(d.pool_levels || []).map((L) => `<div class="nd-opt"><label class="check"><input type="radio" name="lv" value="${L.id}"> <b translate="no">${esc(L.label)}</b> <span class="badge pl-res" data-r="${L.id}" dir="ltr" translate="no" style="display:none"></span></label>
+          <p class="small" style="margin:2px 26px 2px">${esc(L.desc)}</p><div class="muted small pl-why" data-w="${L.id}" style="margin:0 26px 6px"></div></div>`).join('')}</div>
+        <div class="alert err small pl-danger" style="margin:6px 0" hidden><div>⛔ <strong>RAID 0 بلا حماية:</strong> إن تعطّل <strong>أي</strong> قرص تضيع <strong>كل</strong> بيانات المجمّع. فعّل «النسخ الاحتياطي» على قرص خارجي.</div></div>
+        <div class="alert small pl-sum" style="margin:6px 0" hidden><div></div></div>
+        <h4 style="margin:10px 0 6px">٣. اسم المجمّع</h4>
+        <input class="field" name="nm" placeholder="بالإنجليزية، مثل pool1" dir="ltr" maxlength="16" style="max-width:260px" value="pool${(d.pools || []).length + 1}">
+        <div class="alert warn small" style="margin:12px 0 8px"><div>⚠️ سيُمسح كل ما على الأقراص المختارة نهائياً.</div></div>
+        <div class="tv-grid"><label>كلمة مرور حسابك<input class="field" type="password" name="pw" autocomplete="current-password"></label>
+          <label>اكتب «${esc(d.confirm_word)}» للتأكيد<input class="field" name="cw" autocomplete="off" inputmode="numeric" dir="ltr" maxlength="6"></label></div></div>`);
+      const sel = () => $$('[name=dk]:checked', body).map((c) => news.find((k) => k.name === c.value));
+      const sync = () => {
+        const ds = sel();
+        let cur = $('[name=lv]:checked', body);
+        (d.pool_levels || []).forEach((L) => {
+          const pl = poolPlan(L.id, ds); const r = $(`[name=lv][value="${L.id}"]`, body);
+          r.disabled = !pl.ok; const bd = $(`[data-r="${L.id}"]`, body); bd.textContent = pl.ok ? `≈ ${fmtSize(pl.result)}` : ''; bd.style.display = pl.ok ? '' : 'none';
+          $(`[data-w="${L.id}"]`, body).textContent = pl.ok ? '' : pl.why;
+        });
+        if (!picked || !cur || cur.disabled) {   // الاقتراح (حتى يختار المدير بنفسه): الأكثر أماناً من المتاح (RAID 6، ثم 5، ثم 1، ثم 10، ثم Basic)
+          cur = ['raid6', 'raid5', 'raid1', 'raid10', 'basic'].map((id) => $(`[name=lv][value="${id}"]`, body)).find((x) => x && !x.disabled);
+          $$('[name=lv]', body).forEach((x) => (x.checked = false)); if (cur) cur.checked = true;
+        }
+        const lv = cur ? cur.value : null; const pl = lv ? poolPlan(lv, ds) : null;
+        $('.pl-danger', body).hidden = lv !== 'raid0';
+        const sum = $('.pl-sum', body); sum.hidden = !pl || !pl.ok;
+        if (pl && pl.ok) $('div', sum).innerHTML = `<span>المجمّع: <strong translate="no">${esc((d.pool_levels.find((x) => x.id === lv) || {}).label)}</strong> من ${nDisks(ds.length)}، المساحة ≈ <strong dir="ltr" translate="no">${fmtSize(pl.result)}</strong>. ${loseText(pl.lose, lv)}`
+          + (pl.unused > 1e9 ? `<br>الأقراص مختلفة الحجم: يُستعمل من كل قرص بحجم أصغرها، فيبقى <span dir="ltr" translate="no">${fmtSize(pl.unused)}</span> بلا استعمال.` : '')
+          + (lv !== 'basic' ? '<br>بعد الإنشاء تتزامن الأقراص في الخلفية (ساعات حسب الحجم)، ويمكن استعمال المجمّع أثناءها.' : '') + '</span>';
+      };
+      let picked = false;
+      $$('[name=dk]', body).forEach((x) => (x.onchange = sync));
+      $$('[name=lv]', body).forEach((x) => (x.onchange = () => { picked = true; sync(); })); sync();
+      const ok = await modal({ title: 'إنشاء مجمّع تخزين', body, wide: true, buttons: [{ label: 'إلغاء', value: null }, { label: 'إنشاء', cls: 'danger', value: true, validate: async () => {
+        const ds = sel(); const lvi = $('[name=lv]:checked', body);
+        if (!ds.length || !lvi) { toast('اختر الأقراص والصيغة', 'err'); return false; }
+        if (lvi.value === 'raid0' && !(await confirmBox('RAID 0: إن تعطّل أي قرص تضيع كل بيانات المجمّع. هل لديك نسخة احتياطية على قرص خارجي؟', { ok: 'نعم، أنشئ', danger: true }))) return false;
+        const r = await guard(() => api.post('/api/admin/storage/run', { op: 'pool', level: lvi.value, devs: ds.map((k) => k.name), name: $('[name=nm]', body).value.trim(), password: $('[name=pw]', body).value, confirm: $('[name=cw]', body).value }));
+        if (r) drawOp(r.op);
+        return !!r;
+      } }] });
+      if (ok) { toast('بدأ إنشاء المجمّع', 'ok'); setTimeout(() => { if (sc.isConnected) { sc.innerHTML = ''; CP.storage(sc, go); } }, 4000); }
+    }
+
+    function deletePool(name) {
+      const pl = d.pools.find((x) => x.name === name);
+      return runDiskOp('pool-delete', null, 'حذف المجمّع', `<div class="alert err small"><div>⛔ سيُحذف المجمّع <strong translate="no">${esc(name)}</strong> ويُمسح <strong>كل ما على</strong> أقراصه (${pl.disks.map((k) => `<span translate="no">${esc(k.model || k.name)}</span>`).join('، ')}) نهائياً.</div></div>
+        <p class="small">بعد الحذف تظهر الأقراص «جديدة» تستطيع استعمالها من جديد.</p>`, { name });
+    }
+
+    async function repairPool(name) {
+      const pl = d.pools.find((x) => x.name === name);
+      const ok = news.filter((k) => k.tran !== 'usb' && k.internal !== false);
+      if (!ok.length) { toast('ركّب قرصاً داخلياً جديداً مكان القرص المعطّل أولاً', 'err'); return; }
+      const body = h(`<div><p>المجمّع <b translate="no">${esc(name)}</b> (${esc(pl.label)}) ناقص. اختر القرص الجديد الذي يأخذ مكان المعطّل:</p>
+        <select class="field" name="dv" style="max-width:340px">${ok.map((k) => `<option value="${esc(k.name)}">${esc(k.model || k.name)} (${fmtSize(k.size || 0)})</option>`).join('')}</select>
+        <p class="muted small" style="margin:6px 0 0">يجب أن يكون بحجم القرص المعطّل أو أكبر. تُعاد البيانات إليه في الخلفية (ساعات).</p></div>`);
+      const dev = await modal({ title: 'إصلاح المجمّع', body, buttons: [{ label: 'إلغاء', value: null }, { label: 'التالي', cls: 'primary', value: () => $('[name=dv]', body).value }] });
+      if (!dev) return;
+      return runDiskOp('replace', dev, 'إصلاح المجمّع', `<p>سيُمسح القرص <b translate="no">${esc(dev)}</b> ويُضاف إلى المجمّع <b translate="no">${esc(name)}</b> مكان القرص المعطّل.</p>`);
     }
 
     async function manageDisk(dev) {
@@ -1008,6 +1116,7 @@ const CP = {
           ${sys.disk_size ? `<br>القرص الحالي: <span dir="ltr" translate="no">${fmtSize(sys.disk_size)}</span>، المستعمل الآن: <span dir="ltr" translate="no">${fmtSize(sys.used || 0)}</span>.` : ''}</div></div>` : '';
       const body = h(`<div>
         <p>القرص <b translate="no">${esc(x.model || x.name)}</b> (<span dir="ltr" translate="no">${fmtSize(x.size || 0)}</span>). اختر كيف تستعمله:</p>
+        <p class="small" style="margin:-4px 0 10px">📦 أو اجعله في <a href="#" data-x="pool">مجمّع تخزين</a> (Basic، أو RAID 1/5/6/10 مع أقراص جديدة أخرى).</p>
         <div class="nd-opt"><label class="check"><input type="radio" name="op" value="add" checked> <b>قرص منفصل</b> ${x.size ? `<span class="badge" dir="ltr" translate="no">${fmtSize(x.size)}</span>` : ''}</label>
           <p class="small" style="margin:2px 26px 6px">مساحة إضافية تظهر كمجلد يمكن مشاركته. إن تعطّل لا يضيع إلا ما عليه.</p></div>
         <div class="op-add" style="margin:4px 26px 8px"><input class="field" name="nm" placeholder="اسم القرص بالإنجليزية، مثل extra1" dir="ltr" style="max-width:260px"></div>
@@ -1032,6 +1141,7 @@ const CP = {
       const bk = $('[data-x=backup]', body);
       // «افتح النسخ الاحتياطي»: يغلق النافذة (زر «إلغاء») ثم يفتح القسم
       if (bk) bk.onclick = (e) => { e.preventDefault(); const f = body.closest('.modal'); if (f) $('.modal-f button', f).click(); go('backup'); };
+      $('[data-x=pool]', body).onclick = (e) => { e.preventDefault(); const f = body.closest('.modal'); if (f) $('.modal-f button', f).click(); setTimeout(() => createPool(dev), 50); };
       const ok = await modal({ title: x.fresh ? 'وُجد قرص داخلي جديد' : 'استعمال قرص جديد', body, wide: true, buttons: [{ label: 'إلغاء', value: null }, { label: 'ابدأ', cls: 'danger', value: true, validate: async () => {
         const op = $('[name=op]:checked', body).value;
         const devs = op === 'mirror' ? [dev, $('[name=second]', body).value] : [dev];

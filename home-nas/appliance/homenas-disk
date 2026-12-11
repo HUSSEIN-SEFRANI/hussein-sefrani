@@ -37,6 +37,13 @@
 #        Then the disk can be added back ("replace") or erased and used as a separate disk.
 #    sudo homenas-disk wipe /dev/sdX
 #        ERASE /dev/sdX (not the system, not a RAID member, not the main data) so it shows as new.
+#    البند 104 — مجمّعات التخزين (للبيانات فقط؛ قرص النظام لا يُمس):
+#    sudo homenas-disk pool LEVEL NAME /dev/sdX [/dev/sdY ...]
+#        ERASE the disks and make a storage pool mounted at /srv/homenas/disks/NAME.
+#        LEVEL: basic (1 disk), raid0 (2+), raid1 (2+), raid5 (3+), raid6 (4+), raid10 (4+, even).
+#        Then add shared folders on it (Control Panel > Shared folders).
+#    sudo homenas-disk pool-delete NAME
+#        ERASE the pool's disks (no shared folder may be on it) so they show as new.
 #    sudo homenas-disk join-stripe /dev/sdX
 #        RAID 0: the space of both disks together (if ONE disk dies, EVERYTHING is lost).
 #        Both: ERASE /dev/sdX, copy the running system onto a RAID on it, make it bootable,
@@ -89,7 +96,7 @@ new_partition() {   # $1=device $2=name $3=type(ext4|raid) → prints partition 
     [ "$3" = raid ] && parted -s "$dev" set 1 raid on
     partprobe "$dev" 2>/dev/null || true; udevadm settle
     local part; part=$(part_name "$dev" 1)
-    [ -b "$part" ] || die "partition $part was not created"
+    is_blk "$part" || die "partition $part was not created"
     wipefs -aq "$part"
     echo "$part"
 }
@@ -117,13 +124,15 @@ move_data_to() {   # $1=block device holding the new (empty, formatted) filesyst
     echo "The previous copy was kept as $DATA.old-* — delete it once you have checked everything."
 }
 
+MDADM_CONF=${HSEF_MDADM_CONF:-/etc/mdadm/mdadm.conf}
 save_mdadm_conf() {
-    mkdir -p /etc/mdadm
-    touch /etc/mdadm/mdadm.conf
-    grep -q '^MAILADDR' /etc/mdadm/mdadm.conf || echo "MAILADDR root" >> /etc/mdadm/mdadm.conf
+    mkdir -p "$(dirname "$MDADM_CONF")"
+    touch "$MDADM_CONF"
+    grep -q '^MAILADDR' "$MDADM_CONF" || echo "MAILADDR root" >> "$MDADM_CONF"
     mdadm --detail --scan | while read -r line; do
         uuid=$(echo "$line" | grep -o 'UUID=[^ ]*')
-        grep -q "$uuid" /etc/mdadm/mdadm.conf || echo "$line" >> /etc/mdadm/mdadm.conf
+        [ -n "$uuid" ] || continue
+        grep -q "$uuid" "$MDADM_CONF" || echo "$line" >> "$MDADM_CONF"
     done
     update-initramfs -u >/dev/null 2>&1 || true
 }
@@ -447,6 +456,94 @@ wipe_disk() {
     echo "Done. $dev is empty and can be used again (Storage > Use the disk)."
 }
 
+# ============================================================ البند 104: مجمّعات التخزين
+DISKS_DIR=${HSEF_DISKS_DIR:-/srv/homenas/disks}
+
+pool_min() {   # أقل عدد أقراص لكل صيغة
+    case "$1" in basic) echo 1 ;; raid0|raid1) echo 2 ;; raid5) echo 3 ;; raid6|raid10) echo 4 ;; *) echo 0 ;; esac
+}
+
+pool_create() {   # $1=level $2=name $3..=disks
+    local level=$1 name=$2; shift 2
+    local n=$# min mnt target md="" d uuid parts=()
+    [[ "$name" =~ ^[A-Za-z0-9_-]{1,16}$ ]] || die "NAME: letters, digits, - and _ only (max 16)"
+    min=$(pool_min "$level"); [ "$min" -gt 0 ] || die "unknown level: $level (basic raid0 raid1 raid5 raid6 raid10)"
+    [ "$n" -ge "$min" ] || die "$level needs at least $min disks"
+    [ "$level" != basic ] || [ "$n" -eq 1 ] || die "basic is one disk"
+    [ "$level" != raid10 ] || [ $((n % 2)) -eq 0 ] || die "raid10 needs an even number of disks"
+    [ "$(printf '%s\n' "$@" | sort -u | wc -l)" -eq "$n" ] || die "the same disk was given twice"
+    mnt=$DISKS_DIR/$name
+    if mountpoint -q "$mnt" 2>/dev/null || awk -v m="$mnt" '$2==m{f=1} END{exit !f}' "$FSTAB"; then die "a disk or pool named $name already exists"; fi
+    for d in "$@"; do check_disk "$d"; done
+    confirm_erase "$@"
+    if [ "$level" = basic ]; then
+        target=$(new_partition "$1" "$name" ext4 | tail -n1)
+    else
+        for d in "$@"; do parts+=("$(new_partition "$d" hsef-pool raid | tail -n1)"); done
+        md=/dev/md/hsef-pool-$name
+        echo "Creating $level from ${parts[*]}"
+        mdadm --create "$md" --level="${level#raid}" --raid-devices="$n" --metadata=1.2 --homehost=any --name="hsef-pool-$name" --run "${parts[@]}"
+        target=$md
+    fi
+    mkfs.ext4 -q -F -L "$name" -m 1 "$target"
+    [ -z "$md" ] || save_mdadm_conf
+    mkdir -p "$mnt"
+    uuid=$(blkid -s UUID -o value "$target")
+    [ -n "$uuid" ] || die "no filesystem UUID on $target"
+    awk -v m="$mnt" '$2!=m' "$FSTAB" > "$FSTAB.hsef" && cat "$FSTAB.hsef" > "$FSTAB" && rm -f "$FSTAB.hsef"
+    echo "UUID=$uuid $mnt ext4 defaults,noatime,nofail 0 2" >> "$FSTAB"
+    systemctl daemon-reload 2>/dev/null || true
+    mount "$mnt"
+    chown homenas:homenas "$mnt"
+    echo
+    echo "Done. Storage pool $name ($level, $n disk(s)) is mounted at $mnt"
+    [ -z "$md" ] || echo "The disks are synchronising in the background; the pool can be used meanwhile."
+    echo "Next: Control Panel > Shared folders > New, on this pool."
+}
+
+pool_delete() {   # $1=name
+    local name=$1 mnt src md="" disks="" p d uuid
+    [[ "$name" =~ ^[A-Za-z0-9_-]{1,16}$ ]] || die "bad pool name"
+    mnt=$DISKS_DIR/$name
+    case "$DATA" in "$mnt"|"$mnt"/*) die "the HOME ANAB data is on this pool" ;; esac
+    uuid=$(awk -v m="$mnt" '$2==m{sub(/^UUID=/,"",$1); print $1; exit}' "$FSTAB")
+    src=$(findmnt -no SOURCE "$mnt" 2>/dev/null || true)
+    [ -n "$src" ] || { [ -n "$uuid" ] && src=$(blkid -U "$uuid" 2>/dev/null || true); }
+    [ -n "$src" ] || die "pool $name not found"
+    if [ "$(lsblk -dno TYPE "$src")" != part ]; then   # مصفوفة md
+        md=$src
+        for p in $(lsblk -lnspo NAME,TYPE "$md" | awk '$2=="part"{print $1}'); do disks="$disks /dev/$(lsblk -dno PKNAME "$p")"; done
+    else
+        disks=/dev/$(lsblk -dno PKNAME "$src")
+    fi
+    disks=$(echo "$disks" | tr ' ' '\n' | grep . | sort -u | tr '\n' ' ')
+    [ -n "$disks" ] || die "cannot find the disks of $name"
+    for d in $disks; do system_disks | grep -qx "$(basename "$d")" && die "$d holds the operating system"; done
+    confirm_erase $disks
+    umount "$mnt" 2>/dev/null || true
+    awk -v m="$mnt" '$2!=m' "$FSTAB" > "$FSTAB.hsef" && cat "$FSTAB.hsef" > "$FSTAB" && rm -f "$FSTAB.hsef"
+    systemctl daemon-reload 2>/dev/null || true
+    if [ -n "$md" ]; then
+        local members; members=$(lsblk -lnspo NAME,TYPE "$md" | awk '$2=="part"{print $1}')
+        mdadm --stop "$md"
+        for p in $members; do mdadm --zero-superblock "$p" || true; done
+        if [ -f "$MDADM_CONF" ]; then
+            grep -v "name=[^ ]*hsef-pool-$name\( \|$\)" "$MDADM_CONF" > "$MDADM_CONF.hsef" || true
+            cat "$MDADM_CONF.hsef" > "$MDADM_CONF"; rm -f "$MDADM_CONF.hsef"
+        fi
+        update-initramfs -u >/dev/null 2>&1 || true
+    fi
+    for d in $disks; do
+        for p in $(lsblk -lnpo NAME "$d" | tail -n +2); do wipefs -aq "$p" 2>/dev/null || true; done
+        wipefs -aq "$d"
+        sgdisk --zap-all "$d" >/dev/null 2>&1 || true
+        partprobe "$d" 2>/dev/null || true
+    done
+    udevadm settle 2>/dev/null || true
+    rmdir "$mnt" 2>/dev/null || true
+    echo "Done. Pool $name was deleted; its disks ($disks) are empty and can be used again."
+}
+
 case "${1:-}" in
 list)
     echo "System disk(s): $(system_disks | sed 's#^#/dev/#' | tr '\n' ' ')"
@@ -571,8 +668,16 @@ wipe)
     dev=${2:-}; [ -n "$dev" ] || die "usage: homenas-disk wipe /dev/sdX"
     wipe_disk "$dev"
     ;;
+pool)
+    [ $# -ge 4 ] || die "usage: homenas-disk pool LEVEL NAME /dev/sdX [/dev/sdY ...]"
+    shift; pool_create "$@"
+    ;;
+pool-delete)
+    [ -n "${2:-}" ] || die "usage: homenas-disk pool-delete NAME"
+    pool_delete "$2"
+    ;;
 *)
-    sed -n '3,40p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '3,50p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac
