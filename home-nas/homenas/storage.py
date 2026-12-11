@@ -268,7 +268,7 @@ def alerts() -> list[dict]:
 
 
 def foreign_text(f: dict | None) -> str:
-    """البند 104: ما وُجد على القرص المستعمل، بلغة بسيطة: «مصفوفة RAID وLVM وntfs»."""
+    """البند 105: ما وُجد على القرص المستعمل، بلغة بسيطة: «مصفوفة RAID وLVM وntfs»."""
     if not f:
         return ""
     parts = (["مصفوفة RAID"] if "raid" in f.get("kinds", []) else []) + (["LVM"] if "lvm" in f.get("kinds", []) else []) + list(f.get("fstypes") or [])

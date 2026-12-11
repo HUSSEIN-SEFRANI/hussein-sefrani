@@ -411,7 +411,7 @@ function iosify(body, key) {
   run();
 }
 
-// البند 104: ما وُجد على القرص المستعمل من جهاز آخر
+// البند 105: ما وُجد على القرص المستعمل من جهاز آخر
 function foreignText(f) {
   if (!f) return '';
   const parts = [...((f.kinds || []).includes('raid') ? ['مصفوفة RAID'] : []), ...((f.kinds || []).includes('lvm') ? ['LVM'] : []), ...(f.fstypes || [])];

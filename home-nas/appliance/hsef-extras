@@ -3631,7 +3631,7 @@ def disk_info():
         return
     sysd = _system_disks()
     fstab = _fstab_ids()
-    if FAKE and os.environ.get("HSEF_LSBLK_JSON"):   # البند 104 (للاختبار): شجرة lsblk مزيّفة
+    if FAKE and os.environ.get("HSEF_LSBLK_JSON"):   # البند 105 (للاختبار): شجرة lsblk مزيّفة
         out = Path(os.environ["HSEF_LSBLK_JSON"]).read_text()
         sysd = set(filter(None, os.environ.get("HSEF_SYS_DISKS", "").split(",")))
     else:
@@ -3643,7 +3643,7 @@ def disk_info():
         if d.get("type") != "disk" or d["name"].startswith(("zram", "loop", "sr", "fd", "mmcblk0boot")):
             continue
         mounts, fstypes, raid, labels, ids = [], [], None, [], []
-        members, lvm = [], False   # البند 104: أعضاء md على هذا القرص (القسم، المصفوفة)، وLVM
+        members, lvm = [], False   # البند 105: أعضاء md على هذا القرص (القسم، المصفوفة)، وLVM
 
         def walk(n):
             nonlocal raid, lvm
@@ -3667,7 +3667,7 @@ def disk_info():
         ours = any(str(x).upper().startswith(HSEF_LABELS) for x in labels)
         in_fs = any(i.lower() in fstab for i in ids)
         foreign = foreign_info(d["name"], sysd, mounts, ours, in_fs, members, lvm, fstypes, md_slave_disks, md_member_uuid, conf)
-        if foreign:   # البند 104: مصفوفات/LVM من جهاز آخر ← قرص «جديد» يُسأل عنه، لا «مرآة RAID»
+        if foreign:   # البند 105: مصفوفات/LVM من جهاز آخر ← قرص «جديد» يُسأل عنه، لا «مرآة RAID»
             raid = None
         role = ("system" if d["name"] in sysd else "new" if foreign else "raid" if raid or "linux_raid_member" in fstypes
                 else "backup" if "HOMENAS-BKP" in labels or "/srv/homenas/backup" in mounts
@@ -3680,7 +3680,7 @@ def disk_info():
     print(json.dumps({"disks": disks, "system": _system_layout()}))
 
 
-# ----------------------------------------------------------------------------- البند 104: قرص مستعمل من جهاز آخر
+# ----------------------------------------------------------------------------- البند 105: قرص مستعمل من جهاز آخر
 SYS_BLOCK = Path(os.environ.get("HSEF_SYS_BLOCK") or "/sys/block")
 MDADM_CONF = Path(os.environ.get("HSEF_MDADM_CONF") or "/etc/mdadm/mdadm.conf")
 

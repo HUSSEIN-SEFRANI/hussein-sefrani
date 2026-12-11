@@ -1,4 +1,4 @@
-"""البند 104: قرص مستعمل من جهاز آخر (مصفوفات RAID/LVM قديمة، مثل أقراص Synology) ← «جديد» مع foreign، يُسأل عنه بتحذير،
+"""البند 105: قرص مستعمل من جهاز آخر (مصفوفات RAID/LVM قديمة، مثل أقراص Synology) ← «جديد» مع foreign، يُسأل عنه بتحذير،
 وhomenas-disk يوقف المصفوفات القديمة ويمسح توقيعاتها بعد التأكيد فقط. لا يُعدّ قرصاً «غريباً» عند أي شك."""
 import json, os, shutil, subprocess, sys, tempfile
 from pathlib import Path

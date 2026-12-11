@@ -71,7 +71,7 @@ check_disk() {
     foreign_ok "$dev" || die "$dev is part of a RAID array of this device or one that uses another disk"
 }
 
-# البند 104: مصفوفات RAID/LVM «غريبة» (من جهاز آخر) على القرص: كل أعضائها على هذا القرص وحده، وليست في mdadm.conf
+# البند 105: مصفوفات RAID/LVM «غريبة» (من جهاز آخر) على القرص: كل أعضائها على هذا القرص وحده، وليست في mdadm.conf
 SYS_BLOCK=${HSEF_SYS_BLOCK:-/sys/block}
 MDADM_CONF=${HSEF_MDADM_CONF:-/etc/mdadm/mdadm.conf}
 disk_mds() {   # المصفوفات (نشطة أو غير نشطة) فوق القرص أو أقسامه
