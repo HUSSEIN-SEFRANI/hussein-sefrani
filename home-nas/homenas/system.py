@@ -856,7 +856,7 @@ def update_info() -> dict:
         return dict(appliance=True, current=__version__, status=status, offline=True, error="offline")
     ok, out = _extras("update-check")
     if not ok:
-        return dict(appliance=True, current=__version__, error=out, status=status)
+        return dict(appliance=True, current=__version__, error=_upd_msg(out), status=status)
     return dict(appliance=True, status=status, **json.loads(out))
 
 
@@ -985,6 +985,9 @@ UPD_MSG = {
     "the signed file has no checksum": "ملف التحديث الموقّع ناقص (بلا بصمة)، فرُفض.",
     "the signed version is older than this one": "الإصدار الموقّع أقدم من إصدار الجهاز، فرُفض.",
     "latest.json is not valid": "ملف latest.json تالف أو ليس ملف توقيع.",
+    "cannot reach GitHub": "الجهاز لا يصل إلى GitHub الآن (الإنترنت أو DNS). أعد المحاولة بعد قليل، أو حدّث من فلاشة.",
+    "cannot read the signed update file": "تعذّرت قراءة ملف التحديث الموقّع من GitHub. أعد المحاولة، أو حدّث من فلاشة.",
+    "timeout": "انتهت مهلة البحث عن تحديث. تحقق من الإنترنت، أو حدّث من فلاشة.",
 }
 
 
