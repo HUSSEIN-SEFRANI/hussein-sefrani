@@ -1591,5 +1591,194 @@
   "tr": "Cihaz için: bu adrese teslim ederiz veya nota “elden teslim” yazın.",
   "es": "Para el equipo: lo entregamos en esta dirección, o escribe «recogida en mano» en la nota.",
   "pt": "Para o equipamento: entregamos nesta morada, ou escreva «levantamento em mão» na nota."
+ },
+ {
+  "ar": "رأيك",
+  "en": "Reviews",
+  "fr": "Avis",
+  "nl": "Reviews",
+  "tr": "Yorumlar",
+  "es": "Opiniones",
+  "pt": "Opiniões"
+ },
+ {
+  "ar": "<a href=\"feedback/\">💬 اكتب رأيك في النظام</a>",
+  "en": "<a href=\"feedback/\">💬 Tell us what you think</a>",
+  "fr": "<a href=\"feedback/\">💬 Donnez votre avis</a>",
+  "nl": "<a href=\"feedback/\">💬 Geef je mening</a>",
+  "tr": "<a href=\"feedback/\">💬 Görüşünüzü yazın</a>",
+  "es": "<a href=\"feedback/\">💬 Danos tu opinión</a>",
+  "pt": "<a href=\"feedback/\">💬 Dê a sua opinião</a>"
+ },
+ {
+  "ar": "رأيك · HOME ANAB",
+  "en": "Your opinion · HOME ANAB",
+  "fr": "Votre avis · HOME ANAB",
+  "nl": "Jouw mening · HOME ANAB",
+  "tr": "Görüşünüz · HOME ANAB",
+  "es": "Tu opinión · HOME ANAB",
+  "pt": "A sua opinião · HOME ANAB"
+ },
+ {
+  "ar": "رأيك يهمّنا",
+  "en": "Your opinion matters",
+  "fr": "Votre avis compte",
+  "nl": "Jouw mening telt",
+  "tr": "Görüşünüz bizim için önemli",
+  "es": "Tu opinión nos importa",
+  "pt": "A sua opinião conta"
+ },
+ {
+  "ar": "جرّبت HOME ANAB؟ اكتب لنا رأيك: ما أعجبك، وما ينقصه، وما تريد أن نضيفه.",
+  "en": "Tried HOME ANAB? Tell us what you think: what you liked, what is missing, and what you would like us to add.",
+  "fr": "Vous avez essayé HOME ANAB ? Dites-nous ce qui vous a plu, ce qui manque et ce que vous aimeriez qu'on ajoute.",
+  "nl": "HOME ANAB geprobeerd? Vertel ons wat je goed vond, wat ontbreekt en wat we mogen toevoegen.",
+  "tr": "HOME ANAB'ı denediniz mi? Neyi beğendiğinizi, neyin eksik olduğunu ve ne eklememizi istediğinizi yazın.",
+  "es": "¿Has probado HOME ANAB? Cuéntanos qué te gustó, qué falta y qué te gustaría que añadiéramos.",
+  "pt": "Experimentou o HOME ANAB? Diga-nos o que gostou, o que falta e o que gostaria que acrescentássemos."
+ },
+ {
+  "ar": "الاسم",
+  "en": "Name",
+  "fr": "Nom",
+  "nl": "Naam",
+  "tr": "Ad",
+  "es": "Nombre",
+  "pt": "Nome"
+ },
+ {
+  "ar": "البلد",
+  "en": "Country",
+  "fr": "Pays",
+  "nl": "Land",
+  "tr": "Ülke",
+  "es": "País",
+  "pt": "País"
+ },
+ {
+  "ar": "البريد الإلكتروني <small>(لا يظهر لأحد)</small>",
+  "en": "Email <small>(never shown)</small>",
+  "fr": "E-mail <small>(jamais affiché)</small>",
+  "nl": "E-mail <small>(nooit zichtbaar)</small>",
+  "tr": "E-posta <small>(asla gösterilmez)</small>",
+  "es": "Correo <small>(nunca se muestra)</small>",
+  "pt": "E-mail <small>(nunca é mostrado)</small>"
+ },
+ {
+  "ar": "أو رقم الهاتف <small>(لا يظهر لأحد)</small>",
+  "en": "or phone number <small>(never shown)</small>",
+  "fr": "ou téléphone <small>(jamais affiché)</small>",
+  "nl": "of telefoonnummer <small>(nooit zichtbaar)</small>",
+  "tr": "veya telefon numarası <small>(asla gösterilmez)</small>",
+  "es": "o teléfono <small>(nunca se muestra)</small>",
+  "pt": "ou telefone <small>(nunca é mostrado)</small>"
+ },
+ {
+  "ar": "تقييمك",
+  "en": "Your rating",
+  "fr": "Votre note",
+  "nl": "Jouw score",
+  "tr": "Puanınız",
+  "es": "Tu valoración",
+  "pt": "A sua avaliação"
+ },
+ {
+  "ar": "أوافق على نشر اسمي وبلدي ورأيي في الموقع (البريد والهاتف لا يُنشران أبداً).",
+  "en": "I agree that my name, country and opinion may be published on the site (email and phone are never published).",
+  "fr": "J'accepte que mon nom, mon pays et mon avis soient publiés sur le site (l'e-mail et le téléphone ne le sont jamais).",
+  "nl": "Ik ga akkoord dat mijn naam, land en mening op de site verschijnen (e-mail en telefoon nooit).",
+  "tr": "Adımın, ülkemin ve görüşümün sitede yayınlanmasını kabul ediyorum (e-posta ve telefon asla yayınlanmaz).",
+  "es": "Acepto que mi nombre, país y opinión se publiquen en la web (el correo y el teléfono nunca se publican).",
+  "pt": "Aceito que o meu nome, país e opinião sejam publicados no site (o e-mail e o telefone nunca são publicados)."
+ },
+ {
+  "ar": "أرسل رأيي",
+  "en": "Send my opinion",
+  "fr": "Envoyer mon avis",
+  "nl": "Mening versturen",
+  "tr": "Görüşümü gönder",
+  "es": "Enviar mi opinión",
+  "pt": "Enviar a minha opinião"
+ },
+ {
+  "ar": "🍇 شكراً لك!",
+  "en": "🍇 Thank you!",
+  "fr": "🍇 Merci !",
+  "nl": "🍇 Bedankt!",
+  "tr": "🍇 Teşekkürler!",
+  "es": "🍇 ¡Gracias!",
+  "pt": "🍇 Obrigado!"
+ },
+ {
+  "ar": "وصلنا رأيك. نقرؤه، وننشر الآراء في هذه الصفحة بعد مراجعتها.",
+  "en": "We received your opinion. We read every one, and publish opinions on this page after review.",
+  "fr": "Nous avons reçu votre avis. Nous lisons chaque avis et les publions sur cette page après relecture.",
+  "nl": "We hebben je mening ontvangen. We lezen alles en plaatsen meningen op deze pagina na nalezing.",
+  "tr": "Görüşünüz bize ulaştı. Hepsini okuyoruz ve inceledikten sonra bu sayfada yayınlıyoruz.",
+  "es": "Hemos recibido tu opinión. Las leemos todas y las publicamos en esta página tras revisarlas.",
+  "pt": "Recebemos a sua opinião. Lemos todas e publicamo-las nesta página depois de revistas."
+ },
+ {
+  "ar": "اكتب اسمك وبلدك ورأيك، وبريدك أو هاتفك.",
+  "en": "Enter your name, country and opinion, and your email or phone.",
+  "fr": "Indiquez votre nom, votre pays et votre avis, ainsi que votre e-mail ou téléphone.",
+  "nl": "Vul je naam, land en mening in, en je e-mail of telefoon.",
+  "tr": "Adınızı, ülkenizi, görüşünüzü ve e-posta veya telefonunuzu yazın.",
+  "es": "Escribe tu nombre, país y opinión, y tu correo o teléfono.",
+  "pt": "Escreva o seu nome, país e opinião, e o seu e-mail ou telefone."
+ },
+ {
+  "ar": "لم يُرسل رأيك. جرّب مرة أخرى بعد قليل.",
+  "en": "Your opinion was not sent. Please try again in a moment.",
+  "fr": "Votre avis n'a pas été envoyé. Réessayez dans un instant.",
+  "nl": "Je mening is niet verstuurd. Probeer het zo opnieuw.",
+  "tr": "Görüşünüz gönderilemedi. Birazdan tekrar deneyin.",
+  "es": "Tu opinión no se envió. Inténtalo de nuevo en un momento.",
+  "pt": "A sua opinião não foi enviada. Tente novamente daqui a pouco."
+ },
+ {
+  "ar": "آراء من جرّبوه",
+  "en": "What users say",
+  "fr": "Ce qu'en disent les utilisateurs",
+  "nl": "Wat gebruikers zeggen",
+  "tr": "Kullananlar ne diyor",
+  "es": "Lo que dicen quienes lo usan",
+  "pt": "O que dizem os utilizadores"
+ },
+ {
+  "ar": "لا توجد آراء منشورة بعد. كن أول من يكتب رأيه!",
+  "en": "No published opinions yet. Be the first to write one!",
+  "fr": "Pas encore d'avis publié. Soyez le premier à donner le vôtre !",
+  "nl": "Nog geen meningen geplaatst. Wees de eerste!",
+  "tr": "Henüz yayınlanmış görüş yok. İlk yazan siz olun!",
+  "es": "Aún no hay opiniones publicadas. ¡Sé el primero en escribir la tuya!",
+  "pt": "Ainda não há opiniões publicadas. Seja o primeiro a escrever!"
+ },
+ {
+  "ar": "<b>بياناتك:</b> البريد والهاتف لنا فقط، لنتواصل معك إن احتجنا، ولا يظهران في الموقع ولا نعطيهما لأحد. يصلنا رأيك بالبريد عبر خدمة FormSubmit.",
+  "en": "<b>Your data:</b> your email and phone are for us only, to contact you if needed. They never appear on the site and we never share them. Your opinion reaches us by email through the FormSubmit service.",
+  "fr": "<b>Vos données :</b> l'e-mail et le téléphone sont pour nous seulement, pour vous contacter si besoin. Ils n'apparaissent jamais sur le site et ne sont jamais partagés. Votre avis nous parvient par e-mail via le service FormSubmit.",
+  "nl": "<b>Je gegevens:</b> e-mail en telefoon zijn alleen voor ons, om je te contacteren indien nodig. Ze verschijnen nooit op de site en we delen ze nooit. Je mening bereikt ons per e-mail via de dienst FormSubmit.",
+  "tr": "<b>Verileriniz:</b> e-posta ve telefon yalnızca bizim içindir, gerekirse size ulaşmak için. Sitede asla görünmez ve kimseyle paylaşılmaz. Görüşünüz bize FormSubmit hizmeti üzerinden e-postayla ulaşır.",
+  "es": "<b>Tus datos:</b> el correo y el teléfono son solo para nosotros, para contactarte si hace falta. Nunca aparecen en la web ni los compartimos. Tu opinión nos llega por correo a través del servicio FormSubmit.",
+  "pt": "<b>Os seus dados:</b> o e-mail e o telefone são só para nós, para o contactar se necessário. Nunca aparecem no site nem os partilhamos. A sua opinião chega-nos por e-mail através do serviço FormSubmit."
+ },
+ {
+  "ar": "<a href=\"../\">← الصفحة الرئيسية</a> · © 2026 <span class=\"ltr\">SEFRANI HUSSEIN</span>",
+  "en": "<a href=\"../\">← Home</a> · © 2026 <span class=\"ltr\">SEFRANI HUSSEIN</span>",
+  "fr": "<a href=\"../\">← Accueil</a> · © 2026 <span class=\"ltr\">SEFRANI HUSSEIN</span>",
+  "nl": "<a href=\"../\">← Home</a> · © 2026 <span class=\"ltr\">SEFRANI HUSSEIN</span>",
+  "tr": "<a href=\"../\">← Ana sayfa</a> · © 2026 <span class=\"ltr\">SEFRANI HUSSEIN</span>",
+  "es": "<a href=\"../\">← Inicio</a> · © 2026 <span class=\"ltr\">SEFRANI HUSSEIN</span>",
+  "pt": "<a href=\"../\">← Início</a> · © 2026 <span class=\"ltr\">SEFRANI HUSSEIN</span>"
+ },
+ {
+  "ar": "جرّبت HOME ANAB؟ اكتب رأيك في النظام، ونقرأ كل رأي.",
+  "en": "Tried HOME ANAB? Tell us what you think of the system. We read every opinion.",
+  "fr": "Vous avez essayé HOME ANAB ? Donnez votre avis sur le système. Nous lisons chaque avis.",
+  "nl": "HOME ANAB geprobeerd? Geef je mening over het systeem. We lezen elke mening.",
+  "tr": "HOME ANAB'ı denediniz mi? Sistem hakkındaki görüşünüzü yazın. Her görüşü okuyoruz.",
+  "es": "¿Has probado HOME ANAB? Danos tu opinión sobre el sistema. Leemos todas.",
+  "pt": "Experimentou o HOME ANAB? Dê a sua opinião sobre o sistema. Lemos todas."
  }
 ]

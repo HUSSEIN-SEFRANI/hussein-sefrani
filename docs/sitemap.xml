@@ -2,6 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://homeanab.com/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://homeanab.com/store/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://homeanab.com/feedback/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://homeanab.com/en/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://homeanab.com/fr/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://homeanab.com/nl/</loc><lastmod>2026-12-12</lastmod></url>
@@ -14,5 +15,11 @@
   <url><loc>https://homeanab.com/tr/store/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://homeanab.com/es/store/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://homeanab.com/pt/store/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://homeanab.com/en/feedback/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://homeanab.com/fr/feedback/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://homeanab.com/nl/feedback/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://homeanab.com/tr/feedback/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://homeanab.com/es/feedback/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://homeanab.com/pt/feedback/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://homeanab.com/guide-ar.pdf</loc><lastmod>2026-12-12</lastmod></url>
 </urlset>
