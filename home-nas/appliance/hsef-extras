@@ -2568,9 +2568,34 @@ def ensure_persistent_journal():
     subprocess.run(["journalctl", "--flush"], capture_output=True)
 
 
+GAI_CONF = Path("/etc/gai.conf")
+GAI_NOTE = "# HOME ANAB: تفضيل IPv4 في كل البرامج (إن لم يخرج IPv6 من الراوتر يعلق كل اتصال مهلته قبل أن يصل IPv4)\n"
+GAI_LINE = "precedence ::ffff:0:0/96  100\n"
+
+
+def ensure_ipv4_preferred():
+    """البند 112: كل برامج الجهاز (لا التحديث وحده) تجرّب عناوين IPv4 قبل IPv6. على وايفاي بعنوان IPv6 لا يخرج من الراوتر
+    كان كل اتصال يستهلك مهلته على IPv6 أولاً. السطر هو الطريقة الموثّقة في glibc (`precedence ::ffff:0:0/96 100`)؛ يبقى
+    IPv6 مستعملاً إن لم يوجد عنوان IPv4 للموقع، ولا يُعطَّل شيء. يحترم سطراً وضعه المدير بنفسه."""
+    if FAKE:
+        return
+    try:
+        txt = GAI_CONF.read_text(encoding="utf-8") if GAI_CONF.exists() else ""
+        if _re.search(r"^\s*precedence\s+::ffff:0:0/96\s+\d+", txt, _re.M):
+            return
+        body = (txt.rstrip("\n") + "\n\n" if txt.strip() else "") + GAI_NOTE + GAI_LINE
+        tmp = GAI_CONF.with_name(GAI_CONF.name + ".hsef-tmp")
+        tmp.write_text(body, encoding="utf-8")
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, GAI_CONF)
+    except OSError:
+        return
+
+
 def net_fixups():
     """عند التحديث: إعداد الكابل المفصول، وقاعدة بطاقات الوايفاي USB، وتحويل اتصال وايفاي قديم إلى الطريقة الجديدة."""
     ensure_persistent_journal()   # البند 108
+    ensure_ipv4_preferred()   # البند 112
     ensure_linkdown_sysctl()
     try:
         wired_hardening()   # البند 33
