@@ -1,0 +1,233 @@
+<!doctype html>
+
+<!-- البند 89: صفحة «رأيك». الرأي يصل بالبريد (FormSubmit ← info@homeanab.com)، والآراء المنشورة في /reviews.json بعد موافقة صاحب المشروع. -->
+<!-- (أصل الصفحة: المتجر) الطلب يُرسل إلى ORDER_URL (FormSubmit ← info@homeanab.com؛ البديل الخاص: site/worker/order.js)
+     فيصل بريد بالطلب؛ والدفع برابط Revolut لكل منتج. بلا تتبّع ولا مكتبات خارجية. -->
+<html dir="ltr" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Your opinion · HOME ANAB</title>
+<meta content="Tried HOME ANAB? Tell us what you think of the system. We read every opinion." name="description"/>
+<meta content="strict-origin-when-cross-origin" name="referrer"/><!-- FormSubmit يحتاج عنوان الصفحة -->
+<link href="https://homeanab.com/en/feedback/" rel="canonical"/>
+<link href="https://homeanab.com/feedback/" hreflang="ar" rel="alternate"/>
+<link href="https://homeanab.com/en/feedback/" hreflang="en" rel="alternate"/>
+<link href="https://homeanab.com/fr/feedback/" hreflang="fr" rel="alternate"/>
+<link href="https://homeanab.com/nl/feedback/" hreflang="nl" rel="alternate"/>
+<link href="https://homeanab.com/tr/feedback/" hreflang="tr" rel="alternate"/>
+<link href="https://homeanab.com/es/feedback/" hreflang="es" rel="alternate"/>
+<link href="https://homeanab.com/pt/feedback/" hreflang="pt" rel="alternate"/>
+<script>
+/* اللغة: اختيار الزائر المحفوظ، وإلا لغة الهاتف (لصفحة الجذر فقط)، والعربية لغير اللغات السبع */
+(function () {
+  var L = ['ar','en','fr','nl','tr','es','pt'], here = document.documentElement.lang, saved = null;
+  try { saved = localStorage.getItem('hsef-lang'); } catch (e) {}
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[data-lang]');
+    if (a) try { localStorage.setItem('hsef-lang', a.getAttribute('data-lang')); } catch (e2) {}
+    var d = document.querySelector('details.lang');
+    if (d && !(e.target.closest && e.target.closest('details.lang'))) d.removeAttribute('open');
+  });
+  if (here !== 'ar' || /bot|crawl|spider|slurp|google|bing|yandex|lighthouse/i.test(navigator.userAgent)) return;
+  var want = saved;
+  if (!want) {
+    var prefs = navigator.languages || [navigator.language || ''];
+    for (var i = 0; i < prefs.length && !want; i++) { var c = String(prefs[i]).slice(0, 2).toLowerCase(); if (L.indexOf(c) >= 0) want = c; }
+  }
+  if (want && want !== 'ar' && L.indexOf(want) >= 0) location.replace('/' + want + location.pathname + location.search + location.hash);
+})();
+</script>
+<link href="../../img/logo.svg" rel="icon" type="image/svg+xml"/>
+<style>
+@font-face { font-family: "Cairo"; src: url("../../fonts/cairo-ar.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; font-weight: 200 1000; font-display: swap; }
+@font-face { font-family: "Cairo"; src: url("../../fonts/cairo-lat.woff2") format("woff2"); unicode-range: U+0000-024F, U+2000-206F, U+2190-21FF, U+20AC; font-weight: 200 1000; font-display: swap; }
+:root {
+  --bg: #faf7fd; --card: #ffffff; --ink: #1f1630; --muted: #5b5170; --line: #e7def3;
+  --grape: #7e22ce; --grape-d: #581c87; --grape-l: #f3e8ff; --leaf: #15803d; --leaf-l: #ecfdf3;
+  --sale: #dc2626; --shadow: 0 6px 24px rgba(88, 28, 135, .08);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #130d1c; --card: #1d1529; --ink: #f2ecfa; --muted: #b6a9c9; --line: #33274a;
+    --grape: #c084fc; --grape-d: #e9d5ff; --grape-l: #2a1b40; --leaf: #4ade80; --leaf-l: #12261a;
+    --sale: #f87171; --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Cairo", system-ui, sans-serif; font-size: 17px; line-height: 1.7; }
+a { color: var(--grape); }
+img { max-width: 100%; height: auto; display: block; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+.ltr { direction: ltr; unicode-bidi: isolate; }
+nav { border-bottom: 1px solid var(--line); background: var(--bg); }
+nav .wrap { display: flex; align-items: center; gap: 16px; height: 60px; }
+nav img { height: 34px; width: auto; }
+nav .back { margin-inline-start: auto; font-weight: 700; text-decoration: none; }
+header { text-align: center; padding: 40px 0 10px; }
+h1 { font-size: clamp(28px, 5vw, 40px); margin: 0; color: var(--grape-d); }
+.lead { color: var(--muted); margin: 6px auto 0; max-width: 640px; }
+.badge-sale { display: inline-block; margin-top: 12px; background: var(--sale); color: #fff; border-radius: 999px; padding: 2px 14px; font-weight: 800; }
+
+.products { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px; margin: 28px 0; }
+.prod { position: relative; background: var(--card); border: 2px solid var(--line); border-radius: 20px; padding: 22px 20px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow); }
+.prod.best { border-color: var(--grape); }
+.prod .tag { position: absolute; top: -13px; inset-inline-start: 18px; background: var(--grape); color: #fff; border-radius: 999px; padding: 0 12px; font-size: 14px; font-weight: 800; }
+.prod .ic { font-size: 40px; line-height: 1; }
+.prod h2 { margin: 0; font-size: 21px; }
+.prod .price { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.prod .now { font-size: 34px; font-weight: 800; color: var(--grape-d); }
+.prod .was { color: var(--muted); text-decoration: line-through; font-size: 19px; }
+.prod .off { background: var(--sale); color: #fff; border-radius: 8px; padding: 0 8px; font-weight: 800; font-size: 15px; }
+.prod ul { margin: 0; padding-inline-start: 20px; color: var(--muted); }
+.prod button { margin-top: auto; }
+.btn { font: inherit; display: inline-flex; justify-content: center; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 14px; font-weight: 800; text-decoration: none; font-size: 17px; border: 2px solid var(--grape); background: var(--grape); color: #fff; cursor: pointer; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn { color: #1d1529; } }
+.btn.alt { background: transparent; color: var(--grape); }
+.btn[disabled] { opacity: .5; cursor: wait; }
+
+/* نموذج الطلب */
+#order { display: none; background: var(--card); border: 2px solid var(--grape); border-radius: 20px; padding: 22px 20px; margin: 10px auto 30px; max-width: 620px; scroll-margin-top: 16px; }
+#order.open { display: block; }
+#order h2 { margin: 0 0 4px; color: var(--grape-d); }
+#order .sum { background: var(--grape-l); border-radius: 12px; padding: 8px 14px; font-weight: 700; margin: 8px 0 14px; }
+label { display: block; font-weight: 700; margin: 10px 0 4px; }
+label small { font-weight: 400; color: var(--muted); }
+input, textarea { width: 100%; font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+input:focus, textarea:focus { outline: 2px solid var(--grape); border-color: transparent; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin-top: 14px; }
+.check input { width: auto; margin-top: 6px; }
+.hp { position: absolute; inset-inline-start: -9999px; }
+.hint { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+.err { color: var(--sale); font-weight: 700; min-height: 1.7em; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+
+/* بعد الطلب */
+#done { display: none; text-align: center; }
+#done.open { display: block; }
+#done .num { font-size: 30px; font-weight: 800; color: var(--grape-d); direction: ltr; }
+#done ol { text-align: start; max-width: 480px; margin: 12px auto; }
+
+.how { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 10px 0 30px; }
+.how div { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; }
+.how b { color: var(--grape-d); }
+.terms { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line); padding: 18px 0 40px; }
+.terms h3 { color: var(--ink); font-size: 17px; margin: 0 0 4px; }
+
+nav .back { margin-inline-start: auto; white-space: nowrap; font-size: 15px; }
+nav .lang { position: relative; font-size: 15px; background: none; border: 0; padding: 0; margin: 0; }
+nav .lang summary { list-style: none; cursor: pointer; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+nav .lang summary::-webkit-details-marker { display: none; }
+nav .langlist { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 6px; display: grid; min-width: 160px; z-index: 10; }
+nav .langlist a { padding: 8px 12px; border-radius: 10px; text-decoration: none; color: var(--ink); font-weight: 600; }
+nav .langlist a:hover, nav .langlist a[aria-current] { background: var(--grape-l); color: var(--grape-d); }
+
+/* صفحة الرأي */
+#order.open { display: block; }
+.stars { display: flex; gap: 6px; direction: ltr; justify-content: flex-end; }
+html[dir="ltr"] .stars { justify-content: flex-start; }
+.stars button { font-size: 34px; line-height: 1; background: none; border: 0; cursor: pointer; color: var(--line); padding: 0 2px; }
+.stars button.on { color: #f59e0b; }
+.reviews { max-width: 760px; margin: 10px auto 30px; }
+.reviews h2 { color: var(--grape-d); }
+.rv { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 18px; margin-bottom: 12px; }
+.rv-h { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.rv-h span { color: var(--muted); }
+.rv-s { color: #f59e0b !important; margin-inline-start: auto; letter-spacing: 2px; }
+.rv p { margin: 6px 0 0; white-space: pre-line; }
+.muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<nav><div class="wrap"><a href="../"><img alt="HOME ANAB" height="34" src="../../img/logo.svg" width="180"/></a><a class="back" href="../">← Home</a><details class="lang"><summary aria-label="Language">🌐 <span>English</span></summary><div class="langlist"><a data-lang="ar" href="/feedback/" hreflang="ar" lang="ar">العربية</a><a aria-current="true" data-lang="en" href="/en/feedback/" hreflang="en" lang="en">English</a><a data-lang="fr" href="/fr/feedback/" hreflang="fr" lang="fr">Français</a><a data-lang="nl" href="/nl/feedback/" hreflang="nl" lang="nl">Nederlands</a><a data-lang="tr" href="/tr/feedback/" hreflang="tr" lang="tr">Türkçe</a><a data-lang="es" href="/es/feedback/" hreflang="es" lang="es">Español</a><a data-lang="pt" href="/pt/feedback/" hreflang="pt" lang="pt">Português</a></div></details></div></nav>
+<main class="wrap">
+<header>
+<h1>Your opinion matters</h1>
+<p class="lead">Tried HOME ANAB? Tell us what you think: what you liked, what is missing, and what you would like us to add.</p>
+</header>
+<section aria-live="polite" class="open" id="order">
+<form id="form" novalidate="">
+<label for="f-name">Name</label>
+<input autocomplete="name" id="f-name" maxlength="60" name="name" required=""/>
+<label for="f-country">Country</label>
+<input autocomplete="country-name" id="f-country" maxlength="40" name="country" required=""/>
+<label for="f-email">Email <small>(never shown)</small></label>
+<input autocomplete="email" dir="ltr" id="f-email" maxlength="120" name="email" type="email"/>
+<label for="f-phone">or phone number <small>(never shown)</small></label>
+<input autocomplete="tel" dir="ltr" id="f-phone" maxlength="30" name="phone" placeholder="+32 …" type="tel"/>
+<label>Your rating</label>
+<div class="stars" id="stars" role="radiogroup">
+<button aria-label="1" data-v="1" type="button">★</button><button aria-label="2" data-v="2" type="button">★</button><button aria-label="3" data-v="3" type="button">★</button><button aria-label="4" data-v="4" type="button">★</button><button aria-label="5" data-v="5" type="button">★</button>
+</div>
+<label for="f-text">Reviews</label>
+<textarea id="f-text" maxlength="1500" name="text" required="" rows="5"></textarea>
+<input aria-hidden="true" autocomplete="off" class="hp" name="website" tabindex="-1"/>
+<label class="check"><input checked="" id="f-pub" type="checkbox"/> <span>I agree that my name, country and opinion may be published on the site (email and phone are never published).</span></label>
+<p class="err" id="err"></p>
+<div class="row"><button class="btn" id="send" type="submit">Send my opinion</button></div>
+</form>
+<div id="done">
+<h2>🍇 Thank you!</h2>
+<p>We received your opinion. We read every one, and publish opinions on this page after review.</p>
+</div>
+</section>
+<span hidden="" id="t-missing">Enter your name, country and opinion, and your email or phone.</span>
+<span hidden="" id="t-fail">Your opinion was not sent. Please try again in a moment.</span>
+<section class="reviews">
+<h2>What users say</h2>
+<div id="list"></div>
+<p class="muted" id="empty">No published opinions yet. Be the first to write one!</p>
+</section>
+<section class="terms">
+<p><b>Your data:</b> your email and phone are for us only, to contact you if needed. They never appear on the site and we never share them. Your opinion reaches us by email through the FormSubmit service.</p>
+<p><a href="../">← Home</a> · © 2026 <span class="ltr">SEFRANI HUSSEIN</span></p>
+</section>
+</main>
+<script>
+(function () {
+  var ORDER_URL = 'https://formsubmit.co/ajax/info@homeanab.com';
+  var $ = function (q) { return document.querySelector(q); };
+  var rating = 5;
+  function paint() { document.querySelectorAll('#stars button').forEach(function (b) { b.classList.toggle('on', +b.dataset.v <= rating); b.setAttribute('aria-checked', +b.dataset.v === rating); }); }
+  document.querySelectorAll('#stars button').forEach(function (b) { b.addEventListener('click', function () { rating = +b.dataset.v; paint(); }); });
+  paint();
+  $('#form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target, err = $('#err'); err.textContent = '';
+    var email = f.email.value.trim(), phone = f.phone.value.trim();
+    if (!f.name.value.trim() || !f.country.value.trim() || !f.text.value.trim() || (!email && !phone) || (email && !f.email.checkValidity())) {
+      err.textContent = $('#t-missing').textContent; return;
+    }
+    if (f.website.value) return;
+    var btn = $('#send'); btn.disabled = true;
+    var mail = {
+      _subject: 'رأي جديد: ' + f.name.value.trim() + ' (' + f.country.value.trim() + ') ' + '★'.repeat(rating),
+      _template: 'table', _captcha: 'false',
+      'الاسم': f.name.value.trim(), 'البلد': f.country.value.trim(), email: email || '-', 'الهاتف': phone || '-',
+      'التقييم': rating + ' / 5', 'الرأي': f.text.value.trim(), 'النشر': $('#f-pub').checked ? 'موافق على النشر' : 'لا ينشر', 'اللغة': document.documentElement.lang
+    };
+    fetch(ORDER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(mail) })
+      .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (j) { if (j && (j.success === false || j.success === 'false')) throw 0; f.hidden = true; $('#done').classList.add('open'); })
+      .catch(function () { btn.disabled = false; err.textContent = $('#t-fail').textContent; });
+  });
+  // الآراء المنشورة (يضيفها صاحب المشروع بعد المراجعة)
+  fetch('/reviews.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : []; }).then(function (list) {
+    if (!list || !list.length) return;
+    $('#empty').hidden = true;
+    var box = $('#list');
+    list.forEach(function (v) {
+      var c = document.createElement('article'); c.className = 'rv';
+      var h = document.createElement('div'); h.className = 'rv-h';
+      var n = document.createElement('b'); n.textContent = v.name; h.appendChild(n);
+      var co = document.createElement('span'); co.textContent = v.country || ''; h.appendChild(co);
+      var st = document.createElement('span'); st.className = 'rv-s'; st.textContent = '★'.repeat(v.stars || 5); h.appendChild(st);
+      var t = document.createElement('p'); t.textContent = v.text; t.dir = 'auto';
+      c.appendChild(h); c.appendChild(t); box.appendChild(c);
+    });
+  }).catch(function () {});
+})();
+</script>
+<script defer="" src="/vine.js"></script>
+</body>
+</html>

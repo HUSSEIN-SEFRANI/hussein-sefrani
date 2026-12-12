@@ -20,7 +20,7 @@ AR = re.compile(r"[؀-ۿ]")
 UNIT = {"title", "h1", "h2", "h3", "p", "li", "summary", "figcaption", "a", "div", "span", "b", "label", "button"}
 BLOCK = {"title", "h1", "h2", "h3", "p", "li", "summary", "figcaption"}
 ATTRS = ["alt", "content", "aria-label", "data-name"]
-PAGES = ["", "store/"]   # docs/<page>index.html ← docs/<lang>/<page>index.html
+PAGES = ["", "store/", "feedback/"]   # docs/<page>index.html ← docs/<lang>/<page>index.html
 
 def norm(x):
     return re.sub(r"\s+", " ", x).strip()
