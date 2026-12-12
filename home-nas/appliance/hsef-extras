@@ -1209,13 +1209,71 @@ def emerg_remove_key():
     print(json.dumps({"ok": True}))
 
 
+def ipv4_first():
+    """البند 109: يجعل أي اتصال بالإنترنت يجرّب عناوين IPv4 قبل IPv6. على وايفاي بعنوان IPv6 لا يخرج
+    إلى الإنترنت كان كل عنوان IPv6 يستهلك مهلته كاملة (30 ثانية × عدة عناوين) قبل أن يصل IPv4،
+    فتعلق لوحة التحكم عند «البحث عن تحديث». لا يحذف IPv6: يبقى احتياطاً بعد IPv4."""
+    import contextlib
+    import socket
+
+    @contextlib.contextmanager
+    def cm():
+        real = socket.getaddrinfo
+
+        def gai(*a, **k):
+            return sorted(real(*a, **k), key=lambda r: r[0] != socket.AF_INET)   # الترتيب ثابت: IPv4 أولاً
+
+        socket.getaddrinfo = gai
+        try:
+            yield
+        finally:
+            socket.getaddrinfo = real
+    return cm()
+
+
+def deadline(seconds: float, msg: str):
+    """مهلة كلية: بعدها يُطبع السبب وتنتهي العملية، فلا تبقى لوحة التحكم تنتظر بلا جواب (DNS أو اتصال عالق)."""
+    import threading
+
+    def fire():
+        print(f"hsef-extras: {msg}", file=sys.stderr, flush=True)
+        os._exit(1)
+    t = threading.Timer(seconds, fire)
+    t.daemon = True
+    t.start()
+    return t
+
+
+def update_net_probe() -> str:
+    """البند 109: لتقرير الدعم: هل يصل الجهاز إلى مصدر التحديث عبر IPv4 وعبر IPv6، وكم يستغرق كل منهما."""
+    import socket
+    import time
+    host, res = "raw.githubusercontent.com", []
+    for name, fam in (("IPv4", socket.AF_INET), ("IPv6", socket.AF_INET6)):
+        t0 = time.time()
+        try:
+            infos = socket.getaddrinfo(host, 443, fam, socket.SOCK_STREAM)
+            t1 = time.time()
+            sk = socket.socket(fam, socket.SOCK_STREAM)
+            sk.settimeout(4)
+            try:
+                sk.connect(infos[0][4])
+                r = f"ok (DNS {t1 - t0:.1f}s، اتصال {time.time() - t1:.1f}s)"
+            finally:
+                sk.close()
+        except Exception as e:
+            r = f"فشل بعد {time.time() - t0:.1f}s: {type(e).__name__} {str(e)[:80]}"
+        res.append(f"{name}: {r}")
+    return "\n".join(res)
+
+
 def latest_release() -> dict:
     """ملف التحديث في فرع updates بالمستودع (صفحة الإصدار تعرض ملف الإيزو فقط).
     latest.json: {"version": "1.8.1", "file": "hsef-app-1.8.1.tar.gz", "sha256": "…"}"""
     import urllib.request
     req = urllib.request.Request(f"{UPDATES}/latest.json", headers={"User-Agent": "hsef-update", "Cache-Control": "no-cache"})
     try:
-        d = json.loads(urllib.request.urlopen(req, timeout=30).read())
+        d = json.loads(urllib.request.urlopen(req, timeout=12).read())
         v = str(d["version"])
         return {"version": v, "notes": str(d.get("notes") or "")[:4000], "sha256": d.get("sha256"),
                 "url": f"{UPDATES}/{d['file']}" if d.get("file") else None,
@@ -1239,10 +1297,14 @@ def update_check():
     if FAKE:
         print(json.dumps({"current": cur, "latest": "9.9", "available": True, "notes": "test", "url": "x"}))
         return
+    wd = deadline(40, "cannot reach GitHub: timed out")   # البند 109
     try:
-        r = latest_release()
+        with ipv4_first():
+            r = latest_release()
     except Exception as e:
         die(f"cannot reach GitHub: {e}")
+    finally:
+        wd.cancel()
     sig = r.get("signature", "missing")
     newer = bool(r["url"]) and vtuple(r["version"]) > vtuple(cur)
     print(json.dumps({"current": cur, "latest": r["version"], "notes": r["notes"], "page": r["page"], "signature": sig,
@@ -1291,7 +1353,7 @@ def update_apply():
     print(f"downloading HOME ANAB {r['version']} ...", flush=True)
     tmp = Path(tempfile.mkdtemp(prefix="hsef-dl-"))
     pkg = tmp / "app.tar.gz"
-    with urllib.request.urlopen(r["url"], timeout=120) as resp, open(pkg, "wb") as f:
+    with ipv4_first(), urllib.request.urlopen(r["url"], timeout=120) as resp, open(pkg, "wb") as f:
         shutil.copyfileobj(resp, f)
     if r.get("sha256"):
         import hashlib
@@ -4050,6 +4112,7 @@ def support_report():
 
     me("update-status", "update-status")
     out["update-log"] = "(fake)" if FAKE else tail(UPD_LOG, 120)
+    out["update-net"] = "(fake)" if FAKE else update_net_probe()   # البند 109
     out["extras-log"] = "(fake)" if FAKE else tail(LOG, 150)
     cmd("failed-units", ["systemctl", "--failed", "--no-pager", "--plain"])
     cmd("journal-warnings", ["journalctl", "-b", "-p", "warning", "--no-pager", "-n", "600", "-o", "short-iso"])
