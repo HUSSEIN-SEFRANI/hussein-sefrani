@@ -1566,7 +1566,7 @@ WIFI_RULES = Path("/etc/udev/rules.d/90-hsef-wifi.rules")
 def write_wifi_rules():
     """قاعدة udev: عند توصيل بطاقة وايفاي (USB) نفكّ قفلها ونستعمل عليها الشبكة المحفوظة."""
     rules = ('ACTION=="add", SUBSYSTEM=="net", KERNEL=="wl*", '
-             'RUN+="/usr/bin/systemd-run --no-block --collect /usr/local/sbin/hsef-extras wifi-hotplug %k"\n')
+             'RUN+="/usr/bin/systemd-run --no-block --collect --property=KillMode=process /usr/local/sbin/hsef-extras wifi-hotplug %k"\n')
     # بطاقات Realtek «Driver Free» (مثل AC600 + BT بشريحة RTL8821CU) تظهر أولاً كقرص تعريفات لويندوز (0bda:1a2b):
     # نرسل لها أمر الإخراج فتتحول إلى بطاقة وايفاي وبلوتوث (احتياطاً إن لم تكفِ قواعد usb-modeswitch-data)
     for pid in ("1a2b", "1a2c"):
@@ -2002,19 +2002,44 @@ def net_set(mode: str, ip="", prefix="24", gateway="", dns="", iface=""):
     if FAKE:
         return
     ensure_dns_hook()
+    snap = net_snapshot(kind)   # البند 108: الإعداد القائم الآن، قبل أن يُستبدل
     net_write_files(ifc, kind, static, dns_list)
     NET_PENDING.write_text(json.dumps({"iface": ifc, "kind": kind, "mode": mode, "ip": ip if static else None}))
     subprocess.run(["systemctl", "stop", "hsef-net-revert.timer"], capture_output=True)
-    run(["systemd-run", "--unit=hsef-net-revert", "--on-active=180", "--collect", "/usr/local/sbin/hsef-extras", "net-revert"])
+    run([*DETACH, "--unit=hsef-net-revert", "--on-active=180", "/usr/local/sbin/hsef-extras", "net-revert"])
     # إعادة تشغيل الواجهة في الخلفية (الاتصال الحالي سينقطع إن كان عبر هذا المنفذ)
     base = f"; /usr/local/sbin/hsef-extras wired-base {ifc}" if kind == "wired" else ""   # البند 78: للكابل فقط
-    run(["systemd-run", "--unit=hsef-net-apply", "--collect", "/bin/sh", "-c",
-         f"sleep 2; ifdown --force {ifc}; ip link set {ifc} up; ifup {ifc}{base}; sleep 3; /usr/local/sbin/hsef-extras dns-apply; systemctl restart avahi-daemon"])
+    run([*DETACH, "--unit=hsef-net-apply", "/bin/sh", "-c",
+         f"sleep 2; {ifdown_cmd(ifc, snap)}; ip link set {ifc} up; ifup {ifc}{base}; sleep 3; /usr/local/sbin/hsef-extras dns-apply; systemctl restart avahi-daemon"])
+
+
+# البند 108: برامج الشبكة الخلفية (wpa_supplicant وdhcpcd) يبدأها ifup داخل وحدة systemd-run المؤقتة. وبالإعداد الافتراضي
+# يقتل systemd كل ما بقي في الوحدة حين تنتهي، فكان الوايفاي ينقطع بعد كل تغيير في الشبكة ولا يعود (ولا الرجوع التلقائي).
+# KillMode=process يترك هذه البرامج حية.
+DETACH = ["systemd-run", "--collect", "--property=KillMode=process"]
+NET_SNAP = Path("/run/hsef-net-snap")
+
+
+def net_snapshot(kind: str):
+    """نسخة من إعداد المنفذ الحالي (الكابل أو الوايفاي) لنوقفه بالأسلوب الذي بدأ به فعلاً."""
+    try:
+        NET_SNAP.mkdir(parents=True, exist_ok=True)
+        dst = NET_SNAP / f"{kind}.conf"
+        shutil.copyfile(IFACES if kind == "wired" else WIFI_FILE, dst)
+        return dst
+    except OSError:
+        return None
+
+
+def ifdown_cmd(ifc: str, snap=None) -> str:
+    """ifdown بالإعداد القديم: بالإعداد الجديد لا يوقف dhcpcd القديم (يبقى حياً ويتنازع العنوان مع الثابت)."""
+    return f"ifdown --force -i {snap} {ifc}" if snap else f"ifdown --force {ifc}"
 
 
 def net_revert():
+    snaps = {k: net_snapshot(k) for k in ("wired", "wifi")}   # ما هو مطبَّق الآن، قبل أن تُرجَع الملفات
     for ifc, kind in net_restore_files():
-        subprocess.run(["sh", "-c", f"ifdown --force {ifc}; ip link set {ifc} up; ifup {ifc}"], capture_output=True, timeout=120)
+        subprocess.run(["sh", "-c", f"{ifdown_cmd(ifc, snaps.get(kind))}; ip link set {ifc} up; ifup {ifc}"], capture_output=True, timeout=120)
         if kind == "wired":
             wired_base(ifc)   # البند 78
     _time.sleep(3)
@@ -2341,8 +2366,31 @@ def net_diag():
                       "ethtool": bool(shutil.which("ethtool"))}, ensure_ascii=False))
 
 
+JOURNALD_DROPIN = Path("/etc/systemd/journald.conf.d/hsef-persist.conf")
+JOURNAL_DIR = Path("/var/log/journal")
+
+
+def ensure_persistent_journal():
+    """البند 108: سجل النظام يبقى بعد إعادة التشغيل. كان يضيع، فمن أعاد التشغيل لحلّ عطل في الشبكة لا يرى تقريرُ الدعم سببه."""
+    if FAKE:
+        return
+    want = "[Journal]\nStorage=persistent\nSystemMaxUse=300M\n"
+    try:
+        if JOURNALD_DROPIN.exists() and JOURNALD_DROPIN.read_text() == want and JOURNAL_DIR.is_dir():
+            return
+        JOURNAL_DIR.mkdir(parents=True, exist_ok=True)
+        JOURNALD_DROPIN.parent.mkdir(parents=True, exist_ok=True)
+        JOURNALD_DROPIN.write_text(want)
+    except OSError:
+        return
+    subprocess.run(["systemd-tmpfiles", "--create", "--prefix", str(JOURNAL_DIR)], capture_output=True)
+    subprocess.run(["systemctl", "restart", "systemd-journald"], capture_output=True)   # يبدأ التخزين الدائم
+    subprocess.run(["journalctl", "--flush"], capture_output=True)
+
+
 def net_fixups():
     """عند التحديث: إعداد الكابل المفصول، وقاعدة بطاقات الوايفاي USB، وتحويل اتصال وايفاي قديم إلى الطريقة الجديدة."""
+    ensure_persistent_journal()   # البند 108
     ensure_linkdown_sysctl()
     try:
         wired_hardening()   # البند 33
@@ -4006,7 +4054,15 @@ def support_report():
     cmd("failed-units", ["systemctl", "--failed", "--no-pager", "--plain"])
     cmd("journal-warnings", ["journalctl", "-b", "-p", "warning", "--no-pager", "-n", "600", "-o", "short-iso"])
     cmd("journal-services", ["journalctl", "-b", "--no-pager", "-n", "400", "-o", "short-iso", "-u", "homenas", "-u", "hsef-tv",
-                             "-u", "bluetooth", "-u", "networking", "-u", "dhcpcd", "-u", "smbd", "-u", "hsef-update"])
+                             "-u", "bluetooth", "-u", "networking", "-u", "dhcpcd", "-u", "smbd", "-u", "hsef-update",
+                             "-u", "hsef-net-apply", "-u", "hsef-net-revert"])
+    # البند 108: سجل الوايفاي (wpa_supplicant وdhcpcd) من أي وحدة، لأن مكانه يتغير بحسب من شغّله
+    cmd("journal-wifi", ["journalctl", "-b", "--no-pager", "-n", "300", "-o", "short-iso", "-t", "wpa_supplicant", "-t", "dhcpcd"])
+    # البند 108: الإقلاع السابق (إن كان السجل دائماً): هنا يظهر ما سبق عطلاً انتهى بإعادة التشغيل
+    cmd("boots", ["journalctl", "--list-boots", "--no-pager"])
+    cmd("journal-prev-net", ["journalctl", "-b", "-1", "--no-pager", "-n", "400", "-o", "short-iso", "-u", "networking", "-u", "dhcpcd",
+                             "-u", "hsef-net-apply", "-u", "hsef-net-revert", "-u", "homenas"])
+    cmd("journal-prev-wifi", ["journalctl", "-b", "-1", "--no-pager", "-n", "300", "-o", "short-iso", "-t", "wpa_supplicant", "-t", "dhcpcd"])
     cmd("kernel", ["journalctl", "-k", "-b", "--no-pager", "-n", "300", "-o", "short-iso"])
     cmd("disks", ["lsblk", "-o", "NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL,TRAN"])
     cmd("df", ["df", "-hT", "-x", "tmpfs", "-x", "devtmpfs", "-x", "squashfs"])

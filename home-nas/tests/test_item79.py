@@ -53,7 +53,7 @@ o = subprocess.run([sys.executable, str(APP / "appliance/hsef-extras"), "support
 d = json.loads(o.stdout or "{}")
 src = (APP / "appliance/hsef-extras").read_text().split("def support_report", 1)[1].split("\ndef ", 1)[0]
 res.append(ok(o.returncode == 0 and {"journal-warnings", "net-diag", "hw-diag"} <= set(d)
-              and not re.search(r"config\.json|network\.json|wpa_supplicant|EMERG_FILE", src.split('"""', 2)[2]),
+              and not re.search(r"config\.json|network\.json|wpa_supplicant/|WIFI_CONF|hsef-wifi\.conf|EMERG_FILE", src.split('"""', 2)[2]),
               "hsef-extras support-report يرجع JSON ولا يقرأ ملفات الإعدادات أو الأسرار"))
 js = (APP / "static/js/apps/system.js").read_text()
 res.append(ok("/api/admin/support-report" in js and "ولا يحتوي كلمات سر أو ملفات" in js, "زر «تصدير تقرير للدعم» وجملة الخصوصية في «سجل النشاط»"))
