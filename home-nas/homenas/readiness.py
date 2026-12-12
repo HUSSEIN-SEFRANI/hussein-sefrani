@@ -95,7 +95,7 @@ def _update(raw: dict, upd: dict | None) -> dict:
     if (upd.get("status") or {}).get("running"):
         return _row("update", L, "ok", "يجري التحديث الآن")
     if upd.get("error"):
-        return _row("update", L, "warn", "تعذّر فحص التحديث", "افحص مرة أخرى بعد قليل.")
+        return _row("update", L, "warn", "تعذّر فحص التحديث: " + str(upd["error"])[:120], "افحص مرة أخرى بعد قليل.")
     cur, new = upd.get("current", ""), upd.get("latest", "")
     if upd.get("sig_blocked"):
         return _row("update", L, "bad", f"التحديث {new} مرفوض: توقيعه ليس من HOME ANAB",
@@ -107,6 +107,29 @@ def _update(raw: dict, upd: dict | None) -> dict:
     if sig and sig != "ok":
         return _row("update", L, "warn", f"النظام محدّث ({cur})، لكن ملف التحديث بلا توقيع صحيح", "افحص مرة أخرى لاحقاً.")
     return _row("update", L, "ok", f"النظام محدّث ({cur})" + (" · التوقيع ✔" if sig == "ok" else ""))
+
+
+def _source(src: dict | None) -> dict | None:
+    """البند 111: «مصدر التحديث»: هل يصل الجهاز إلى raw.githubusercontent.com (المصدر الفعلي) عبر IPv4 وIPv6؟
+    سطر «الإنترنت» يفحص github.com وحده ولا يجرّب IPv6، فكان يقول «سليم» والتحديث معلّق."""
+    if not isinstance(src, dict) or not isinstance(src.get("IPv4"), dict):
+        return None
+    L = "مصدر التحديث"
+    v4, v6 = src["IPv4"], src.get("IPv6") or {}
+    if not v4.get("ok"):
+        why = ("لا يجيب (انتهت المهلة)" if v4.get("kind") == "timeout"
+               else "لا عنوان IPv4 له" if v4.get("kind") == "noaddr" else "رفض الاتصال")
+        return _row("source", L, "bad", f"لا يصل إلى مصدر التحديث عبر IPv4: {why}",
+                    "الإنترنت قد يعمل لكن هذا الموقع لا يُجاب: جرّب بعد قليل أو غيّر DNS في «الشبكة والأجهزة»، "
+                    "وحدّث من فلاشة في «النظام» ← «التحديث» إن لزم.")
+    ms = int(((v4.get("dns") or 0) + (v4.get("connect") or 0)) * 1000)
+    if v6.get("ok"):
+        return _row("source", L, "ok", f"يصل عبر IPv4 وIPv6 · {ms} ms")
+    if v6.get("kind") == "timeout":
+        return _row("source", L, "warn", "IPv4 يصل، لكن IPv6 يعلّق (لا يعود جواب)",
+                    "التحديث يجرّب IPv4 أولاً فلا يتأثر (من الإصدار 2.1.5). وإن بقيت مشكلة: أعد تشغيل الراوتر "
+                    "أو أطفئ IPv6 فيه.")
+    return _row("source", L, "ok", f"يصل عبر IPv4 · {ms} ms · IPv6 غير متاح (لا يؤثر)")
 
 
 # البند 91: سطر DNS يقول أي خادم يُستعمل وماذا قال، والحل حسب المنفذ (الكابل أو الوايفاي)
@@ -172,6 +195,9 @@ def evaluate(raw: dict | None, upd: dict | None = None, arrays=None, disks=None,
             else:
                 rows.append(_row("internet", "الإنترنت", "bad", "لا يصل إلى GitHub",
                                  "تأكد أن الراوتر متصل بالإنترنت (جرّب الهاتف على الشبكة نفسها)."))
+            srow = _source(raw.get("source"))
+            if srow:
+                rows.append(srow)
         rows.append(_clock(raw))
         rows.append(_row("offline", "وضع «بدون إنترنت»", "warn", "مفعّل: لا تحديثات ولا اتصال",
                          "إن أردت التحديث: أطفئه في «الأمان والخصوصية» ← «العمل بدون إنترنت».") if off

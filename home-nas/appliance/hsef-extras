@@ -1244,27 +1244,69 @@ def deadline(seconds: float, msg: str):
     return t
 
 
+def probe_family(host: str, fam: int, timeout: float = 4.0) -> dict:
+    """البند 111: اتصال TCP واحد بالمنفذ 443 عبر عائلة عناوين واحدة (IPv4 أو IPv6).
+    kind: ok، أو noaddr (لا عنوان من هذه العائلة)، أو timeout (يعلق: الحالة التي تبطئ التحديث)، أو fail (يُرفض فوراً)."""
+    import socket
+    import time
+    t0 = time.time()
+    try:
+        infos = socket.getaddrinfo(host, 443, fam, socket.SOCK_STREAM)
+    except socket.gaierror as e:
+        return {"ok": False, "kind": "noaddr", "s": round(time.time() - t0, 1), "error": f"{type(e).__name__} {str(e)[:80]}"}
+    except Exception as e:   # noqa: BLE001
+        return {"ok": False, "kind": "fail", "s": round(time.time() - t0, 1), "error": f"{type(e).__name__} {str(e)[:80]}"}
+    t1 = time.time()
+    sk = None
+    try:   # إنشاء المقبس أيضاً داخل try: جهاز بلا IPv6 في النواة يرمي OSError هنا، ولا يجوز أن يسقط تقرير الدعم
+        sk = socket.socket(fam, socket.SOCK_STREAM)
+        sk.settimeout(timeout)
+        sk.connect(infos[0][4])
+        return {"ok": True, "kind": "ok", "dns": round(t1 - t0, 1), "connect": round(time.time() - t1, 1)}
+    except (socket.timeout, TimeoutError) as e:
+        return {"ok": False, "kind": "timeout", "s": round(time.time() - t0, 1), "error": f"{type(e).__name__} {str(e)[:80]}"}
+    except Exception as e:   # noqa: BLE001
+        return {"ok": False, "kind": "fail", "s": round(time.time() - t0, 1), "error": f"{type(e).__name__} {str(e)[:80]}"}
+    finally:
+        if sk is not None:
+            sk.close()
+
+
 def update_net_probe() -> str:
     """البند 109: لتقرير الدعم: هل يصل الجهاز إلى مصدر التحديث عبر IPv4 وعبر IPv6، وكم يستغرق كل منهما."""
     import socket
-    import time
-    host, res = "raw.githubusercontent.com", []
+    res = []
     for name, fam in (("IPv4", socket.AF_INET), ("IPv6", socket.AF_INET6)):
-        t0 = time.time()
-        try:
-            infos = socket.getaddrinfo(host, 443, fam, socket.SOCK_STREAM)
-            t1 = time.time()
-            sk = socket.socket(fam, socket.SOCK_STREAM)
-            sk.settimeout(4)
-            try:
-                sk.connect(infos[0][4])
-                r = f"ok (DNS {t1 - t0:.1f}s، اتصال {time.time() - t1:.1f}s)"
-            finally:
-                sk.close()
-        except Exception as e:
-            r = f"فشل بعد {time.time() - t0:.1f}s: {type(e).__name__} {str(e)[:80]}"
-        res.append(f"{name}: {r}")
+        r = probe_family("raw.githubusercontent.com", fam)
+        res.append(f"{name}: " + (f"ok (DNS {r['dns']:.1f}s، اتصال {r['connect']:.1f}s)" if r["ok"]
+                                  else f"فشل بعد {r['s']:.1f}s: {r['error']}"))
     return "\n".join(res)
+
+
+def source_probe(timeout: float = 4.0, total: float = 10.0) -> dict:
+    """البند 111: لـ«فحص الجاهزية»: مصدر التحديث الفعلي (raw.githubusercontent.com) عبر IPv4 وIPv6 معاً، كلٌّ في خيط،
+    ويُنتظران `total` ثانية كحدٍّ أقصى (الفحص يقيس فقط ولا يغيّر شيئاً)."""
+    import socket
+    import threading
+    import time
+    host, res = "raw.githubusercontent.com", {}
+
+    def one(name, fam):
+        try:
+            res[name] = probe_family(host, fam, timeout)
+        except Exception as e:   # noqa: BLE001
+            res[name] = {"ok": False, "kind": "fail", "s": 0.0, "error": f"{type(e).__name__} {str(e)[:80]}"}
+    ths = []
+    for name, fam in (("IPv4", socket.AF_INET), ("IPv6", socket.AF_INET6)):
+        th = threading.Thread(target=one, args=(name, fam), daemon=True)
+        th.start()
+        ths.append(th)
+    end = time.time() + total
+    for th in ths:
+        th.join(max(0.1, end - time.time()))
+    for name in ("IPv4", "IPv6"):
+        res.setdefault(name, {"ok": False, "kind": "timeout", "s": round(total, 1), "error": "لم يُجب في الوقت المحدد"})
+    return res
 
 
 def latest_release() -> dict:
@@ -3082,6 +3124,8 @@ READY_HOST = "raw.githubusercontent.com"
 FAKE_READY = {"offline": False, "net": {"iface": "enp1s0", "wifi": False, "ip": "192.168.1.25", "gateway": "192.168.1.1", "gw_ok": True,
                                         "dns": ["192.168.1.1"]},
               "dns": {"ok": True, "host": READY_HOST, "ms": 12}, "https": {"ok": True, "status": 200, "date": None, "ms": 180},
+              "source": {"IPv4": {"ok": True, "kind": "ok", "dns": 0.0, "connect": 0.1},
+                         "IPv6": {"ok": False, "kind": "noaddr", "s": 0.0, "error": "gaierror (fake)"}},
               "ntp": {"on": True, "synced": True}, "now": None,
               "wifi": [], "rfkill": [], "bt": {"adapters": ["hci0"], "powered": True},
               "usb": [{"id": "2357:0604", "name": "Realtek Bluetooth Radio", "drivers": ["btusb"]}],
@@ -3143,6 +3187,8 @@ def readiness():
                 code = getattr(e, "code", None)
                 out["https"] = {"ok": bool(code), "status": code, "date": hd.get("Date") if hd else None, "error": str(e)[:160],
                                 "cert": "CERTIFICATE_VERIFY_FAILED" in str(e) or "certificate" in str(e).lower()}
+        if out["dns"]["ok"]:   # البند 111: المصدر الفعلي للتحديث، لا github.com وحده
+            out["source"] = source_probe()
     try:
         show = subprocess.run(["timedatectl", "show", "-p", "NTP", "-p", "NTPSynchronized"], capture_output=True, text=True, timeout=10).stdout
         out["ntp"] = {"on": "NTP=yes" in show, "synced": "NTPSynchronized=yes" in show}
