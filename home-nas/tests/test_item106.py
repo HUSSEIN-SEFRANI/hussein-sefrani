@@ -1,4 +1,4 @@
-"""البند 106: مجمّعات التخزين مثل Synology (المرحلة 1): أقراص جديدة ← Basic أو RAID 0/1/5/6/10 في /srv/homenas/disks/<الاسم>،
+"""البند 106: مجمّعات التخزين (المرحلة 1): أقراص جديدة ← Basic أو RAID 0/1/5/6/10 في /srv/homenas/disks/<الاسم>،
 للبيانات فقط (قرص النظام لا يدخل)، مع حالتها وحذفها وإصلاحها. homenas-disk pool/pool-delete تُجرَّب بأوامر مزيّفة."""
 import json, os, shutil, subprocess, sys, tempfile
 from pathlib import Path

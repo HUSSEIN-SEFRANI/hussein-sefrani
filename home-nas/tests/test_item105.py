@@ -1,4 +1,4 @@
-"""البند 105: قرص مستعمل من جهاز آخر (مصفوفات RAID/LVM قديمة، مثل أقراص Synology) ← «جديد» مع foreign، يُسأل عنه بتحذير،
+"""البند 105: قرص مستعمل من جهاز آخر (مصفوفات RAID/LVM قديمة، مثل أقراص جهاز تخزين شبكي) ← «جديد» مع foreign، يُسأل عنه بتحذير،
 وhomenas-disk يوقف المصفوفات القديمة ويمسح توقيعاتها بعد التأكيد فقط. لا يُعدّ قرصاً «غريباً» عند أي شك."""
 import json, os, shutil, subprocess, sys, tempfile
 from pathlib import Path
@@ -52,7 +52,7 @@ def info(t=None, conf="ARRAY /dev/md/hsef-root metadata=1.2 UUID=99999999:999999
 slaves()
 d = info()["sda"]
 res.append(ok(d["role"] == "new" and d["foreign"] == {"kinds": ["raid", "lvm"], "arrays": ["md125", "md126", "md127"], "fstypes": ["ext4"]} and d["raid"] is None,
-              f"قرص Synology القديم ← «جديد» مع ما وُجد عليه: {d['role']} {d.get('foreign')}"))
+              f"قرص جهاز تخزين شبكي القديم ← «جديد» مع ما وُجد عليه: {d['role']} {d.get('foreign')}"))
 res.append(ok(info()["sdb"]["role"] == "system" and info()["sdb"]["foreign"] is None, "قرص النظام كما هو"))
 slaves(extra=True)
 res.append(ok(info()["sda"]["role"] == "raid", "مصفوفة تمتد إلى قرص آخر ← تبقى «raid» (لا تُمسح)"))
