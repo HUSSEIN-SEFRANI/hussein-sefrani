@@ -84,5 +84,23 @@ sr = src[src.index("def support_report"):]
 res.append(ok('"hsef-net-apply"' in sr and '"hsef-net-revert"' in sr and '"journal-wifi"' in sr and '"-t", "wpa_supplicant", "-t", "dhcpcd"' in sr,
               "تقرير الدعم يضم وحدتي التطبيق والرجوع وسجل الوايفاي"))
 
+# ---------------------------------------------------------------- 7) سجل النظام يبقى بعد إعادة التشغيل
+g["JOURNALD_DROPIN"] = tmp / "jd" / "hsef-persist.conf"
+g["JOURNAL_DIR"] = tmp / "varlogjournal"
+shell.clear()
+g["ensure_persistent_journal"]()
+dp = (tmp / "jd" / "hsef-persist.conf")
+res.append(ok(dp.exists() and "Storage=persistent" in dp.read_text() and "SystemMaxUse=" in dp.read_text() and (tmp / "varlogjournal").is_dir(),
+              "التحديث يضبط journald على التخزين الدائم (ويُنشئ مجلد السجل)"))
+res.append(ok(["systemctl", "restart", "systemd-journald"] in shell, "ويعيد تشغيل journald ليبدأ التخزين الدائم"))
+shell.clear()
+g["ensure_persistent_journal"]()
+res.append(ok(not shell, "مرة ثانية: لا يفعل شيئاً (يتكرر مع كل تحديث)"))
+res.append(ok("ensure_persistent_journal()" in src[src.index("def net_fixups"):src.index("def net_fixups") + 400], "يُستدعى من net-fixups عند كل تثبيت وتحديث"))
+res.append(ok('"journal-prev-net"' in sr and '"journal-prev-wifi"' in sr and '"boots"' in sr and '"-b", "-1"' in sr,
+              "تقرير الدعم يضم الإقلاع السابق وقائمة الإقلاعات"))
+res.append(ok(not any(('"-u"' in line and '"-t"' in line) for line in sr.splitlines() if "journalctl" in line),
+              "لا أمر journalctl يخلط -u مع -t (يُدمَجان بـ«و» فيرجع فارغاً)"))
+
 print(f"{sum(res)}/{len(res)} نجح")
 sys.exit(0 if all(res) else 1)

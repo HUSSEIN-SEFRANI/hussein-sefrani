@@ -2366,8 +2366,31 @@ def net_diag():
                       "ethtool": bool(shutil.which("ethtool"))}, ensure_ascii=False))
 
 
+JOURNALD_DROPIN = Path("/etc/systemd/journald.conf.d/hsef-persist.conf")
+JOURNAL_DIR = Path("/var/log/journal")
+
+
+def ensure_persistent_journal():
+    """البند 108: سجل النظام يبقى بعد إعادة التشغيل. كان يضيع، فمن أعاد التشغيل لحلّ عطل في الشبكة لا يرى تقريرُ الدعم سببه."""
+    if FAKE:
+        return
+    want = "[Journal]\nStorage=persistent\nSystemMaxUse=300M\n"
+    try:
+        if JOURNALD_DROPIN.exists() and JOURNALD_DROPIN.read_text() == want and JOURNAL_DIR.is_dir():
+            return
+        JOURNAL_DIR.mkdir(parents=True, exist_ok=True)
+        JOURNALD_DROPIN.parent.mkdir(parents=True, exist_ok=True)
+        JOURNALD_DROPIN.write_text(want)
+    except OSError:
+        return
+    subprocess.run(["systemd-tmpfiles", "--create", "--prefix", str(JOURNAL_DIR)], capture_output=True)
+    subprocess.run(["systemctl", "restart", "systemd-journald"], capture_output=True)   # يبدأ التخزين الدائم
+    subprocess.run(["journalctl", "--flush"], capture_output=True)
+
+
 def net_fixups():
     """عند التحديث: إعداد الكابل المفصول، وقاعدة بطاقات الوايفاي USB، وتحويل اتصال وايفاي قديم إلى الطريقة الجديدة."""
+    ensure_persistent_journal()   # البند 108
     ensure_linkdown_sysctl()
     try:
         wired_hardening()   # البند 33
@@ -4035,6 +4058,11 @@ def support_report():
                              "-u", "hsef-net-apply", "-u", "hsef-net-revert"])
     # البند 108: سجل الوايفاي (wpa_supplicant وdhcpcd) من أي وحدة، لأن مكانه يتغير بحسب من شغّله
     cmd("journal-wifi", ["journalctl", "-b", "--no-pager", "-n", "300", "-o", "short-iso", "-t", "wpa_supplicant", "-t", "dhcpcd"])
+    # البند 108: الإقلاع السابق (إن كان السجل دائماً): هنا يظهر ما سبق عطلاً انتهى بإعادة التشغيل
+    cmd("boots", ["journalctl", "--list-boots", "--no-pager"])
+    cmd("journal-prev-net", ["journalctl", "-b", "-1", "--no-pager", "-n", "400", "-o", "short-iso", "-u", "networking", "-u", "dhcpcd",
+                             "-u", "hsef-net-apply", "-u", "hsef-net-revert", "-u", "homenas"])
+    cmd("journal-prev-wifi", ["journalctl", "-b", "-1", "--no-pager", "-n", "300", "-o", "short-iso", "-t", "wpa_supplicant", "-t", "dhcpcd"])
     cmd("kernel", ["journalctl", "-k", "-b", "--no-pager", "-n", "300", "-o", "short-iso"])
     cmd("disks", ["lsblk", "-o", "NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL,TRAN"])
     cmd("df", ["df", "-hT", "-x", "tmpfs", "-x", "devtmpfs", "-x", "squashfs"])
