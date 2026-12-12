@@ -8,6 +8,8 @@
   أو مرآة RAID 1 من قرصين، أو استبدال قرص معطوب في مرآة. كلها تمسح القرص، فتحتاج كلمة مرور المدير وكتابة «مسح».
 - البند 94: قرص داخلي جديد في جهاز مستعمل (نُصِّب بقرص واحد) ← تنبيه ونافذة للمدير، ودمجه مع قرص النظام
   بـ RAID 1 (join-mirror) أو RAID 0 (join-stripe)، مع الحجم الناتج قبل التأكيد. «لاحقاً» يُحفظ بالرقم التسلسلي.
+- البند 106: مجمّعات التخزين (مثل Synology): أقراص جديدة ← مجمّع Basic أو RAID 0/1/5/6/10 في /srv/homenas/disks/<الاسم>،
+  للبيانات فقط (قرص النظام لا يدخل فيها)، ثم مجلدات مشتركة عليه. pools() تعرضها مع حالتها، وpool-delete يحذفها.
 """
 from __future__ import annotations
 
@@ -32,7 +34,8 @@ APPLIANCE = os.environ.get("HOMENAS_APPLIANCE") == "1"
 CONFIRM_WORD = "123"   # البند 38: أرقام تُكتب بأي لغة (مثل إعادة ضبط المصنع)
 OP_LABEL = {"add": "قرص منفصل", "backup-disk": "قرص النسخ الاحتياطي", "mirror": "مرآة RAID 1", "replace": "استبدال قرص في المرآة",
             "join-mirror": "دمج مع القرص الحالي: RAID 1 (مرآة)", "join-stripe": "دمج مع القرص الحالي: RAID 0 (جمع المساحة)",
-            "detach": "فصل القرص عن المصفوفة", "wipe": "مسح القرص"}   # البند 103
+            "detach": "فصل القرص عن المصفوفة", "wipe": "مسح القرص",   # البند 103
+            "pool": "إنشاء مجمّع تخزين", "pool-delete": "حذف مجمّع التخزين"}   # البند 106
 DISKS_MNT = "/srv/homenas/disks/"
 BACKUP_MNT = "/srv/homenas/backup"
 MIB = 1048576
@@ -319,6 +322,8 @@ def disk_actions(d: dict, arrays: list, folders: list[tuple[str, str]]) -> dict:
     mounts = d.get("mounts") or []
     if role == "system":
         w["why"] = "قرص النظام لا يُمسح."
+    elif (d.get("raid") or role == "raid") and any(m.startswith(DISKS_MNT) for m in mounts):   # البند 106
+        w["why"] = "القرص في مجمّع تخزين: احذف المجمّع كله من «مجمّعات التخزين» (بعد نقل مجلداته)."
     elif d.get("raid") or role == "raid":
         w["why"] = "القرص في مصفوفة RAID: افصله عن المصفوفة أولاً."
     elif any(not (m.startswith(DISKS_MNT) or m == BACKUP_MNT) for m in mounts):
@@ -329,6 +334,92 @@ def disk_actions(d: dict, arrays: list, folders: list[tuple[str, str]]) -> dict:
             w["why"] = f"المجلد المشترك «{used[0]}» على هذا القرص: احذفه من «المجلدات المشتركة» أولاً (أو انقل ملفاته)."
         else:
             w["ok"] = True
+    return out
+
+
+# ----------------------------------------------------------------------------- البند 106: مجمّعات التخزين
+# min: أقل عدد أقراص، max: أكثر عدد، even: عدد زوجي، lose(n): كم قرصاً يمكن أن يتعطل بلا ضياع، space(n, s): المساحة
+POOL_LEVELS = {
+    "basic": {"label": "Basic", "min": 1, "max": 1, "lose": lambda n: 0, "space": lambda n, s: s,
+              "desc": "قرص واحد بلا حماية: إن تعطّل يضيع ما عليه فقط."},
+    "raid1": {"label": "RAID 1", "min": 2, "max": 4, "lose": lambda n: n - 1, "space": lambda n, s: s,
+              "desc": "نسخة متطابقة على كل قرص. المساحة = قرص واحد، ويبقى كل شيء ما دام قرص واحد يعمل."},
+    "raid5": {"label": "RAID 5", "min": 3, "max": 12, "lose": lambda n: 1, "space": lambda n, s: (n - 1) * s,
+              "desc": "المساحة = كل الأقراص إلا قرصاً واحداً، ويتحمّل تعطّل قرص واحد. الأنسب لـ 3 أقراص أو أكثر."},
+    "raid6": {"label": "RAID 6", "min": 4, "max": 12, "lose": lambda n: 2, "space": lambda n, s: (n - 2) * s,
+              "desc": "المساحة = كل الأقراص إلا قرصين، ويتحمّل تعطّل قرصين معاً. أكثر أماناً من RAID 5."},
+    "raid10": {"label": "RAID 10", "min": 4, "max": 12, "even": True, "lose": lambda n: 1, "space": lambda n, s: n // 2 * s,
+               "desc": "أزواج من المرايا: نصف المساحة، وأسرع، ويتحمّل تعطّل قرص واحد على الأقل (قرص من كل زوج)."},
+    "raid0": {"label": "RAID 0", "min": 2, "max": 12, "lose": lambda n: 0, "space": lambda n, s: n * s, "danger": True,
+              "desc": "مساحة كل الأقراص معاً وأسرع، بلا أي حماية: إن تعطّل أي قرص تضيع كل بيانات المجمّع."},
+}
+POOL_NAME = re.compile(r"^[A-Za-z0-9_-]{1,16}$")
+MD_OVERHEAD = 136 * MIB   # القسم (1 MiB) + بيانات mdadm 1.2 (حتى 128 MiB) + هامش
+
+
+def pool_levels_meta() -> list[dict]:
+    return [{"id": k, **{x: v for x, v in m.items() if not callable(v)}} for k, m in POOL_LEVELS.items()]
+
+
+def pool_plan(level: str, disks: list[dict]) -> dict:
+    """هل تصلح هذه الأقراص لهذه الصيغة؟ مع المساحة الناتجة (تقريباً) وكم قرصاً يمكن أن يتعطّل."""
+    m = POOL_LEVELS.get(level)
+    n = len(disks)
+    if not m:
+        return {"ok": False, "why": "صيغة غير معروفة"}
+    out = {"ok": False, "why": "", "result": None, "lose": None, "level": level}
+    if n < m["min"]:
+        out["why"] = f"{m['label']} يحتاج {m['min']} أقراص على الأقل." if m["min"] > 1 else "اختر قرصاً."
+    elif n > m["max"]:
+        out["why"] = "Basic لقرص واحد. لأكثر من قرص اختر صيغة RAID." if level == "basic" else f"{m['label']}: {m['max']} أقراص على الأكثر."
+    elif m.get("even") and n % 2:
+        out["why"] = f"{m['label']} يحتاج عدداً زوجياً من الأقراص."
+    elif level != "basic" and any(d.get("tran") == "usb" or d.get("internal") is False for d in disks):
+        out["why"] = "RAID للأقراص الداخلية فقط: قرص USB قد ينفصل فتتعطل المصفوفة."
+    else:
+        s = min(d.get("size") or 0 for d in disks)
+        s = max(0, s - (MIB if level == "basic" else MD_OVERHEAD))
+        out.update(ok=True, result=m["space"](n, s), lose=m["lose"](n),
+                   unused=sum(max(0, (d.get("size") or 0) - min(x.get("size") or 0 for x in disks)) for d in disks) if level != "basic" else 0)
+    return out
+
+
+def pools(disks: list[dict], arrays: list[dict], folders: list[tuple[str, str]]) -> list[dict]:
+    """كل مجمّع = ما هو مركّب في /srv/homenas/disks/<الاسم> (مصفوفة md أو قرص Basic، ومنها «القرص المنفصل» القديم)."""
+    groups: dict[str, list[dict]] = {}
+    for d in disks:
+        for mnt in d.get("mounts") or []:
+            if mnt.startswith(DISKS_MNT) and "/" not in mnt[len(DISKS_MNT):].strip("/"):
+                groups.setdefault(mnt.rstrip("/"), []).append(d)
+    out = []
+    for mnt, ds in sorted(groups.items()):
+        name = mnt.rsplit("/", 1)[-1]
+        md = next((d.get("raid") for d in ds if d.get("raid")), None)
+        a = next((x for x in arrays if x["name"] == md), None) if md else None
+        level = (a or {}).get("level") or ("basic" if not md else "")
+        n = (len(a.get("slots") or "") or len(a["members"])) if a else len(ds)   # المتدهورة: العدد الكامل من [UU_]
+        meta = POOL_LEVELS.get(level)
+        try:
+            du = shutil.disk_usage(mnt)
+            total, used = du.total, du.used
+        except OSError:
+            total = used = None
+        bad_disk = any(d.get("health") == "bad" for d in ds)
+        if a:
+            # RAID 5/6 الجديد يُبنى في mdstat «ناقصاً مع recovery»: هذا بناء لا عطل
+            state = "building" if a.get("action") else ("degraded" if not a["healthy"] else "ok")
+        else:
+            state = "warn" if bad_disk else "ok"
+        if bad_disk and state == "ok":
+            state = "warn"
+        on = [f for f, fp in folders if fp == mnt or str(fp).startswith(mnt + "/")]
+        out.append({"name": name, "mount": mnt, "level": level, "label": (meta or {}).get("label") or level.upper() or "?",
+                    "md": md, "disks": [{"name": d["name"], "model": d.get("model") or "", "size": d.get("size"), "health": d.get("health")} for d in ds],
+                    "members": n, "lose": meta["lose"](n) if meta else None, "state": state,
+                    "action": (a or {}).get("action"), "progress": (a or {}).get("progress"), "finish": (a or {}).get("finish"),
+                    "total": total, "used": used, "folders": on,
+                    "delete": {"ok": not on, "why": f"المجلد المشترك «{on[0]}» على هذا المجمّع: احذفه من «المجلدات المشتركة» أولاً (أو انقل ملفاته)." if on else ""},
+                    "repair": bool(a and not a["healthy"] and not a.get("action") and level not in ("raid0", ""))})
     return out
 
 
@@ -379,7 +470,8 @@ def api_storage():
             d["plan"] = fresh[d["name"]]["plan"]
     return jsonify(available=available(), disks=disks, arrays=arrays, volumes=_volumes(),
                    usage=usage_result(paths()), usage_running=_usage["running"], op=_op_status(),
-                   confirm_word=CONFIRM_WORD, ops=OP_LABEL, system=info["system"])
+                   confirm_word=CONFIRM_WORD, ops=OP_LABEL, system=info["system"],
+                   pools=pools(disks, arrays, folders), pool_levels=pool_levels_meta())
 
 
 @bp.get("/api/admin/storage/new-disks")
@@ -443,7 +535,8 @@ def api_storage_op():
 @bp.post("/api/admin/storage/run")
 @admin_required
 def api_storage_run():
-    """عملية على قرص جديد. JSON: {op, devs: [..], name?, password, confirm}"""
+    """عملية على قرص جديد. JSON: {op, devs: [..], name?, password, confirm}
+    البند 106: {op: "pool", level, name, devs: [1..12]} و{op: "pool-delete", name}."""
     if not available():
         abort(400, "إدارة الأقراص متاحة على جهاز HOME ANAB المثبّت من ملف ISO فقط")
     d = body()
@@ -456,10 +549,47 @@ def api_storage_run():
     op = d.get("op")
     devs = [str(x) for x in d.get("devs") or []]
     need = {"add": 1, "backup-disk": 1, "mirror": 2, "replace": 1, "join-mirror": 1, "join-stripe": 1,
-            "detach": 1, "wipe": 1}.get(op)
-    if not need or len(devs) != need or len(set(devs)) != need:
+            "detach": 1, "wipe": 1, "pool-delete": 0}.get(op)
+    if op == "pool":   # البند 106: العدد حسب الصيغة
+        need = len(devs) if 1 <= len(devs) <= 12 else None
+    if need is None or len(devs) != need or len(set(devs)) != need:
         abort(400, "اختر القرص المناسب")
     disks = {x["name"]: x for x in _disks()}
+    pool_args: list[str] = []
+    if op in ("pool", "pool-delete"):
+        name = str(d.get("name") or "").strip()
+        if not POOL_NAME.match(name):
+            abort(400, "اسم المجمّع بحروف إنجليزية وأرقام فقط، حتى 16 حرفاً (مثل pool1)")
+        from .health import raid_arrays
+        folders = [(r["name"], r["path"]) for r in get_db().execute("SELECT name, path FROM folders")]
+        cur_pools = {x["name"]: x for x in pools(list(disks.values()), raid_arrays(), folders)}
+        if op == "pool":
+            if name in cur_pools:
+                abort(400, f"يوجد مجمّع أو قرص باسم «{name}». اختر اسماً آخر.")
+            for n in devs:
+                if not re.match(r"^[a-zA-Z0-9]+$", n) or n not in disks or disks[n].get("role") != "new":
+                    abort(400, f"القرص {n} غير موجود أو مستعمل. المجمّع الجديد من أقراص جديدة فقط، حتى لا يُمسح قرص فيه بياناتك.")
+            plan = pool_plan(str(d.get("level") or ""), [disks[n] for n in devs])
+            if not plan["ok"]:
+                abort(400, plan["why"])
+            pool_args = [plan["level"], name, *[f"/dev/{x}" for x in devs]]
+        else:
+            pl = cur_pools.get(name)
+            if not pl:
+                abort(400, "المجمّع غير موجود")
+            if not pl["delete"]["ok"]:
+                abort(400, pl["delete"]["why"])
+            if os.path.realpath(str(paths().data)).startswith(pl["mount"] + "/") or os.path.realpath(str(paths().data)) == pl["mount"]:
+                abort(400, "بيانات HOME ANAB على هذا المجمّع")
+            pool_args = [name]
+        cur = _op_status()
+        if cur and not cur.get("done"):
+            abort(400, "توجد عملية على الأقراص قيد التنفيذ. انتظر حتى تنتهي.")
+        ok, out = helper("disk-run", op, *pool_args, timeout=60)
+        if not ok:
+            abort(500, out[-300:] or "فشل البدء")
+        log_action("إدارة التخزين", f"{OP_LABEL[op]}: {name}" + (f" ({POOL_LEVELS[pool_args[0]]['label']}: {' '.join(devs)})" if op == "pool" else ""))
+        return jsonify(ok=True, op=_op_status())
     for n in devs:
         if not re.match(r"^[a-zA-Z0-9]+$", n) or n not in disks:
             abort(400, "قرص غير موجود")
