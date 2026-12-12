@@ -777,8 +777,9 @@ const CP = {
           ${pl.action ? `<div class="ov-row small"><span>${pl.action === 'recovery' ? 'إعادة البناء' : pl.action === 'reshape' ? 'إعادة الترتيب' : 'مزامنة الأقراص'}</span><span dir="ltr">${pl.progress}% · ${esc(pl.finish || '')}</span></div>${bar(pl.progress)}` : ''}
           <div class="small" style="margin-top:6px">${loseText(pl.lose, pl.level)}</div>
           <div class="muted small" translate="no">${nDisks(pl.members)}: ${pl.disks.map((k) => esc(k.model || k.name)).join('، ')}</div>
-          ${pl.folders.length ? `<div class="small">المجلدات المشتركة عليه: <span translate="no">${pl.folders.map(esc).join('، ')}</span></div>` : '<div class="muted small">لا مجلدات مشتركة عليه بعد: أضفها من «المجلدات المشتركة».</div>'}
+          ${pl.folders.length ? `<div class="small">المجلدات المشتركة عليه: <span translate="no">${pl.folders.map(esc).join('، ')}</span></div>` : '<div class="muted small">لا مجلدات مشتركة عليه بعد.</div>'}
           ${d.available ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn sm primary" data-pfold="${esc(pl.name)}" ${pl.total ? '' : 'disabled title="المجمّع غير مركّب الآن"'}>＋ مجلد مشترك على هذا المجمّع</button>
             ${pl.repair ? `<button class="btn sm primary" data-repair="${esc(pl.name)}" ${news.length ? '' : 'disabled title="ركّب قرصاً جديداً مكان المعطّل أولاً"'}>🔧 إصلاح بقرص جديد</button>` : ''}
             <button class="btn sm ghost" data-delpool="${esc(pl.name)}" ${pl.delete.ok ? '' : 'disabled'}>🗑️ حذف المجمّع</button></div>
             ${pl.delete.ok ? '' : `<div class="muted small" style="margin-top:4px">${esc(pl.delete.why)}</div>`}` : ''}</div>`; }).join('')
@@ -787,6 +788,8 @@ const CP = {
     const np = $('[data-x=newpool]', pc); if (np) np.onclick = () => createPool();
     $$('[data-delpool]', pc).forEach((b) => (b.onclick = () => deletePool(b.dataset.delpool)));
     $$('[data-repair]', pc).forEach((b) => (b.onclick = () => repairPool(b.dataset.repair)));
+    // البند 107: مجلد مشترك على المجمّع (نافذة «مجلد مشترك جديد» نفسها والمجمّع مختار)
+    $$('[data-pfold]', pc).forEach((b) => (b.onclick = () => editFolder(null, () => { sc.innerHTML = ''; CP.storage(sc, go); }, { pool: b.dataset.pfold })));
     // ---- الأقراص
     const degraded = d.arrays.some((a) => !a.healthy);
     const dc = h(`<div class="card"><h4>${icon('hdd')} الأقراص</h4>
@@ -1646,14 +1649,14 @@ const CP = {
   },
 
   async folders(sc) {
-    const p = section(sc, 'المجلدات المشتركة', 'مجلدات يتشاركها أفراد العائلة (أفلام، مستندات، صور العائلة…). يمكنك ربط مجلد موجود مسبقاً على الكمبيوتر مثل <span class="code">D:\\Movies</span>.',
+    const p = section(sc, 'المجلدات المشتركة', 'مجلدات يتشاركها أفراد العائلة (أفلام، مستندات، صور العائلة…)، على قرص النظام أو على مجمّع تخزين.',
       `<button class="btn primary add">${icon('plus')} مجلد مشترك</button>`);
     const reload = () => { sc.innerHTML = ''; CP.folders(sc); };
     $('.add', sc).onclick = () => editFolder(null, reload);
     const rows = await guard(() => api.get('/api/admin/folders')); if (!rows) return;
     if (!rows.length) { p.appendChild(h(`<div class="empty-state">${icon('hdd')}<p>لا توجد مجلدات مشتركة بعد</p></div>`)); return; }
     const users = await guard(() => api.get('/api/admin/users')) || [];
-    const t = h(`<table class="tbl"><thead><tr><th>الاسم</th><th>المسار على الكمبيوتر</th><th>المستخدمون</th><th>قرص الشبكة</th><th></th></tr></thead><tbody></tbody></table>`);
+    const t = h(`<table class="tbl"><thead><tr><th>الاسم</th><th>المسار</th><th>المستخدمون</th><th>قرص الشبكة</th><th></th></tr></thead><tbody></tbody></table>`);
     for (const f of rows) {
       const who = Object.entries(f.perms).map(([uid, perm]) => { const u = users.find(x => x.id == uid); return u ? `${esc(u.username)} <span class="muted">(${perm === 'rw' ? 'كتابة' : 'قراءة'})</span>` : ''; }).filter(Boolean).join('، ') || '<span class="muted">المدير فقط</span>';
       const tr = h(`<tr><td translate="no"><b></b><div class="muted" style="font-size:12px"></div></td><td class="ltr muted" style="font-size:12px"></td><td>${who}</td>
@@ -1661,6 +1664,9 @@ const CP = {
         <td style="white-space:nowrap"><button class="btn sm" data-x="edit">${icon('edit')} الصلاحيات</button>
         <button class="btn ghost icon sm danger" data-x="del">${icon('trash')}</button></td></tr>`);
       $('b', tr).textContent = f.name; $('div.muted', tr).textContent = f.description; $('td.ltr', tr).textContent = f.path + (f.exists ? '' : ' ⚠️');
+      // البند 107: أين المجلد؟
+      const pc = f.place || {};
+      $('b', tr).after(h(`<span class="badge fd-place ${pc.kind === 'pool' ? 'accent' : ''}" style="margin-inline-start:6px">${pc.kind === 'pool' ? `🗄️ ${esc(pc.name)}` : pc.kind === 'system' ? '💻 قرص النظام' : '📂 مسار آخر'}</span>`));
       $('[data-x=edit]', tr).onclick = () => editFolder(f, reload);
       $('[data-x=smb]', tr).onclick = async () => {
         const v = f.smb === 'admin' ? 'all' : 'admin';
@@ -2385,17 +2391,27 @@ async function editUser(u, done) {
   if (ok) { toast('تم الحفظ', 'ok'); done(); }
 }
 
-async function editFolder(f, done) {
+// البند 107: مجلد جديد: «مكان التخزين» (قرص النظام أو مجمّع تخزين)، والمسار الحرّ في «متقدم». opts.pool = مجمّع مختار مسبقاً
+async function editFolder(f, done, opts = {}) {
   const users = (await guard(() => api.get('/api/admin/users')) || []).filter(u => !u.is_admin);
   const perms = { ...(f ? f.perms : {}) };
+  const pl = f ? { places: [], appliance: false } : (await api.get('/api/admin/folders/places').catch(() => null)) || { places: [], appliance: false };
+  const ST = { building: 'يُبنى الآن', degraded: 'ناقص: قرص معطّل', warn: 'قرص فيه علامات تلف' };
+  const placeOpt = (x) => `<option value="${esc(x.name)}" ${x.name === opts.pool ? 'selected' : ''}>🗄️ ${esc(x.name)}${x.label ? ` · ${esc(x.label)}` : ''}${x.total ? ` · ${fmtSize(x.free)} متاح من ${fmtSize(x.total)}` : ''}${ST[x.state] ? ` · ⚠️ ${ST[x.state]}` : ''}</option>`;
   const body = h(`<div>
     ${f ? '' : `<label class="lbl">اسم المجلد</label><input class="field" name="name" placeholder="مثال: أفلام">
-      <label class="lbl">المسار على الكمبيوتر (اختياري)</label><input class="field" name="path" dir="ltr" placeholder="D:\\Movies">
-      <div class="muted" style="font-size:12px;margin-top:4px">اتركه فارغاً لإنشاء مجلد جديد داخل مجلد بيانات النظام، أو اكتب مسار مجلد موجود لمشاركته.</div>`}
+      <label class="lbl">مكان التخزين</label>
+      <select class="field" name="pool"><option value="">💻 قرص النظام (الافتراضي)</option>${pl.places.map(placeOpt).join('')}</select>
+      <div class="muted pl-hint" style="font-size:12px;margin-top:4px">${pl.places.length ? 'يُنشأ المجلد على المكان المختار، ويصل إليه الأشخاص الذين تعطيهم الصلاحية.' : (pl.appliance ? 'لا توجد مجمّعات تخزين بعد: أنشئ مجمّعاً من «التخزين» ليظهر هنا.' : 'يُنشأ المجلد داخل مجلد بيانات النظام.')}</div>
+      <details class="fd-adv" style="margin-top:8px"><summary class="small">متقدم: مشاركة مجلد موجود</summary>
+        <input class="field" name="path" dir="ltr" placeholder="${pl.appliance ? '/srv/homenas/disks/…' : 'D:\\Movies'}" style="margin-top:6px">
+        <div class="muted" style="font-size:12px;margin-top:4px">المسار الكامل لمجلد <b>موجود</b> تريد مشاركته كما هو. اتركه فارغاً في الحالات العادية.</div></details>`}
     <label class="lbl">الوصف</label><input class="field" name="description">
     <label class="lbl">صلاحيات المستخدمين (المدير يملك صلاحية كاملة دائماً)</label>
     <div class="perm-grid"></div>${users.length ? '' : '<p class="muted">لا يوجد مستخدمون عاديون بعد.</p>'}</div>`);
   $('[name=description]', body).value = f ? f.description : '';
+  const pin = $('[name=path]', body), psel = $('[name=pool]', body);
+  if (pin && psel) pin.oninput = () => { psel.disabled = !!pin.value.trim(); };   // المسار الحرّ يلغي اختيار المكان
   const grid = $('.perm-grid', body);
   for (const u of users) {
     grid.appendChild(h(`<span>${icon('user')} ${esc(u.username)}</span>`));
@@ -2404,7 +2420,7 @@ async function editFolder(f, done) {
   const ok = await modal({ title: f ? `صلاحيات «${f.name}»` : 'مجلد مشترك جديد', body, wide: true, buttons: [{ label: 'إلغاء', value: null }, {
     label: 'حفظ', cls: 'primary', value: true, validate: async (b) => {
       const data = { description: $('[name=description]', b).value, perms };
-      if (!f) { data.name = $('[name=name]', b).value.trim(); data.path = $('[name=path]', b).value.trim(); }
+      if (!f) { data.name = $('[name=name]', b).value.trim(); data.path = $('[name=path]', b).value.trim(); if (!data.path) data.pool = $('[name=pool]', b).value; }
       return !!await guard(() => f ? api.patch('/api/admin/folders/' + f.id, data) : api.post('/api/admin/folders', data));
     } }] });
   if (ok) { toast('تم الحفظ', 'ok'); done(); }

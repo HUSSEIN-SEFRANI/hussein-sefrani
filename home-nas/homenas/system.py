@@ -21,6 +21,7 @@ from .core import (FFMPEG, admin_required, heic_supported, body, current_user, g
 from .network import on_change, on_password, on_user_deleted
 from .photos import indexer
 from .activation import summary as activation_summary
+from .storage import folder_place, pool_mount
 
 try:
     import psutil
@@ -375,6 +376,7 @@ def api_folders():
         d["perms"] = {str(r["user_id"]): r["perm"] for r in
                       db.execute("SELECT user_id, perm FROM folder_perms WHERE folder_id=?", (f["id"],))}
         d["exists"] = Path(f["path"]).is_dir()
+        d["place"] = folder_place(f["path"], paths().data)   # البند 107
         out.append(d)
     return jsonify(out)
 
@@ -388,7 +390,17 @@ def api_folder_create():
             or name.startswith("."):
         abort(400, "اسم المجلد غير صالح")
     custom = (data.get("path") or "").strip()
-    if custom:
+    pool = (data.get("pool") or "").strip()   # البند 107: مجلد جديد على مجمّع تخزين
+    if pool and custom:
+        abort(400, "اختر مكان التخزين أو اكتب مساراً، لا الاثنين معاً")
+    if pool:
+        mnt = pool_mount(pool)
+        if not mnt:
+            abort(400, "مجمّع التخزين غير موجود أو غير مركّب الآن")
+        path = Path(mnt) / name
+        if path.resolve().parent != Path(mnt).resolve():
+            abort(400, "اسم المجلد غير صالح")
+    elif custom:
         path = Path(custom).expanduser()
         if not path.is_absolute():
             abort(400, "اكتب المسار الكامل، مثل D:\\Movies")
@@ -397,13 +409,13 @@ def api_folder_create():
             abort(400, "مسار غير مسموح")
     else:
         path = paths().shares / name
+    db = get_db()
+    if db.execute("SELECT 1 FROM folders WHERE name=?", (name,)).fetchone():
+        abort(409, "يوجد مجلد مشترك بنفس الاسم")
     try:
         path.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
         abort(400, f"تعذر إنشاء المجلد: {exc}")
-    db = get_db()
-    if db.execute("SELECT 1 FROM folders WHERE name=?", (name,)).fetchone():
-        abort(409, "يوجد مجلد مشترك بنفس الاسم")
     cur = db.execute("INSERT INTO folders(name, path, description, created_at) VALUES (?,?,?,?)",
                      (name, str(path.resolve()), (data.get("description") or "")[:200], now_iso()))
     for uid, perm in (data.get("perms") or {}).items():
