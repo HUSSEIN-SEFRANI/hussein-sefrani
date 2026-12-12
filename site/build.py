@@ -91,6 +91,15 @@ def build(lang, tr, page=""):
             # الملفات المشتركة (صور، خطوط، PDF) تبقى في docs/: مستوى إضافي؛ روابط الصفحات تبقى نسبية
             if v and not re.match(r"(https?:|mailto:|tel:|#|/|data:)", v) and re.search(r"(^|/)(img|fonts)/|\.pdf$", v):
                 el[a] = "../" + v
+    # صور النظام بلغة الصفحة (docs/img/<lang>/)، وللغات التي ليست في واجهة النظام: الإنجليزية
+    il = lang if (DOCS / "img" / lang).is_dir() else "en"
+    for el in soup.find_all("img"):
+        m = re.match(r"((?:\.\./)+)img/([\w-]+\.jpg)$", el.get("src", ""))
+        if m and (DOCS / "img" / il / m.group(2)).exists():
+            el["src"] = f"{m.group(1)}img/{il}/{m.group(2)}"
+    og = soup.find("meta", property="og:image")
+    if og and (DOCS / "img" / il / "tv-home.jpg").exists():
+        og["content"] = f"https://homeanab.com/img/{il}/tv-home.jpg"
     st = soup.find("style")
     st.string = re.sub(r'url\("((?:\.\./)*)fonts/', r'url("../\1fonts/', st.string)
     # الرابط الأساسي ومشاركة الرابط
