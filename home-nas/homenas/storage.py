@@ -36,7 +36,7 @@ OP_LABEL = {"add": "قرص منفصل", "backup-disk": "قرص النسخ الا
             "join-mirror": "دمج مع القرص الحالي: RAID 1 (مرآة)", "join-stripe": "دمج مع القرص الحالي: RAID 0 (جمع المساحة)",
             "detach": "فصل القرص عن المصفوفة", "wipe": "مسح القرص",   # البند 103
             "pool": "إنشاء مجمّع تخزين", "pool-delete": "حذف مجمّع التخزين"}   # البند 106
-DISKS_MNT = "/srv/homenas/disks/"
+DISKS_MNT = os.environ.get("HSEF_DISKS_MNT", "/srv/homenas/disks").rstrip("/") + "/"   # البند 107: متغير للاختبار
 BACKUP_MNT = "/srv/homenas/backup"
 MIB = 1048576
 GB = 1000 ** 3
@@ -421,6 +421,69 @@ def pools(disks: list[dict], arrays: list[dict], folders: list[tuple[str, str]])
                     "delete": {"ok": not on, "why": f"المجلد المشترك «{on[0]}» على هذا المجمّع: احذفه من «المجلدات المشتركة» أولاً (أو انقل ملفاته)." if on else ""},
                     "repair": bool(a and not a["healthy"] and not a.get("action") and level not in ("raid0", ""))})
     return out
+
+
+# ----------------------------------------------------------------------------- البند 107: مجلد مشترك على مجمّع
+PLACE_NAME = re.compile(r"^[A-Za-z0-9_-]{1,32}$")   # المجمّع (≤16) والقرص المنفصل القديم (add: ≤24)
+
+
+def pool_mount_ok(p: str) -> bool:
+    """المجمّع مركّب فعلاً (لا مجلد فارغ تحت /srv/homenas/disks يكتب على قرص النظام)."""
+    return os.path.ismount(p)
+
+
+def pool_mount(name: str) -> str | None:
+    """مسار تركيب المجمّع إن كان الاسم آمناً والمجمّع مركّباً، وإلا None."""
+    if not PLACE_NAME.match(str(name or "")):
+        return None
+    mnt = DISKS_MNT + name
+    return mnt if os.path.isdir(mnt) and pool_mount_ok(mnt) else None
+
+
+def folder_places() -> list[dict]:
+    """أماكن تخزين المجلدات المشتركة غير قرص النظام: كل مجمّع مركّب، مع صيغته وحالته ومساحته."""
+    try:
+        names = sorted(n for n in os.listdir(DISKS_MNT) if pool_mount(n))
+    except OSError:
+        return []
+    info = {}
+    if names and available():
+        try:
+            from .health import raid_arrays
+            info = {x["name"]: x for x in pools(_disks(), raid_arrays(), [])}
+        except Exception:   # noqa: BLE001
+            info = {}
+    out = []
+    for n in names:
+        p = info.get(n, {})
+        try:
+            du = shutil.disk_usage(DISKS_MNT + n)
+            total, free = du.total, du.free
+        except OSError:
+            total = free = None
+        out.append({"name": n, "label": p.get("label") or "", "state": p.get("state") or "ok", "total": total, "free": free})
+    return out
+
+
+def folder_place(path: str, data_dir) -> dict:
+    """أين المجلد المشترك؟ pool (اسم المجمّع)، أو system (داخل بيانات النظام)، أو other (مسار آخر)."""
+    try:
+        rp = os.path.realpath(path)
+    except (OSError, ValueError):
+        rp = str(path)
+    if rp.startswith(DISKS_MNT):
+        return {"kind": "pool", "name": rp[len(DISKS_MNT):].split("/", 1)[0]}
+    dd = os.path.realpath(str(data_dir))
+    if rp == dd or rp.startswith(dd.rstrip("/") + "/"):
+        return {"kind": "system"}
+    return {"kind": "other"}
+
+
+@bp.get("/api/admin/folders/places")
+@admin_required
+def api_folder_places():
+    """البند 107: لنافذة «مجلد مشترك جديد»: المجمّعات التي يمكن إنشاء مجلد عليها."""
+    return jsonify(places=folder_places(), appliance=available())
 
 
 def _volumes() -> list[dict]:
