@@ -36,3 +36,8 @@ body{background:radial-gradient(1200px 700px at 80% -10%,#4c1d95 0,transparent 6
 #banner .bt{flex:1;min-width:0}#banner .bt b{font-size:38px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #banner .bt small{font-size:20px;opacity:.75}
 #banner .live{color:#f87171;font-weight:700;font-size:22px}
+
+#vosd{position:fixed;top:36px;left:50%;transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:16px;padding:12px 26px;border-radius:22px;background:#0b0618e6;border:2px solid #ffffff44;box-shadow:0 10px 30px #000a;font-size:30px;font-weight:700}
+#vosd .vbar{width:260px;height:14px;border-radius:8px;background:#ffffff33;overflow:hidden}
+#vosd .vbar i{display:block;height:100%;background:linear-gradient(90deg,#a855f7,#38bdf8);transition:width .12s}
+#vosd b{min-width:120px;direction:ltr;text-align:center}
