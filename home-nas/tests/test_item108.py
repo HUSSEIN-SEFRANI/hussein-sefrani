@@ -39,8 +39,8 @@ g["subprocess"] = types.SimpleNamespace(run=lambda cmd, *a, **k: shell.append(li
 # ---------------------------------------------------------------- 1) systemd-run: KillMode=process للتطبيق وللرجوع
 res.append(ok("--property=KillMode=process" in g["DETACH"] and "--collect" in g["DETACH"], "DETACH يحمل KillMode=process"))
 g["net_set"]("static", "192.168.1.200", "24", "192.168.1.1", "192.168.1.1", "wlan0")
-rev = next((c for c in calls if "--unit=hsef-net-revert" in c), [])
-app = next((c for c in calls if "--unit=hsef-net-apply" in c), [])
+rev = next((c for c in calls if any(a.startswith("--unit=hsef-net-revert") for a in c)), [])
+app = next((c for c in calls if any(a.startswith("--unit=hsef-net-apply") for a in c)), [])
 res.append(ok(rev and "--property=KillMode=process" in rev and "--on-active=180" in rev and rev[-1] == "net-revert",
               "وحدة الرجوع بعد 3 دقائق: KillMode=process"))
 res.append(ok(app and "--property=KillMode=process" in app, "وحدة تطبيق الإعداد: KillMode=process (لا يقتل systemd برامج الوايفاي)"))
@@ -63,14 +63,14 @@ res.append(ok((tmp / "hsef-wifi").read_text() == old and not (tmp / "hsef-wifi.b
 # ---------------------------------------------------------------- 4) تغيير DNS وحده (تلقائي مع DNS يدوي) بالأسلوب نفسه
 calls.clear()
 g["net_set"]("dhcp", "", "24", "", "1.1.1.1", "wlan0")
-app = next((c for c in calls if "--unit=hsef-net-apply" in c), [])
+app = next((c for c in calls if any(a.startswith("--unit=hsef-net-apply") for a in c)), [])
 res.append(ok(app and "--property=KillMode=process" in app and "ifdown --force -i" in app[-1], "تغيير DNS للوايفاي: الأسلوب نفسه (لا ينقطع)"))
 
 # ---------------------------------------------------------------- 5) الكابل: النسخة من ملف interfaces، وبلا مساس بالوايفاي
 calls.clear()
 (tmp / "hsef-wifi.bak").unlink(missing_ok=True)
 g["net_set"]("static", "192.168.1.50", "24", "192.168.1.1", "192.168.1.1", "eno1")
-app = next((c for c in calls if "--unit=hsef-net-apply" in c), [])
+app = next((c for c in calls if any(a.startswith("--unit=hsef-net-apply") for a in c)), [])
 wired_snap = tmp / "snap" / "wired.conf"
 res.append(ok(wired_snap.exists() and "iface eno1 inet dhcp" in wired_snap.read_text() and f"ifdown --force -i {wired_snap} eno1" in app[-1],
               "الكابل: ifdown بنسخة الإعداد القديم، وwired-base بعد ifup كما كان"))
@@ -81,7 +81,7 @@ g["write_wifi_rules"]()
 res.append(ok("--property=KillMode=process" in (tmp / "90-hsef-wifi.rules").read_text(), "قاعدة udev لبطاقة وايفاي موصولة: KillMode=process"))
 src = Path(H).read_text(encoding="utf-8")
 sr = src[src.index("def support_report"):]
-res.append(ok('"hsef-net-apply"' in sr and '"hsef-net-revert"' in sr and '"journal-wifi"' in sr and '"-t", "wpa_supplicant", "-t", "dhcpcd"' in sr,
+res.append(ok('"hsef-net-apply*"' in sr and '"hsef-net-revert*"' in sr and '"journal-wifi"' in sr and '"-t", "wpa_supplicant", "-t", "dhcpcd"' in sr,
               "تقرير الدعم يضم وحدتي التطبيق والرجوع وسجل الوايفاي"))
 
 # ---------------------------------------------------------------- 7) سجل النظام يبقى بعد إعادة التشغيل

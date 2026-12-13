@@ -1836,7 +1836,7 @@ def net_status():
         m = _re.search(r'ssid="(.*?)"', txt) or _re.search(r'wpa-ssid\s+"?(.*?)"?\s*$', txt, _re.M)
         wifi["ssid"] = m.group(1) if m else None
         wifi["ip"] = next((a.get("local") for l in addrs if l.get("ifname") == wi for a in l.get("addr_info", []) if a.get("family") == "inet"), None)
-    pending = unit_active("hsef-net-revert.timer")
+    pending = unit_active("hsef-net-revert*.timer")
     pend = net_pending() if pending else None
     try:
         ports = net_ports(addrs, routes)
@@ -2109,11 +2109,14 @@ def net_set(mode: str, ip="", prefix="24", gateway="", dns="", iface=""):
     snap = net_snapshot(kind)   # البند 108: الإعداد القائم الآن، قبل أن يُستبدل
     net_write_files(ifc, kind, static, dns_list)
     NET_PENDING.write_text(json.dumps({"iface": ifc, "kind": kind, "mode": mode, "ip": ip if static else None}))
-    subprocess.run(["systemctl", "stop", "hsef-net-revert.timer"], capture_output=True)
-    run([*DETACH, "--unit=hsef-net-revert", "--on-active=180", "/usr/local/sbin/hsef-extras", "net-revert"])
+    # البند 113: اسم فريد لكل مرة. وحدة systemd المؤقتة تبقى «محمّلة» ما دام في مجموعتها برنامج حي (wpa_supplicant أو dhcpcd
+    # بعد KillMode=process)، فكان أي تغيير ثانٍ بعد الإقلاع يفشل بـ«Unit hsef-net-revert.service was already loaded».
+    tag = str(int(_time.time() * 1000))
+    subprocess.run(["systemctl", "stop", "hsef-net-revert*.timer"], capture_output=True)
+    run([*DETACH, f"--unit=hsef-net-revert-{tag}", "--on-active=180", "/usr/local/sbin/hsef-extras", "net-revert"])
     # إعادة تشغيل الواجهة في الخلفية (الاتصال الحالي سينقطع إن كان عبر هذا المنفذ)
     base = f"; /usr/local/sbin/hsef-extras wired-base {ifc}" if kind == "wired" else ""   # البند 78: للكابل فقط
-    run([*DETACH, "--unit=hsef-net-apply", "/bin/sh", "-c",
+    run([*DETACH, f"--unit=hsef-net-apply-{tag}", "/bin/sh", "-c",
          f"sleep 2; {net_up_cmd(ifc, kind, snap, base)}; sleep 3; /usr/local/sbin/hsef-extras dns-apply; systemctl restart avahi-daemon"])
 
 
@@ -2230,7 +2233,7 @@ def net_revert():
 def net_confirm():
     if FAKE:
         return
-    subprocess.run(["systemctl", "stop", "hsef-net-revert.timer", "hsef-net-revert.service"], capture_output=True)
+    subprocess.run(["systemctl", "stop", "hsef-net-revert*.timer", "hsef-net-revert*.service"], capture_output=True)
     IFACES_BAK.unlink(missing_ok=True)
     WIFI_BAK.unlink(missing_ok=True)
     DNS_BAK.unlink(missing_ok=True)
@@ -4265,13 +4268,13 @@ def support_report():
     cmd("journal-warnings", ["journalctl", "-b", "-p", "warning", "--no-pager", "-n", "600", "-o", "short-iso"])
     cmd("journal-services", ["journalctl", "-b", "--no-pager", "-n", "400", "-o", "short-iso", "-u", "homenas", "-u", "hsef-tv",
                              "-u", "bluetooth", "-u", "networking", "-u", "dhcpcd", "-u", "smbd", "-u", "hsef-update",
-                             "-u", "hsef-net-apply", "-u", "hsef-net-revert"])
+                             "-u", "hsef-net-apply*", "-u", "hsef-net-revert*"])
     # البند 108: سجل الوايفاي (wpa_supplicant وdhcpcd) من أي وحدة، لأن مكانه يتغير بحسب من شغّله
     cmd("journal-wifi", ["journalctl", "-b", "--no-pager", "-n", "300", "-o", "short-iso", "-t", "wpa_supplicant", "-t", "dhcpcd"])
     # البند 108: الإقلاع السابق (إن كان السجل دائماً): هنا يظهر ما سبق عطلاً انتهى بإعادة التشغيل
     cmd("boots", ["journalctl", "--list-boots", "--no-pager"])
     cmd("journal-prev-net", ["journalctl", "-b", "-1", "--no-pager", "-n", "400", "-o", "short-iso", "-u", "networking", "-u", "dhcpcd",
-                             "-u", "hsef-net-apply", "-u", "hsef-net-revert", "-u", "homenas"])
+                             "-u", "hsef-net-apply*", "-u", "hsef-net-revert*", "-u", "homenas"])
     cmd("journal-prev-wifi", ["journalctl", "-b", "-1", "--no-pager", "-n", "300", "-o", "short-iso", "-t", "wpa_supplicant", "-t", "dhcpcd"])
     cmd("kernel", ["journalctl", "-k", "-b", "--no-pager", "-n", "300", "-o", "short-iso"])
     cmd("disks", ["lsblk", "-o", "NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL,TRAN"])
