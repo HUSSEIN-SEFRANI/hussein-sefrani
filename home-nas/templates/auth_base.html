@@ -12,6 +12,7 @@
   <script src="{{ url_for('static', filename='js/i18n-dict.js') }}"></script>
   <script src="{{ url_for('static', filename='js/i18n.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/desktop.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/login-bg.css') }}">
   <title>{{ server_name }}</title>
   <style>
     body { overflow: auto; background: var(--wall); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
@@ -31,9 +32,12 @@
     .act-wa .qr { width: 92px; height: 92px; background: #fff; border-radius: 8px; padding: 4px; flex: none; display: block; }
     @media (max-width: 520px) { .act-wa .qr { display: none; } }
     .act-state { text-align: center; margin: 0 0 12px; }
+      .auth-foot { position: fixed; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 11px; line-height: 1.5; color: #fff; text-shadow: 0 1px 3px #000, 0 0 8px #000; pointer-events: none; }
+    .auth-foot a { color: #fff; pointer-events: auto; }
+    @media (max-height: 640px) { .auth-foot { position: static; padding: 10px 0 0; } }
   </style>
 </head>
-<body>
+<body{% if login_bg %} class="lbg lbg-{{ login_bg }}"{% endif %}>
   <main class="auth">
     <img class="logo" src="{{ url_for('static', filename='img/logo.svg') }}" alt="HOME ANAB">
     <p class="tag">منزل العنب</p>
@@ -41,5 +45,6 @@
     <div id="langs"></div>
     <script>document.getElementById('langs').appendChild(I18N.switcher());</script>
   </main>
+  {% if login_bg %}<footer class="auth-foot"><span>جميع الحقوق محفوظة</span> © {{ copyright_year }} <bdi translate="no">SEFRANI HUSSEIN</bdi><br><span>الموقع:</span> <a href="https://homeanab.com" target="_blank" rel="noopener" translate="no">homeanab.com</a></footer>{% endif %}
 </body>
 </html>

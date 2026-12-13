@@ -2,6 +2,10 @@
 // Keys are the Arabic text exactly as it appears in the interface (spaces collapsed).
 window.I18N_DICT = {
 "الملفات والصور": ["Files & photos", "Fichiers et photos", "Dosyalar ve fotoğraflar", "Bestanden en foto's"],
+"جميع الحقوق محفوظة": ["All rights reserved", "Tous droits réservés", "Tüm hakları saklıdır", "Alle rechten voorbehouden"],
+"الموقع:": ["Website:", "Site web :", "Web sitesi:", "Website:"],
+"خلفية صفحة تسجيل الدخول": ["Sign-in page background", "Arrière-plan de la page de connexion", "Giriş sayfası arka planı", "Achtergrond van de inlogpagina"],
+"تلقائي (من اسم الجهاز)": ["Automatic (from the device name)", "Automatique (selon le nom de l'appareil)", "Otomatik (cihaz adından)", "Automatisch (op basis van de apparaatnaam)"],
 "التلفاز": ["TV", "Télévision", "TV", "Tv"],
 "الجهاز": ["Device", "Appareil", "Cihaz", "Apparaat"],
 "نظرة عامة": ["Overview", "Vue d'ensemble", "Genel bakış", "Overzicht"],
