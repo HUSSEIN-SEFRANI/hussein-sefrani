@@ -4,6 +4,22 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const app = $("#app"), player = $("#player"), video = $("#v");
 let data = { lists: [], kid: false }, scr = "home", li = 0, ci = 0, col = "chan", cur = null, hls = null, bnTimer = 0, numBuf = "", numTimer = 0, pvTimer = 0, full = false;
+// الصوت: يشارك مستوى التلفاز نفسه (tvvol) لأن الإطار لا يرث مستوى الصفحة الرئيسية
+let vol = 0.8, userMute = false, volT = 0;
+try { const v = parseFloat(localStorage.getItem("tvvol")); if (v >= 0 && v <= 1) vol = v; } catch { /* */ }
+function applyVol() { video.volume = vol; video.muted = userMute || !(full || loudNow); }
+let loudNow = false;
+function showVol() {
+  applyVol();
+  try { localStorage.setItem("tvvol", vol); } catch { /* */ }
+  const o = $("#vosd"); o.classList.remove("hide");
+  $("#vfill").style.width = (userMute ? 0 : Math.round(vol * 100)) + "%";
+  $("#vtxt").textContent = userMute ? "🔇 صامت" : (vol === 0 ? "🔈 " : "🔊 ") + Math.round(vol * 100) + "%";
+  clearTimeout(volT); volT = setTimeout(() => o.classList.add("hide"), 1800);
+}
+const volUp = () => { userMute = false; vol = Math.min(1, Math.round((vol + 0.1) * 10) / 10); showVol(); };
+const volDown = () => { vol = Math.max(0, Math.round((vol - 0.1) * 10) / 10); showVol(); };
+const volMute = () => { userMute = !userMute; showVol(); };
 const HOME = [
   { id: "live", t: "البث المباشر", em: "📺", a: "#7c3aed", b: "#4338ca" },
   { id: "series", t: "المسلسلات", em: "🎬", a: "#db2777", b: "#9d174d", soon: 1 },
@@ -73,7 +89,7 @@ function setMsg(t) { const m = $("#msg"); m.textContent = t || ""; m.classList.t
 function play(c, loud) {
   cur = c; try { localStorage.setItem("tvch-last", c.k); } catch { /* */ }
   place();
-  stop(); setMsg("جارٍ التحميل…"); video.muted = !full && !loud ? true : false;
+  stop(); setMsg("جارٍ التحميل…"); loudNow = !!loud; applyVol();
   const fail = (why) => setMsg("تعذّر تشغيل هذه القناة\n" + (why || "") + (full ? "\nجرّب قناة أخرى (▲ ▼)" : ""));
   const direct = () => { video.src = c.src; video.play().catch(() => {}); };
   if (window.Hls && Hls.isSupported() && !/\.(mp4|mp3|aac)(\?|$)/i.test(c.n)) {
@@ -98,21 +114,21 @@ function place() {
 }
 function enterFull() {
   const c = data.lists[li].channels[ci]; if (!c) return;
-  full = true; play(c, true); video.muted = false; showBanner();
+  full = true; play(c, true); applyVol(); showBanner();
 }
-function leaveFull() { full = false; const c = cur; place(); video.muted = true; if (c) { /* تبقى المعاينة */ } }
+function leaveFull() { full = false; loudNow = false; const c = cur; place(); applyVol(); if (c) { /* تبقى المعاينة */ } }
 function chIndex() { const l = data.lists[li].channels; return l.findIndex((c) => cur && c.k === cur.k); }
 function step(d) {
   const l = data.lists[li].channels; if (!l.length) return;
   ci = (Math.max(0, chIndex()) + d + l.length) % l.length; col = "chan";
   if (scr === "live") { focusLive(false); }
-  play(l[ci], true); video.muted = false; showBanner();
+  play(l[ci], true); applyVol(); showBanner();
   document.querySelectorAll("#cc .item")[ci]?.scrollIntoView({ block: "nearest" });
 }
 function gotoNum(n) {
   const c = all().find((x) => x.num === n); if (!c) { toast("لا توجد قناة بهذا الرقم"); return; }
   const lj = data.lists.findIndex((l) => l.channels.some((x) => x.k === c.k)); li = lj; ci = data.lists[lj].channels.findIndex((x) => x.k === c.k);
-  play(c, true); video.muted = false; showBanner(); if (scr === "live") { renderLiveKeepFull(); }
+  play(c, true); applyVol(); showBanner(); if (scr === "live") { renderLiveKeepFull(); }
 }
 function renderLiveKeepFull() { const f = full; renderLive(); full = f; place(); }
 function showBanner() {
@@ -128,7 +144,7 @@ function back() {
   return false;
 }
 function nav(dir) {   // dir: up/down/left/right
-  if (full) { if (dir === "up") step(-1); else if (dir === "down") step(1); else showBanner(); return; }
+  if (full) { if (dir === "up") step(-1); else if (dir === "down") step(1); else if (dir === "left") volDown(); else volUp(); return; }
   if (scr === "home") {
     const n = HOME.length; if (dir === "left") hi = Math.min(n - 1, hi + 1); else if (dir === "right") hi = Math.max(0, hi - 1);
     else if (dir === "down") hi = Math.min(n - 1, hi + 3); else hi = Math.max(0, hi - 3);
@@ -157,6 +173,9 @@ addEventListener("keydown", (e) => {
   if (k === "ArrowUp") nav("up"); else if (k === "ArrowDown") nav("down"); else if (k === "ArrowLeft") nav("left"); else if (k === "ArrowRight") nav("right");
   else if (k === "ChannelUp" || k === "PageUp") { if (full) step(-1); else nav("up"); }
   else if (k === "ChannelDown" || k === "PageDown") { if (full) step(1); else nav("down"); }
+  else if (k === "AudioVolumeUp" || k === "VolumeUp" || k === "+" || k === "=") volUp();
+  else if (k === "AudioVolumeDown" || k === "VolumeDown" || k === "-") volDown();
+  else if (k === "AudioVolumeMute" || k === "VolumeMute" || k === "m" || k === "M") volMute();
   else if (k === "Enter" || k === " ") ok();
   else if (/^\d$/.test(k) && (full || scr === "live")) { numBuf += k; const n = $("#num"); n.textContent = numBuf; n.classList.remove("hide"); clearTimeout(numTimer); numTimer = setTimeout(() => { const v = +numBuf; numBuf = ""; n.classList.add("hide"); gotoNum(v); }, 1400); }
   else if (k === "Escape" || k === "Backspace" || k === "BrowserBack" || k === "GoBack") { if (back()) { e.preventDefault(); e.stopImmediatePropagation(); } used = false; }
@@ -175,12 +194,13 @@ setInterval(() => {
   const pads = (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean);
   for (const p of pads) {
     const b = (i) => !!(p.buttons[i] && p.buttons[i].pressed), ax = (i) => p.axes[i] || 0;
-    const s = { up: b(12) || ax(1) < -0.6, down: b(13) || ax(1) > 0.6, left: b(14) || ax(0) < -0.6, right: b(15) || ax(0) > 0.6, ok: b(0), back: b(1), l1: b(4), r1: b(5) };
+    const s = { up: b(12) || ax(1) < -0.6, down: b(13) || ax(1) > 0.6, left: b(14) || ax(0) < -0.6, right: b(15) || ax(0) > 0.6, ok: b(0), back: b(1), l1: b(4), r1: b(5), l2: b(6) || ax(4) > 0.5, r2: b(7) || ax(5) > 0.5, left2: b(2) };
     const o = prev[p.index] || {}, now = performance.now();
     for (const k in s) {
-      if (s[k] && (!o[k] || (/up|down|left|right/.test(k) && now - (rep[p.index + k] || 0) > 200 && now - (rep[p.index + k + "s"] || 0) > 450))) {
+      if (s[k] && (!o[k] || (/up|down|left|right|l2|r2/.test(k) && now - (rep[p.index + k] || 0) > 200 && now - (rep[p.index + k + "s"] || 0) > 450))) {
         if (!o[k]) rep[p.index + k + "s"] = now; rep[p.index + k] = now;
-        if (/up|down|left|right/.test(k)) nav(k); else if (k === "ok") ok();
+        if (/^(up|down|left|right)$/.test(k)) nav(k); else if (k === "ok") ok();
+        else if (k === "l2") volDown(); else if (k === "r2") volUp(); else if (k === "left2") { if (full) volMute(); }
         else if (k === "back") { if (!back()) exitApp(); }
         else if (k === "l1") { if (full) step(-1); } else if (k === "r1") { if (full) step(1); }
       }

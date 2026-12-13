@@ -67,6 +67,9 @@ os.environ.pop("HSEF_TVCH_ALLOW_LOCAL");
 res.append(ok(adm.post("/api/addons/tvch/admin/list", json={"url": f"{base}/list.m3u"}).status_code == 400, "العناوين الداخلية ممنوعة (حماية السيرفر)"))
 os.environ["HSEF_TVCH_ALLOW_LOCAL"] = "1"
 res.append(ok(sara.post("/api/addons/tvch/admin/list", json={"url": base}).status_code in (401, 403) and baba.get("/api/addons/tvch/admin").status_code in (401, 403), "غير المدير لا يضيف"))
+res.append(ok("addon-tvch" in tiles(baba) and "addon-tvch" not in tiles(sara), "البالغ يرى مربع TV بمجرد وجود قائمة (فيُخبره التطبيق أن يختار قنوات)، والطفل لا"))
+tl = [t for t in baba.get("/api/tv/home").get_json()["tiles"] if t["id"] == "addon-tvch"][0]
+res.append(ok(tl["color"].count("#") == 2 and "gradient" not in tl["color"] and tl["kind"] == "addon", f"لون المربع بصيغة التلفاز ← {tl['color']}"))
 res.append(ok(baba.get("/api/addons/tvch/tv").get_json()["lists"] == [], "القائمة كلها لا تظهر: المدير يختار أولاً"))
 q = adm.get(f"/api/addons/tvch/admin/list/{lid}/channels?q=قناة 2").get_json()
 res.append(ok(q["total"] == 1 and set(q["groups"]) == {"أخبار", "أطفال"}, "بحث بالاسم والمجموعات"))
@@ -128,6 +131,18 @@ const { chromium } = require('playwright');
   o.wheel = await p.evaluate(() => document.getElementById('bnum').textContent);
   await p.keyboard.press('3'); await p.waitForTimeout(1900);
   o.digit = await p.evaluate(() => document.getElementById('bnum').textContent);
+  // الصوت: لوحة المفاتيح ويد التحكم (L2/R2) وأسهم يسار/يمين في ملء الشاشة
+  o.v0 = await p.evaluate(() => document.getElementById('v').volume);
+  await p.keyboard.press('-'); await p.waitForTimeout(150);
+  o.vKey = await p.evaluate(() => document.getElementById('v').volume);
+  await p.evaluate(() => { window.__b = { 6: false, 7: false }; const pad = { index: 0, id: 'Wireless Controller', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ get pressed() { return !!window.__b[i]; }, value: 0 })) }; navigator.getGamepads = () => [pad]; });
+  await p.evaluate(() => { window.__b[7] = true; }); await p.waitForTimeout(250); await p.evaluate(() => { window.__b[7] = false; }); await p.waitForTimeout(150);
+  o.vR2 = await p.evaluate(() => document.getElementById('v').volume);
+  await p.evaluate(() => { window.__b[6] = true; }); await p.waitForTimeout(250); await p.evaluate(() => { window.__b[6] = false; }); await p.waitForTimeout(150);
+  o.vL2 = await p.evaluate(() => document.getElementById('v').volume);
+  await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150);
+  o.vRight = await p.evaluate(() => document.getElementById('v').volume);
+  o.osd = await p.evaluate(() => !document.getElementById('vosd').classList.contains('hide') && document.getElementById('vtxt').textContent);
   await p.screenshot({ path: process.env.T_SHOT });
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   o.leftFull = await p.evaluate(() => document.getElementById('player').className);
@@ -148,6 +163,8 @@ const { chromium } = require('playwright');
     res.append(ok(o.get("preview", {}).get("name", "").startswith("2"), "الوقوف على القناة يعرض معاينتها"))
     res.append(ok(o.get("full") == "full" and o.get("banner", {}).get("vis") and o["banner"]["num"] == "2" and o["banner"]["img"], f"ملء الشاشة وإطار القناة (العنب والرقم والاسم) ← {o.get('banner')}"))
     res.append(ok(o.get("after") == "3" and o.get("wheel") == "4" and o.get("digit") == "3", f"التبديل بالسهم وعجلة الفأرة والأرقام ← {o.get('after')},{o.get('wheel')},{o.get('digit')}"))
+    res.append(ok(abs(o.get("v0", 0) - 0.8) < 0.01 and abs(o.get("vKey", 0) - 0.7) < 0.01 and abs(o.get("vR2", 0) - 0.8) < 0.01 and abs(o.get("vL2", 0) - 0.7) < 0.01 and abs(o.get("vRight", 0) - 0.8) < 0.01 and o.get("osd"),
+                  f"الصوت: مفتاح − ثم R2 (رفع) ثم L2 (خفض) ثم السهم الأيمن (رفع) مع مؤشر ← {o.get('v0')},{o.get('vKey')},{o.get('vR2')},{o.get('vL2')},{o.get('vRight')},{o.get('osd')}"))
     res.append(ok(o.get("leftFull") != "full" and o.get("home") == 5 and not o.get("errs"), f"رجوع يخرج من ملء الشاشة ثم للرئيسية، بلا أخطاء {o.get('errs')}"))
     shutil.copy(shot, "/tmp/tv97.png") if os.path.exists(shot) else None
 hs.shutdown()
