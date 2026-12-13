@@ -1330,6 +1330,24 @@ const CP = {
     };
     draw();
     p.appendChild(c);
+    // البند 114: خلفية صفحة الدخول (ليعرف الزائر أي جهاز يفتح)
+    const lb = await api.get('/api/admin/login-bg').catch(() => null);
+    if (lb) {
+      const card = h(`<div class="card" style="max-width:680px;margin-top:14px"><h3 style="margin:0 0 4px">خلفية صفحة تسجيل الدخول</h3>
+        <p class="muted small" style="margin:0 0 10px">اختر خلفية تميّز هذا الجهاز، فتعرف من أول نظرة أي جهاز فتحت. إن لم تختر فالخلفية تُحدَّد تلقائياً من اسم الجهاز.</p>
+        <div class="lbg-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px"></div>
+        <button class="btn" data-x="auto" style="margin-top:10px">تلقائي (من اسم الجهاز)</button></div>`);
+      const grid = $('.lbg-grid', card);
+      const paint = (cur, chosen) => {
+        grid.innerHTML = lb.names.map((n, i) => `<button type="button" data-i="${i + 1}" title="${i + 1}" style="aspect-ratio:16/10;border-radius:10px;border:3px solid ${cur === i + 1 ? 'var(--accent)' : 'transparent'};background:url(/static/img/login/${n}.jpg) center/cover;cursor:pointer;padding:0"></button>`).join('');
+        $('[data-x=auto]', card).disabled = !chosen;
+      };
+      paint(lb.current, lb.chosen);
+      const save = async (bg) => { const r = await guard(() => api.post('/api/admin/login-bg', { bg })); if (r) { lb.chosen = bg; paint(r.current, bg); toast('تم حفظ الخلفية', 'ok'); } };
+      grid.onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) save(b.dataset.i); };
+      $('[data-x=auto]', card).onclick = () => save('');
+      p.appendChild(card);
+    }
     // البند 93: «قرص الشبكة والتلفاز الذكي» تبويب في «الملفات والمشاركة»
     const nl = h(`<p class="muted small" style="max-width:640px">القرص في ويندوز والآيفون والتلفاز الذكي: <a href="#">الملفات والمشاركة ← قرص الشبكة والتلفاز الذكي</a></p>`);
     $('a', nl).onclick = (e) => { e.preventDefault(); go('network'); };

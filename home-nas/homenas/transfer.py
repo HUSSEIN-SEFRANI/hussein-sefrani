@@ -35,7 +35,7 @@ FORMAT = 1
 KEEP_SETTINGS = "act_%"          # التفعيل يبقى مع الجهاز
 # v1.9.8 (البند 20): إعدادات تخص عتاد هذا الجهاز بعينه لا تُنقل إلى جهاز آخر، فلا تحدث مشاكل في التعريفات.
 # (الشاشة والدقة، ومخرج الصوت، والريموت، واسم الشبكة، والوايفاي كلها في ‎/etc/homenas أصلاً فلا تُنقل.)
-DEVICE_KEYS = ("backup_%", "tv_lite", "tv_prep_mode", "tv_prep_max_gb")
+DEVICE_KEYS = ("backup_%", "tv_lite", "tv_prep_mode", "tv_prep_max_gb", "login_bg")   # 114: خلفية الدخول تميّز كل جهاز فلا تُنقل
 SKIP_SYSTEM = {"cache", "tmp", "nas.db", "nas.db-wal", "nas.db-shm", "import-pending", "factory-reset.json"}
 PENDING = "import-pending"
 RESET_FLAG = "factory-reset.json"
