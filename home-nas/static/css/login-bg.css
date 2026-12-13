@@ -1,0 +1,14 @@
+/* خلفيات صفحة تسجيل الدخول (البند 114): صور عريشة عنب بألوان مختلفة، يختارها المدير */
+.lbg { background-color: #1a0f1f; background-size: cover; background-position: center; background-attachment: fixed; }
+.lbg .auth { background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(6px); }
+.lbg .auth h1.srv { font-size: 30px; margin: 4px 0 2px; }
+.lbg-1 { background-image: url(../img/login/sunset.jpg); }
+.lbg-2 { background-image: url(../img/login/moon.jpg); }
+.lbg-3 { background-image: url(../img/login/night.jpg); }
+.lbg-4 { background-image: url(../img/login/sunset-green.jpg); }
+.lbg-5 { background-image: url(../img/login/sunset-blue.jpg); }
+.lbg-6 { background-image: url(../img/login/sunset-rose.jpg); }
+.lbg-7 { background-image: url(../img/login/moon-gold.jpg); }
+.lbg-8 { background-image: url(../img/login/moon-green.jpg); }
+.lbg-9 { background-image: url(../img/login/night-teal.jpg); }
+.lbg-10 { background-image: url(../img/login/night-amber.jpg); }

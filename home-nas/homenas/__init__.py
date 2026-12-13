@@ -17,10 +17,12 @@ from .network import Network
 from .photos import Indexer
 
 __version__ = "2.1.7"
+COPYRIGHT_YEAR = 2026   # سنة الإصدار (ثابت يُرفع مع الإصدار): الأجهزة بلا إنترنت وساعتها قد تخطئ
 
 
 def create_app(cfg: dict, start_indexer: bool = True) -> Flask:
     app = Flask(__name__, static_folder="../static", template_folder="../templates")
+    app.jinja_env.globals["copyright_year"] = COPYRIGHT_YEAR
     app.secret_key = cfg["secret_key"]
     app.config.update(
         NAS_CFG=cfg,

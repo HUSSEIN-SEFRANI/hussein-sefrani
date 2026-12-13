@@ -38,6 +38,20 @@ def server_name() -> str:
     return get_setting("server_name") or "HOME ANAB"
 
 
+LOGIN_BG_COUNT = 10   # البند 114: صور static/img/login/NN.jpg
+LOGIN_BG_NAMES = ["sunset", "moon", "night", "sunset-green", "sunset-blue", "sunset-rose",
+                  "moon-gold", "moon-green", "night-teal", "night-amber"]
+
+
+def login_bg() -> int:
+    """رقم خلفية صفحة الدخول (1..10): ما اختاره المدير، وإلا واحدة ثابتة من اسم الجهاز (جهازان باسمين مختلفين = خلفيتان مختلفتان)."""
+    v = get_setting("login_bg")
+    if v and v.isdigit() and 1 <= int(v) <= LOGIN_BG_COUNT:
+        return int(v)
+    import zlib
+    return zlib.crc32(server_name().encode()) % LOGIN_BG_COUNT + 1
+
+
 def user_count() -> int:
     return get_db().execute("SELECT COUNT(*) FROM users").fetchone()[0]
 
@@ -99,7 +113,7 @@ def login():
             log_action("فشل تسجيل الدخول", username, username or "?")
     from .remote_support import active as support_active
     st = support_active()
-    return render_template("login.html", error=error, server_name=server_name(), support_open=bool(st and st.get("state") == "on"))
+    return render_template("login.html", error=error, server_name=server_name(), login_bg=login_bg(), support_open=bool(st and st.get("state") == "on"))
 
 
 @bp.route("/setup", methods=["GET", "POST"])
@@ -656,6 +670,23 @@ def _hostname_info():
     return dict(hostname=host, mdns=mdns, conflict=mdns != host, appliance=APPLIANCE,
                 urls=server_urls(current_app.config["NAS_CFG"].get("port", 80)), suggest=suggest_hostname(disp),
                 names=net_names(disp, host), display=disp)
+
+
+@bp.get("/api/admin/login-bg")
+@admin_required
+def api_login_bg():
+    return jsonify(current=login_bg(), chosen=get_setting("login_bg") or "", names=LOGIN_BG_NAMES)
+
+
+@bp.post("/api/admin/login-bg")
+@admin_required
+def api_login_bg_set():
+    v = str(body().get("bg") or "")
+    if v and not (v.isdigit() and 1 <= int(v) <= LOGIN_BG_COUNT):
+        abort(400, "خلفية غير صحيحة")
+    set_setting("login_bg", v or None)
+    log_action("خلفية صفحة الدخول", v or "تلقائية")
+    return jsonify(ok=True, current=login_bg())
 
 
 @bp.get("/api/admin/hostname")
