@@ -1,3 +1,8 @@
+/* خط دبي لصفحة الدخول فقط (ملفات من صاحب المشروع، 3 أوزان مجزّأة للعربية واللاتينية) */
+@font-face { font-family: "Dubai"; font-weight: 400; font-display: swap; src: url(../fonts/dubai-Regular.woff2) format("woff2"); }
+@font-face { font-family: "Dubai"; font-weight: 500; font-display: swap; src: url(../fonts/dubai-Medium.woff2) format("woff2"); }
+@font-face { font-family: "Dubai"; font-weight: 700 900; font-display: swap; src: url(../fonts/dubai-Bold.woff2) format("woff2"); }
+.lbg, .lbg input, .lbg button, .lbg textarea { font-family: "Dubai", system-ui, sans-serif; }
 /* خلفيات صفحة تسجيل الدخول (البند 114): صور عريشة عنب بألوان مختلفة، يختارها المدير */
 .lbg { background-color: #1a0f1f; background-size: cover; background-position: center; background-attachment: fixed; }
 .lbg .auth { background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(6px); }

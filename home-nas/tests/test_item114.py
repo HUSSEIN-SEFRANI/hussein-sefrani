@@ -52,5 +52,7 @@ res.append(ok('"login_bg"' in tr.split("DEVICE_KEYS")[1].split("\n")[0], "الخ
 d = (APP / "static/js/i18n-dict.js").read_text()
 res.append(ok('"جميع الحقوق محفوظة"' in d and '"الموقع:"' in d, "السطران مترجمان للغات الأربع"))
 res.append(ok(sum(f.stat().st_size for f in (APP / "static/img/login").glob("*.jpg")) < 2_000_000, "حجم الصور أقل من 2 ميغا"))
+res.append(ok(all((APP / "static/fonts" / f"dubai-{w}.woff2").stat().st_size > 10000 for w in ("Regular", "Medium", "Bold"))
+              and 'font-family: "Dubai"' in css and css.count("@font-face") == 3, "خط دبي (3 أوزان) لصفحة الدخول فقط"))
 print(f"{sum(res)}/{len(res)} نجح")
 sys.exit(0 if all(res) else 1)
