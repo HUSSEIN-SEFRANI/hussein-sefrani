@@ -1,0 +1,139 @@
+<!doctype html>
+<!-- البند 117: دليل الاستخدام المطبوع بلغة en (صفحتان A4، من اليسار لليمين). يُبنى PDF منه بـ tools/build-guide.sh
+     بمعنى guide-ar.html نفسه. الصور من نظام تجريبي (واجهتها عربية). لا تكتب هنا رقم هاتف ولا بريداً. -->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>HOME ANAB Guide</title>
+<style>
+@font-face { font-family: "Cairo"; src: url("../fonts/cairo-ar.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; font-weight: 200 1000; }
+@font-face { font-family: "Cairo"; src: url("../fonts/cairo-lat.woff2") format("woff2"); unicode-range: U+0000-024F, U+2000-206F, U+2190-21FF; font-weight: 200 1000; }
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #fff; color: #1f2937; }
+body { direction: ltr; font-family: "Cairo", sans-serif; font-size: 10pt; line-height: 1.4; }
+.page { width: 210mm; height: 297mm; padding: 10mm 12mm 8mm; position: relative; overflow: hidden; page-break-after: always; display: flex; flex-direction: column; }
+.page:last-child { page-break-after: auto; }
+header { display: flex; align-items: center; gap: 12px; border-bottom: 3px solid #15803d; padding-bottom: 6px; margin-bottom: 8px; }
+header img { height: 46px; }
+header .t { flex: 1; }
+header h1 { margin: 0; font-size: 22pt; line-height: 1.2; color: #14532d; }
+header p { margin: 0; color: #4b5563; font-size: 11pt; }
+.pg { position: absolute; bottom: 5mm; right: 13mm; font-size: 9pt; color: #9ca3af; }
+h2 { margin: 6px 0 2px; font-size: 14.5pt; color: #fff; background: #15803d; border-radius: 8px; padding: 1px 12px; display: flex; gap: 10px; align-items: center; }
+h2 .n { background: #fff; color: #15803d; border-radius: 50%; width: 26px; height: 26px; display: inline-grid; place-items: center; font-size: 13pt; flex: none; }
+ol, ul { margin: 2px 0 4px; padding-inline-start: 22px; }
+li { margin: 1px 0; }
+p { margin: 3px 0; }
+b { color: #111827; }
+.path { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; padding: 0 6px; font-weight: 700; color: #065f46; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.ltr { direction: ltr; unicode-bidi: isolate; font-family: "Cairo", sans-serif; }
+.warn { background: #fef3c7; border: 2px solid #f59e0b; border-radius: 10px; padding: 4px 12px; margin: 5px 0; font-weight: 700; }
+.tip { background: #eff6ff; border-inline-start: 5px solid #3b82f6; border-radius: 6px; padding: 3px 10px; margin: 4px 0; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.yes, .no { border-radius: 10px; padding: 4px 10px 6px; }
+.yes { background: #f0fdf4; border: 2px solid #22c55e; }
+.no { background: #fef2f2; border: 2px solid #ef4444; }
+.yes h3, .no h3 { margin: 0 0 2px; font-size: 13pt; }
+.yes h3 { color: #15803d; } .no h3 { color: #b91c1c; }
+.yes ul, .no ul { padding-inline-start: 18px; margin: 0; }
+figure { margin: 4px 0; text-align: center; }
+figure img { width: 100%; border-radius: 8px; border: 1px solid #d1d5db; display: block; }
+figcaption { font-size: 10pt; color: #6b7280; }
+.addr { font-size: 16pt; font-weight: 800; color: #14532d; }
+.contact { margin-top: auto; margin-bottom: 5mm; border: 2.5px dashed #15803d; border-radius: 12px; padding: 8px 14px; font-size: 14pt; }
+.contact .line { display: block; border-bottom: 2px dotted #6b7280; height: 30px; margin-top: 4px; }
+.files { display: flex; gap: 10px; justify-content: center; margin: 3px 0; }
+.files span { border: 2px solid #15803d; border-radius: 8px; padding: 0 10px; font-weight: 700; direction: ltr; }
+</style>
+</head>
+<body>
+
+<!-- ===================== Page 1 ===================== -->
+<section class="page">
+  <header>
+    <img src="img/logo.svg" alt="HOME ANAB">
+    <div class="t"><h1>Quick user guide</h1><p>Your family server at home: photos, files and TV, with no internet and no subscription.</p></div>
+  </header>
+
+  <h2><span class="n">1</span> Installation (one time)</h2>
+  <p><b>You need:</b> a small 64-bit computer, a USB stick of 8 GB or more, a network cable to the router, and an HDMI cable to the TV.</p>
+  <div class="warn">⚠️ Installing erases the computer's internal disk completely.</div>
+  <ol>
+    <li>Download the <b class="ltr">.iso</b> file from the latest release page: <span class="ltr">github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases/latest</span></li>
+    <li>Write it to the stick with <b class="ltr">balenaEtcher</b> or <b class="ltr">Rufus</b> (choose <b class="ltr">DD Image</b> if asked).</li>
+    <li>Start the computer from the stick (usually the <b class="ltr">F12</b> or <b class="ltr">F9</b> key at power-on). “Welcome to HOME ANAB” appears.</li>
+    <li>Follow the screens: <span class="path">Language → Network → Disk → Device name on the network</span>, then “Erase the disk and start installing”. It takes 5 to 15 minutes, and you can leave the device to finish on its own.</li>
+    <li>When “Installation complete!” appears, note the address shown, remove the stick, then “Restart now”.</li>
+  </ol>
+  <div class="tip">If “Installation stopped” appears: take a photo of the screen and send it to whoever gave you the device.</div>
+
+  <h2><span class="n">2</span> First start</h2>
+  <ol>
+    <li>From your phone or computer (on the same home network) open: <span class="addr ltr">http://device-name.local</span> or the numeric address shown (for example <span class="ltr">http://192.168.1.50</span>).</li>
+    <li>“Create the admin account”: a username in English letters and a password of at least 6 characters. <b>Keep it safe.</b></li>
+    <li><b>Activation:</b> “14-day free trial”. After that, <span class="path">Control Panel → System → Activation</span>: send the “device number” and you will get an “activation code”.</li>
+    <li><b>The device name</b> is chosen during installation (lowercase letters, numbers and -). To change it later: <span class="path">Control Panel → System → Device name</span>.</li>
+    <li>Add the family members: <span class="path">Control Panel → Users</span>.</li>
+  </ol>
+  <div class="tip">🔌 <b>A cable is better than Wi-Fi</b>: faster and steadier for photos, video and backups.</div>
+
+  <h2><span class="n">3</span> TV and controllers</h2>
+  <div class="cols">
+    <div>
+      <p>Connect the device to the TV with an HDMI cable and its screen appears by itself. To pair a controller:</p>
+      <p><span class="path">Settings → Controller → ➕ Add a controller</span></p>
+      <ul>
+        <li><b>PlayStation 5:</b> hold <b class="ltr">Create</b> and <b class="ltr">PS</b> together until the light flashes fast.</li>
+        <li><b>PlayStation 4:</b> hold <b class="ltr">Share</b> and <b class="ltr">PS</b> together.</li>
+        <li><b>Xbox:</b> press the <b class="ltr">Xbox</b> button, then the small pairing button on top.</li>
+      </ul>
+      <p>In games: <b>bottom button = OK</b>, <b>right button = back</b>, and <b class="ltr">PS</b> to leave the game.</p>
+    </div>
+    <figure><img src="img/tv-settings.jpg" alt="TV settings"><figcaption>TV settings (demo system, interface in Arabic)</figcaption></figure>
+  </div>
+  <div class="cols" style="margin-top:4px">
+    <div class="yes"><h3>✔ Work</h3><ul><li><b>Original</b> PlayStation 4 and 5</li><li>Xbox</li><li><span class="ltr">8BitDo</span></li></ul></div>
+    <div class="no"><h3>✘ Do not work</h3><ul><li><b>Unofficial</b> Switch copies (such as <span class="ltr">Battletron</span>)</li></ul></div>
+  </div>
+  <div class="pg">HOME ANAB · 1 / 2</div>
+</section>
+
+<!-- ===================== Page 2 ===================== -->
+<section class="page">
+
+  <h2><span class="n">4</span> Wi-Fi and Bluetooth with a USB adapter</h2>
+  <p>If the computer has no Wi-Fi or Bluetooth, buy a USB adapter from this list <b>only</b>:</p>
+  <div class="cols">
+    <div class="yes"><h3>✔ Work</h3><ul>
+      <li><b class="ltr">RTL8821CU</b> (sold as <span class="ltr">AC600 + Bluetooth</span>): Wi-Fi and Bluetooth together</li>
+      <li><b class="ltr">MT7601U</b> and <b class="ltr">MT7610U</b> (Wi-Fi)</li>
+      <li><b class="ltr">TP-Link UB500</b> (Bluetooth)</li></ul></div>
+    <div class="no"><h3>✘ Do not work</h3><ul>
+      <li>Any cheap <b class="ltr">AX300</b>, <b class="ltr">AX900</b> or “<span class="ltr">Wi-Fi 6</span>” adapter (<span class="ltr">AIC8800</span> chip)</li>
+      <li><b class="ltr">TP-Link Archer T2U</b></li></ul></div>
+  </div>
+  <p>Once plugged in: <span class="path">Control Panel → Network → Connection</span> for Wi-Fi, and <span class="path">Settings → Controller</span> on the TV for Bluetooth.</p>
+
+  <h2><span class="n">5</span> Updates</h2>
+  <ol>
+    <li><span class="path">Control Panel → System → Updates</span>: it looks for an update only when you press, then installs it by itself. (Or from the TV: <span class="path">Settings → About</span>.)</li>
+    <li>You should see: <b style="color:#15803d">✔ The update is signed by HOME ANAB and the device verified its signature.</b> The device rejects any unsigned update and stays intact.</li>
+    <li><b>No internet? Use a USB stick:</b> copy both files from the release page, then <span class="path">Control Panel → System → Updates → Update from a USB stick</span> and choose them:
+      <div class="files"><span>hsef-app-….tar.gz</span><span>latest.json</span></div></li>
+    <li>If an update fails, the device goes back to the previous version by itself.</li>
+  </ol>
+  <figure style="width:56%;margin:4px auto"><img src="img/control.jpg" alt="Control panel"><figcaption>Control panel in the browser (demo system, interface in Arabic)</figcaption></figure>
+
+  <h2><span class="n">6</span> If something goes wrong</h2>
+  <ol>
+    <li>Try this first: <span class="path">Control Panel → System → Time &amp; power → Restart</span>.</li>
+    <li>If the problem remains: <span class="path">Control Panel → Support → Activity log → Export a support report</span>. A small <b class="ltr">ZIP</b> file downloads.</li>
+    <li>Send that file to whoever gave you the device, with a sentence saying what happened. The file <b>does not contain</b> passwords, photos or family files.</li>
+  </ol>
+  <div class="tip">🔒 All your data stays on the device in your home. It connects to the internet by itself only when you ask (updates, drivers, apps).</div>
+  <div class="contact">📞 <b>Contact:</b><span class="line"></span></div>
+  <div class="pg">HOME ANAB · 2 / 2</div>
+</section>
+</body>
+</html>
