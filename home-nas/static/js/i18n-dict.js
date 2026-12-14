@@ -967,6 +967,7 @@ window.I18N_DICT = {
 "انتهت مهلة الاتصال: الإنترنت بطيء أو غير متاح": ["Connection timed out: internet is slow or unavailable", "Délai dépassé : internet lent ou indisponible", "Bağlantı zaman aşımı: internet yavaş veya yok", "Time-out: internet is traag of niet beschikbaar"],
 "لا يوجد اتصال بالشبكة الخارجية": ["No connection to the outside network", "Pas de connexion au réseau extérieur", "Dış ağa bağlantı yok", "Geen verbinding met het externe netwerk"],
 "رفض الطلب مؤقتاً. أعد المحاولة بعد ساعة": ["refused the request for now. Try again in an hour", "a refusé la demande pour l'instant. Réessayez dans une heure", "isteği şimdilik reddetti. Bir saat sonra tekrar deneyin", "heeft het verzoek voorlopig geweigerd. Probeer het over een uur opnieuw"],
+"لغة التلفاز": ["TV language", "Langue de la TV", "TV dili", "Tv-taal"],
 "تلقائي": ["Automatic", "Automatique", "Otomatik", "Automatisch"],
 "الموصول بالتلفاز": ["connected to the TV", "branché à la TV", "TV'ye bağlı", "verbonden met de tv"],
 "موصى به": ["recommended", "recommandé", "önerilen", "aanbevolen"],
