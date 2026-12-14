@@ -20,9 +20,24 @@ __version__ = "2.1.8"
 COPYRIGHT_YEAR = 2026   # سنة الإصدار (ثابت يُرفع مع الإصدار): الأجهزة بلا إنترنت وساعتها قد تخطئ
 
 
+_LANGS = ("ar", "en", "fr", "tr", "nl")
+
+
+def device_lang() -> str:
+    """لغة الجهاز من التنصيب (البند 115): تُقرأ من install.json، وتُستعمل لوحةً افتراضية حين لا اختيار محفوظاً في المتصفح."""
+    import json
+    try:
+        with open(os.environ.get("HSEF_INSTALL_JSON", "/etc/homenas/install.json"), encoding="utf-8") as f:
+            v = str(json.load(f).get("lang", "")).lower()
+        return v if v in _LANGS else "ar"
+    except Exception:
+        return "ar"
+
+
 def create_app(cfg: dict, start_indexer: bool = True) -> Flask:
     app = Flask(__name__, static_folder="../static", template_folder="../templates")
     app.jinja_env.globals["copyright_year"] = COPYRIGHT_YEAR
+    app.jinja_env.globals["device_lang"] = device_lang   # البند 115
     app.secret_key = cfg["secret_key"]
     app.config.update(
         NAS_CFG=cfg,

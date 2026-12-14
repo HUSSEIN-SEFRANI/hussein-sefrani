@@ -13,7 +13,9 @@
     try { var s = localStorage.getItem('lang'); if (SUPPORTED.indexOf(s) >= 0) return s; } catch (e) { }
     var m = document.cookie.match(/(?:^|; )lang=(\w+)/);
     if (m && SUPPORTED.indexOf(m[1]) >= 0) return m[1];
-    return 'ar';  // العربية افتراضياً؛ الاختيار يُحفظ لكل جهاز
+    // لا اختيار محفوظ: لغة الجهاز من التنصيب (البند 115)، وإلا العربية. الاختيار من «حسابي» يتفوق عليها
+    if (window.DEFAULT_LANG && SUPPORTED.indexOf(window.DEFAULT_LANG) >= 0) return window.DEFAULT_LANG;
+    return 'ar';
   }
 
   var lang = pick();
