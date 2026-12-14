@@ -1,0 +1,139 @@
+<!doctype html>
+<!-- البند 117: دليل الاستخدام المطبوع بلغة fr (صفحتان A4، من اليسار لليمين). يُبنى PDF منه بـ tools/build-guide.sh
+     بمعنى guide-ar.html نفسه. الصور من نظام تجريبي (واجهتها عربية). لا تكتب هنا رقم هاتف ولا بريداً. -->
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>Guide HOME ANAB</title>
+<style>
+@font-face { font-family: "Cairo"; src: url("../fonts/cairo-ar.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; font-weight: 200 1000; }
+@font-face { font-family: "Cairo"; src: url("../fonts/cairo-lat.woff2") format("woff2"); unicode-range: U+0000-024F, U+2000-206F, U+2190-21FF; font-weight: 200 1000; }
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #fff; color: #1f2937; }
+body { direction: ltr; font-family: "Cairo", sans-serif; font-size: 10pt; line-height: 1.4; }
+.page { width: 210mm; height: 297mm; padding: 10mm 12mm 8mm; position: relative; overflow: hidden; page-break-after: always; display: flex; flex-direction: column; }
+.page:last-child { page-break-after: auto; }
+header { display: flex; align-items: center; gap: 12px; border-bottom: 3px solid #15803d; padding-bottom: 6px; margin-bottom: 8px; }
+header img { height: 46px; }
+header .t { flex: 1; }
+header h1 { margin: 0; font-size: 22pt; line-height: 1.2; color: #14532d; }
+header p { margin: 0; color: #4b5563; font-size: 11pt; }
+.pg { position: absolute; bottom: 5mm; right: 13mm; font-size: 9pt; color: #9ca3af; }
+h2 { margin: 6px 0 2px; font-size: 14.5pt; color: #fff; background: #15803d; border-radius: 8px; padding: 1px 12px; display: flex; gap: 10px; align-items: center; }
+h2 .n { background: #fff; color: #15803d; border-radius: 50%; width: 26px; height: 26px; display: inline-grid; place-items: center; font-size: 13pt; flex: none; }
+ol, ul { margin: 2px 0 4px; padding-inline-start: 22px; }
+li { margin: 1px 0; }
+p { margin: 3px 0; }
+b { color: #111827; }
+.path { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; padding: 0 6px; font-weight: 700; color: #065f46; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.ltr { direction: ltr; unicode-bidi: isolate; font-family: "Cairo", sans-serif; }
+.warn { background: #fef3c7; border: 2px solid #f59e0b; border-radius: 10px; padding: 4px 12px; margin: 5px 0; font-weight: 700; }
+.tip { background: #eff6ff; border-inline-start: 5px solid #3b82f6; border-radius: 6px; padding: 3px 10px; margin: 4px 0; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.yes, .no { border-radius: 10px; padding: 4px 10px 6px; }
+.yes { background: #f0fdf4; border: 2px solid #22c55e; }
+.no { background: #fef2f2; border: 2px solid #ef4444; }
+.yes h3, .no h3 { margin: 0 0 2px; font-size: 13pt; }
+.yes h3 { color: #15803d; } .no h3 { color: #b91c1c; }
+.yes ul, .no ul { padding-inline-start: 18px; margin: 0; }
+figure { margin: 4px 0; text-align: center; }
+figure img { width: 100%; border-radius: 8px; border: 1px solid #d1d5db; display: block; }
+figcaption { font-size: 10pt; color: #6b7280; }
+.addr { font-size: 16pt; font-weight: 800; color: #14532d; }
+.contact { margin-top: auto; margin-bottom: 5mm; border: 2.5px dashed #15803d; border-radius: 12px; padding: 8px 14px; font-size: 14pt; }
+.contact .line { display: block; border-bottom: 2px dotted #6b7280; height: 30px; margin-top: 4px; }
+.files { display: flex; gap: 10px; justify-content: center; margin: 3px 0; }
+.files span { border: 2px solid #15803d; border-radius: 8px; padding: 0 10px; font-weight: 700; direction: ltr; }
+</style>
+</head>
+<body>
+
+<!-- ===================== Page 1 ===================== -->
+<section class="page">
+  <header>
+    <img src="img/logo.svg" alt="HOME ANAB">
+    <div class="t"><h1>Guide d'utilisation rapide</h1><p>Le serveur de la famille chez vous : photos, fichiers et télévision, sans internet et sans abonnement.</p></div>
+  </header>
+
+  <h2><span class="n">1</span> Installation (une seule fois)</h2>
+  <p><b>Il vous faut :</b> un petit ordinateur 64 bits, une clé USB (8 Go min.), un câble réseau vers la box et un câble HDMI vers la télévision.</p>
+  <div class="warn">⚠️ L'installation efface entièrement le disque interne de l'ordinateur.</div>
+  <ol>
+    <li>Téléchargez le fichier <b class="ltr">.iso</b> sur la page de la dernière version : <span class="ltr">github.com/HUSSEIN-SEFRANI/hussein-sefrani/releases/latest</span></li>
+    <li>Écrivez-le sur la clé avec <b class="ltr">balenaEtcher</b> ou <b class="ltr">Rufus</b> (choisissez <b class="ltr">DD Image</b> si on vous le demande).</li>
+    <li>Démarrez sur la clé (souvent la touche <b class="ltr">F12</b> ou <b class="ltr">F9</b>) : « Bienvenue sur HOME ANAB » apparaît.</li>
+    <li>Suivez les écrans : <span class="path">Langue → Réseau → Disque → Nom de l'appareil sur le réseau</span>, puis « Effacer le disque et installer ». Durée : 5 à 15 minutes, l'appareil termine seul.</li>
+    <li>Quand « Installation réussie ! » s'affiche, notez l'adresse indiquée, retirez la clé, puis « Redémarrer maintenant ».</li>
+  </ol>
+  <div class="tip">Si « L'installation s'est arrêtée » s'affiche : photographiez l'écran et envoyez la photo à la personne qui vous a remis l'appareil.</div>
+
+  <h2><span class="n">2</span> Premier démarrage</h2>
+  <ol>
+    <li>Depuis votre téléphone ou ordinateur (sur le même réseau que la maison), ouvrez : <span class="addr ltr">http://nom-appareil.local</span> ou l'adresse numérique affichée (par exemple <span class="ltr">http://192.168.1.50</span>).</li>
+    <li>« Créer le compte administrateur » : un nom d'utilisateur en lettres latines et un mot de passe d'au moins 6 caractères. <b>Gardez-le bien.</b></li>
+    <li><b>Activation :</b> « Essai gratuit de 14 jours ». Ensuite <span class="path">Panneau de configuration → Système → Activation</span> : envoyez le « numéro de l'appareil » et vous recevrez le « code d'activation ».</li>
+    <li><b>Le nom de l'appareil</b> se choisit à l'installation (lettres minuscules, chiffres et -). Pour le changer : <span class="path">Panneau de configuration → Système → Nom de l'appareil</span>.</li>
+    <li>Ajoutez les membres de la famille : <span class="path">Panneau de configuration → Utilisateurs</span>.</li>
+  </ol>
+  <div class="tip">🔌 <b>Le câble vaut mieux que le Wi-Fi</b> : plus rapide et plus stable pour les photos, les vidéos et les sauvegardes.</div>
+
+  <h2><span class="n">3</span> Télévision et manettes</h2>
+  <div class="cols">
+    <div>
+      <p>Reliez l'appareil à la télévision en HDMI : son interface s'affiche toute seule. Pour associer une manette :</p>
+      <p><span class="path">Réglages → Manette → ➕ Ajouter une manette</span></p>
+      <ul>
+        <li><b>PlayStation 5 :</b> appuyez ensemble sur <b class="ltr">Create</b> et <b class="ltr">PS</b> jusqu'à ce que la lumière clignote vite.</li>
+        <li><b>PlayStation 4 :</b> appuyez ensemble sur <b class="ltr">Share</b> et <b class="ltr">PS</b>.</li>
+        <li><b>Xbox :</b> bouton <b class="ltr">Xbox</b>, puis le petit bouton d'association sur le dessus.</li>
+      </ul>
+      <p>En jeu : <b>bouton du bas = valider</b>, <b>bouton de droite = retour</b>, et <b class="ltr">PS</b> pour quitter le jeu.</p>
+    </div>
+    <figure><img src="img/tv-settings.jpg" alt="Réglages de la télévision"><figcaption>Réglages de la télévision (démo, interface en arabe)</figcaption></figure>
+  </div>
+  <div class="cols" style="margin-top:4px">
+    <div class="yes"><h3>✔ Compatibles</h3><ul><li>PlayStation 4 et 5 <b>d'origine</b></li><li>Xbox</li><li><span class="ltr">8BitDo</span></li></ul></div>
+    <div class="no"><h3>✘ Non compatibles</h3><ul><li>Copies de manettes Switch <b>non officielles</b> (comme <span class="ltr">Battletron</span>)</li></ul></div>
+  </div>
+  <div class="pg">HOME ANAB · 1 / 2</div>
+</section>
+
+<!-- ===================== Page 2 ===================== -->
+<section class="page">
+
+  <h2><span class="n">4</span> Wi-Fi et Bluetooth avec une clé USB</h2>
+  <p>Si l'ordinateur n'a ni Wi-Fi ni Bluetooth, achetez une clé USB parmi celles-ci <b>uniquement</b> :</p>
+  <div class="cols">
+    <div class="yes"><h3>✔ Compatibles</h3><ul>
+      <li><b class="ltr">RTL8821CU</b> (vendue sous le nom <span class="ltr">AC600 + Bluetooth</span>) : Wi-Fi et Bluetooth ensemble</li>
+      <li><b class="ltr">MT7601U</b> et <b class="ltr">MT7610U</b> (Wi-Fi)</li>
+      <li><b class="ltr">TP-Link UB500</b> (Bluetooth)</li></ul></div>
+    <div class="no"><h3>✘ Non compatibles</h3><ul>
+      <li>Toute clé bon marché <b class="ltr">AX300</b>, <b class="ltr">AX900</b> ou « <span class="ltr">Wi-Fi 6</span> » (puce <span class="ltr">AIC8800</span>)</li>
+      <li><b class="ltr">TP-Link Archer T2U</b></li></ul></div>
+  </div>
+  <p>Une fois branchée : <span class="path">Panneau de configuration → Réseau → Connexion</span> pour le Wi-Fi, et <span class="path">Réglages → Manette</span> sur la télévision pour le Bluetooth.</p>
+
+  <h2><span class="n">5</span> Mises à jour</h2>
+  <ol>
+    <li><span class="path">Panneau de configuration → Système → Mises à jour</span> : l'appareil ne cherche que lorsque vous appuyez, puis installe tout seul. (Ou depuis la télévision : <span class="path">Réglages → À propos</span>.)</li>
+    <li>Vous devez voir : <b style="color:#15803d">✔ Mise à jour signée par HOME ANAB, signature vérifiée par l'appareil.</b> L'appareil refuse toute mise à jour non signée et reste intact.</li>
+    <li><b>Sans internet ? Avec une clé USB :</b> copiez les deux fichiers de la page de la version, puis <span class="path">Panneau de configuration → Système → Mises à jour → Mise à jour depuis une clé USB</span> et choisissez-les :
+      <div class="files"><span>hsef-app-….tar.gz</span><span>latest.json</span></div></li>
+    <li>Si la mise à jour échoue, l'appareil revient seul à la version précédente.</li>
+  </ol>
+  <figure style="width:56%;margin:4px auto"><img src="img/control.jpg" alt="Panneau de configuration"><figcaption>Panneau de configuration dans le navigateur (système de démonstration, interface en arabe)</figcaption></figure>
+
+  <h2><span class="n">6</span> En cas de problème</h2>
+  <ol>
+    <li>Essayez d'abord : <span class="path">Panneau de configuration → Système → Heure et alimentation → Redémarrer</span>.</li>
+    <li>Si le problème persiste : <span class="path">Panneau de configuration → Prise en charge → Journal d'activité → Exporter un rapport pour l'assistance</span>. Un petit fichier <b class="ltr">ZIP</b> est téléchargé.</li>
+    <li>Envoyez ce fichier à la personne qui vous a remis l'appareil, avec une phrase pour dire ce qui s'est passé. Le fichier <b>ne contient pas</b> de mots de passe, de photos ni de fichiers de la famille.</li>
+  </ol>
+  <div class="tip">🔒 Toutes vos données restent sur l'appareil, chez vous. Il ne se connecte à internet que si vous le demandez (mises à jour, pilotes, applications).</div>
+  <div class="contact">📞 <b>Contact :</b><span class="line"></span></div>
+  <div class="pg">HOME ANAB · 2 / 2</div>
+</section>
+</body>
+</html>

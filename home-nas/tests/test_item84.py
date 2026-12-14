@@ -45,7 +45,7 @@ res.append(ok(not re.search(rb"[\w.]+@[\w-]+\.\w+", raw), "لا بريد في ا
 
 js = (APP / "static/js/apps/system.js").read_text(encoding="utf-8")
 about = js.split("function aboutCard() {")[1].split("\n}")[0]
-res.append(ok('href="/static/docs/guide-ar.pdf"' in about and "📘 دليل الاستخدام" in about,
+res.append(ok('href="${guideHref()}"' in about and "guide-${GUIDE_LANGS.includes(g) ? g : 'ar'}.pdf" in js and "📘 دليل الاستخدام" in about,
               "رابط «📘 دليل الاستخدام» في بطاقة «حول النظام» (قسم «عام»، و«حسابي» لغير المدير)"))
 res.append(ok("دليل الاستخدام" in js.split("id: 'general'")[1].split("}")[0], "البحث في لوحة التحكم يجد «دليل الاستخدام»"))
 
@@ -58,5 +58,5 @@ with tempfile.TemporaryDirectory() as d:
     r.close()
 
 root = APP.parent / "tools/build-guide.sh"
-res.append(ok(root.exists() and "guide-ar.html" in root.read_text(encoding="utf-8"), "سكربت إعادة البناء tools/build-guide.sh"))
+res.append(ok(root.exists() and "guide-${lang}.html" in root.read_text(encoding="utf-8"), "سكربت إعادة البناء tools/build-guide.sh"))
 print(f"\n{sum(res)}/{len(res)} نجح"); sys.exit(0 if all(res) else 1)
