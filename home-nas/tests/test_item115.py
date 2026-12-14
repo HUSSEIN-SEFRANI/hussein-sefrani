@@ -1,5 +1,6 @@
 """البند 115: لغة اللوحة الافتراضية من لغة التنصيب، وتتمة الترجمة (إنجليزي/فرنسي) على مراحل، واختبار لا يسمح بعودة النقص.
-المرحلة 1 (أقسام الأصدقاء): نظرة عامة، الشبكة، المستخدمون، الملفات والمشاركة، النسخ الاحتياطي، الأمان، الدعم."""
+المرحلة 1 (أقسام الأصدقاء): نظرة عامة، الشبكة، المستخدمون، الملفات والمشاركة، النسخ الاحتياطي، الأمان، الدعم.
+المرحلة 2: التلفاز والشاشة والصوت (tvadmin.js وشاشات التلفاز tv.js وtv.py)."""
 import ast, json, os, re, sys, tempfile
 from pathlib import Path
 
@@ -104,5 +105,36 @@ for fn in ("readiness", "remote_support", "backup", "transfer", "system"):
         for k in missing(s): pgaps[k] = fn
 res.append(ok(not pgaps, f"رسائل الخادم لأقسام المرحلة 1: بلا عبارة ناقصة ({len(pgaps)} ناقصة)"))
 for k, w in list(pgaps.items())[:400]: print("   ناقص:", w, k)
+
+# ── ٤) المرحلة 2: التلفاز والشاشة والصوت (لوحة التحكم + شاشات التلفاز نفسها) ─────────
+def code_only(path):
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if re.match(r"\s*(//|/\*|\*)", line): continue
+        out.append(re.sub(r"\s//\s.*$", "", line))
+    return "\n".join(out)
+
+
+res.append(ok("بلغة اللوحة" in (APP / "static/js/apps/system.js").read_text(encoding="utf-8") and "(PDF) بالعربية" not in (APP / "static/js/apps/system.js").read_text(encoding="utf-8"),
+              "وصف «دليل الاستخدام» لا يقول «بالعربية» (يصح مع كل اللغات)"))
+g2 = missing(code_only(APP / "static/js/apps/tvadmin.js"))
+res.append(ok(not g2, f"قسم التلفاز في لوحة التحكم (tvadmin.js): بلا عبارة ناقصة ({len(g2)})"))
+for k in g2[:400]: print("   ناقص: tvadmin.js", k)
+TVK = set(DICT) | set(keys_of(APP / "static/js/i18n-tv.js")) | set(keys_of(APP / "static/js/i18n-tv-more.js"))
+TVM = code_only(APP / "static/js/tv.js")
+g3 = sorted({re.sub(r"\s+", " ", m.group(0)).strip() for m in RUN.finditer(TVM) if len(LETTER.findall(m.group(0))) >= 2} - TVK)
+res.append(ok(not g3, f"شاشات التلفاز (tv.js مع i18n-tv): بلا عبارة ناقصة ({len(g3)})"))
+for k in g3[:400]: print("   ناقص: tv.js", k)
+tvh = (APP / "templates/tv.html").read_text(encoding="utf-8")
+res.append(ok("i18n-tv-more.js" in tvh and tvh.index("i18n-tv-more.js") > tvh.index("i18n-tv.js") and tvh.index("i18n-tv-more.js") < tvh.index("js/i18n.js"), "tv.html يحمّل i18n-tv-more.js بعد i18n-tv.js وقبل i18n.js"))
+tvm = json.loads("{" + (APP / "static/js/i18n-tv-more.js").read_text(encoding="utf-8").split("{\n", 1)[1].rsplit("});", 1)[0] + "}")
+res.append(ok(len(tvm) > 80 and all(isinstance(v, list) and len(v) >= 2 and all(isinstance(x, str) and x.strip() and not LETTER.search(x) for x in v[:2]) for v in tvm.values()), f"i18n-tv-more.js: {len(tvm)} عبارة صالحة"))
+res.append(ok(not [k for k in tvm if re.sub(r"\s+", " ", k) in keys_of(APP / "static/js/i18n-tv.js")], "لا تكرار بين i18n-tv-more.js وi18n-tv.js"))
+pg2 = {}
+for fn in ("tv", "tvvideo"):
+    for st in py_strings(APP / f"homenas/{fn}.py"):
+        for k in missing(st): pg2[k] = fn
+res.append(ok(not pg2, f"رسائل الخادم للتلفاز (tv.py وtvvideo.py): بلا عبارة ناقصة ({len(pg2)})"))
+for k, w in pg2.items(): print("   ناقص:", w, k)
 
 print(f"\n{sum(res)}/{len(res)} نجح"); sys.exit(0 if all(res) else 1)

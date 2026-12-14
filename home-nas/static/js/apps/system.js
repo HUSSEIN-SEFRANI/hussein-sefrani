@@ -1364,7 +1364,7 @@ const CP = {
   async update(sc) { applianceOnly(section(sc, 'التحديث', ''), updateCard); },
   async emergency(sc) { applianceOnly(section(sc, 'مفتاح الأمان للطوارئ', ''), emergencyCard); },
   guide(sc) {
-    section(sc, 'دليل الاستخدام', 'صفحتان للطباعة (PDF) بالعربية: التنصيب، وأول تشغيل، والتلفاز والقبضات، والتحديث، وعند مشكلة.').appendChild(h(`<div class="card" style="max-width:560px">
+    section(sc, 'دليل الاستخدام', 'صفحتان للطباعة (PDF) بلغة اللوحة: التنصيب، وأول تشغيل، والتلفاز والقبضات، والتحديث، وعند مشكلة.').appendChild(h(`<div class="card" style="max-width:560px">
       <p style="margin:0 0 10px"><a class="btn primary guide-link" href="/static/docs/guide-ar.pdf" target="_blank" rel="noopener">📘 دليل الاستخدام</a></p>
       <p class="muted small" style="margin:0">يعمل بلا إنترنت. اطبعه وضعه بجانب الجهاز.</p></div>`));
   },

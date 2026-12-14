@@ -5,7 +5,8 @@
   <meta name="google" content="notranslate">
   <script>window.FORCE_LANG = {{ tv_lang|tojson }}; window.I18N_STRICT = true;</script>
   {% if tv_lang != 'ar' %}<script src="{{ url_for('static', filename='js/i18n-dict.js') }}?v={{ version }}"></script>
-  <script src="{{ url_for('static', filename='js/i18n-tv.js') }}?v={{ version }}"></script>{% endif %}
+  <script src="{{ url_for('static', filename='js/i18n-tv.js') }}?v={{ version }}"></script>
+  <script src="{{ url_for('static', filename='js/i18n-tv-more.js') }}?v={{ version }}"></script>{% endif %}
   <script src="{{ url_for('static', filename='js/i18n.js') }}?v={{ version }}"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1630">
