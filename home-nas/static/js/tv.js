@@ -636,15 +636,24 @@ async function whoScreen(boot = false) {
 async function chooseProfile(p) {
   if (p.has_pin) {
     pinScreen({ title: `أهلاً ${nm(p.name)}`, sub: "أدخل رمزك", avatar: p.avatar, face: face(p) }, async (pin) => {
-      await api("/api/tv/login", { json: { id: p.id, pin } });
+      const r = await api("/api/tv/login", { json: { id: p.id, pin } });
+      if (langSwitch(r.lang)) return;
       await homeScreen();
     });
     return;
   }
   try {
-    await api("/api/tv/login", { json: { id: p.id } });
+    const r = await api("/api/tv/login", { json: { id: p.id } });
+    if (langSwitch(r.lang)) return;
     await homeScreen();
   } catch (e) { toast(e.message); }
+}
+// البند 116: لكل شخص لغته؛ إن اختلفت عن لغة الصفحة الحالية نعيد التحميل مرة واحدة (الجلسة باقية فيدخل مباشرة)
+function langSwitch(l) {
+  if (!l || l === (window.FORCE_LANG || "ar")) return false;
+  document.body.style.transition = "opacity .25s"; document.body.style.opacity = "0";
+  setTimeout(() => location.reload(), 260);
+  return true;
 }
 
 // ============================================================== الرمز
@@ -890,7 +899,9 @@ function kidsHome(d) {
 }
 
 async function leave() {
-  try { await api("/api/tv/leave", { json: {} }); } catch (e) { toast(e.message); return; }
+  let r;
+  try { r = await api("/api/tv/leave", { json: {} }); } catch (e) { toast(e.message); return; }
+  if (langSwitch(r.lang)) return;
   whoScreen();
 }
 
@@ -2555,7 +2566,7 @@ setInterval(async () => {
   const sig = JSON.stringify(r.settings);
   if (!settingsSig) { settingsSig = sig; return; }
   if (sig === settingsSig) return;
-  if ((r.settings.lang || "ar") !== (window.FORCE_LANG || "ar")) {   // تغيّرت لغة الواجهة: نعيد تحميل الصفحة (إلا أثناء مشاهدة أو لعب)
+  if ((r.settings.lang_eff || r.settings.lang || "ar") !== (window.FORCE_LANG || "ar")) {   // تغيّرت لغة الواجهة: نعيد تحميل الصفحة (إلا أثناء مشاهدة أو لعب)
     const t = top();
     if (!(t && t.busy?.())) location.reload();
     return;
@@ -2980,13 +2991,18 @@ function homeSetScreen() {
 const WALLS = [["animated", "سماء متحركة"], ["photos", "صوري المفضلة"], ["dark", "ليلي هادئ"], ["cars", "🚗 سيارات"], ["islamic", "🕌 إسلامية"]];
 const KID_WALLS = [["garden", "🌳 حديقة وسماء"], ["cars", "🚗 سيارات"], ["islamic", "🕌 إسلامية"]];
 const TV_LANG_NAMES = [["ar", "العربية"], ["en", "English"], ["fr", "Français"], ["tr", "Türkçe"], ["nl", "Nederlands"]];
+const TV_LANG_OPTS = [["", "تلقائي"], ...TV_LANG_NAMES];
 const withCustom = (list, v) => (v === "custom" ? [...list, ["custom", "🖼️ صورة من اختياري"]] : list);
 function lookSetScreen() {
   optScreen("المظهر", "look", [
     { icon: "🖼️", label: "خلفية شاشة البالغين", values: () => withCustom(WALLS, settings.wallpaper), get: () => settings.wallpaper || "animated", patch: (v) => ({ wallpaper: v }) },
     { icon: "🌳", label: "خلفية شاشة الأطفال", values: () => withCustom(KID_WALLS, settings.kids_wallpaper), get: () => settings.kids_wallpaper || "garden", patch: (v) => ({ kids_wallpaper: v }) },
-    { icon: "🌐", label: "لغة الواجهة", value: () => (TV_LANG_NAMES.find(([k]) => k === (settings.lang || "ar")) || [, "العربية"])[1],
-      pick: () => pickScreen("لغة الواجهة", "look", TV_LANG_NAMES, settings.lang || "ar", (v) => saveTV({ lang: v })) },
+    { icon: "🌐", label: "لغتي على التلفاز", hint: "لك وحدك؛ «تلقائي» تتبع لغة التلفاز", value: () => (TV_LANG_OPTS.find(([k]) => k === (settings.lang_user || "")) || TV_LANG_OPTS[0])[1],
+      pick: () => pickScreen("لغتي على التلفاز", "look", TV_LANG_OPTS, settings.lang_user || "", async (v) => {
+        const r = await api("/api/tv/lang", { json: { lang: v } });
+        settings.lang_user = v;
+        if (!langSwitch(r.lang_eff)) toast("تم", 1500);
+      }) },
     { icon: "🪶", label: "الوضع الخفيف", hint: "للجهاز أو التلفاز البطيء", values: [["auto", "تلقائي"], ["on", "مفعّل"], ["off", "متوقف"]],
       get: () => settings.lite || "auto", patch: (v) => ({ lite: v }) },
   ], "صور الخلفية المفضلة أو الخاصة تُختار من لوحة التحكم على الكمبيوتر.");
