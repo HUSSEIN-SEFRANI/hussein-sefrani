@@ -8,6 +8,14 @@ import {
 import { tvSection } from './tvadmin.js';
 import { deviceSection } from './device.js';
 
+// البند 117: دليل الاستخدام بلغة اللوحة. الملفات الموجودة فقط (أضف اللغة هنا مع ملفها)، وغيرها ← العربية.
+const GUIDE_LANGS = ['ar', 'fr', 'en'];
+const GUIDE_BY_LANG = { fr: 'fr', en: 'en', tr: 'en', nl: 'en' };   // التركية والهولندية: الإنجليزية مؤقتاً
+function guideHref() {
+  const g = GUIDE_BY_LANG[(window.I18N && window.I18N.lang) || 'ar'] || 'ar';
+  return `/static/docs/guide-${GUIDE_LANGS.includes(g) ? g : 'ar'}.pdf`;
+}
+
 // --------------------------------------------------------------------- روابط المشاركة
 registerApp({
   id: 'links', title: 'روابط المشاركة', icon: 'link', color: 'linear-gradient(135deg,#7f5af0,#2cb1bc)', width: 860, height: 520,
@@ -1365,7 +1373,7 @@ const CP = {
   async emergency(sc) { applianceOnly(section(sc, 'مفتاح الأمان للطوارئ', ''), emergencyCard); },
   guide(sc) {
     section(sc, 'دليل الاستخدام', 'صفحتان للطباعة (PDF) بلغة اللوحة: التنصيب، وأول تشغيل، والتلفاز والقبضات، والتحديث، وعند مشكلة.').appendChild(h(`<div class="card" style="max-width:560px">
-      <p style="margin:0 0 10px"><a class="btn primary guide-link" href="/static/docs/guide-ar.pdf" target="_blank" rel="noopener">📘 دليل الاستخدام</a></p>
+      <p style="margin:0 0 10px"><a class="btn primary guide-link" href="${guideHref()}" target="_blank" rel="noopener">📘 دليل الاستخدام</a></p>
       <p class="muted small" style="margin:0">يعمل بلا إنترنت. اطبعه وضعه بجانب الجهاز.</p></div>`));
   },
   activation(sc) { return activationSection(sc); },
@@ -2145,7 +2153,7 @@ function aboutCard() {
   return h(`<div class="card about-card" style="max-width:560px;margin-top:14px"><h4>${icon('info')} حول النظام</h4>
     <div style="background:#fff;border-radius:12px;padding:12px 16px;margin-bottom:12px;text-align:center"><img src="/static/img/logo.svg" alt="HOME ANAB" style="height:56px;max-width:100%">
       <div style="color:#15803d;font-weight:700">منزل العنب — نظام النسخ الاحتياطي المنزلي</div></div>
-    <p style="margin:0 0 12px"><a class="btn primary guide-link" href="/static/docs/guide-ar.pdf" target="_blank" rel="noopener">📘 دليل الاستخدام</a>
+    <p style="margin:0 0 12px"><a class="btn primary guide-link" href="${guideHref()}" target="_blank" rel="noopener">📘 دليل الاستخدام</a>
       <span class="muted small">صفحتان للطباعة (PDF)، يعمل بلا إنترنت</span></p>
     <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
       <img src="/static/img/whatsapp-qr.png" alt="رمز QR للتواصل عبر واتساب" style="width:132px;height:132px;border-radius:10px;background:#fff;padding:4px">

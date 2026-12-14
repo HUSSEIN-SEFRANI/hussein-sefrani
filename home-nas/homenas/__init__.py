@@ -16,7 +16,7 @@ from .faces import migrate as faces_migrate
 from .network import Network
 from .photos import Indexer
 
-__version__ = "2.1.8"
+__version__ = "2.1.9"
 COPYRIGHT_YEAR = 2026   # سنة الإصدار (ثابت يُرفع مع الإصدار): الأجهزة بلا إنترنت وساعتها قد تخطئ
 
 
