@@ -357,7 +357,8 @@ function userCard(u, d, reload) {
         <div class="tv-row"><label>الاسم على التلفاز<input class="field" name="display_name" placeholder="${esc(u.username)}"></label>
           <label>النوع<select class="field" name="tv_role">${Object.entries(ROLE_LABEL).map(([k, v]) => `<option value="${k}" ${u.tv_role === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
           <label class="bd">تاريخ الميلاد<input class="field" type="date" name="birthdate"></label>
-          <label class="pin">رمز الدخول (4-8 أرقام)<input class="field" name="pin" inputmode="numeric" autocomplete="off" placeholder="${u.has_pin ? '•••• (محفوظ)' : 'بدون رمز'}"></label></div>
+          <label class="pin">رمز الدخول (4-8 أرقام)<input class="field" name="pin" inputmode="numeric" autocomplete="off" placeholder="${u.has_pin ? '•••• (محفوظ)' : 'بدون رمز'}"></label>
+          <label class="ulang">لغة التلفاز<select class="field" name="lang" translate="no"><option value="">تلقائي</option><option value="ar">العربية</option><option value="en">English</option><option value="fr">Français</option><option value="tr">Türkçe</option><option value="nl">Nederlands</option></select></label></div>
         <div class="muted small tv-note"></div>
         <div style="margin-top:8px"><button class="btn primary sm" data-x="save">حفظ</button>
           ${u.has_pin ? '<button class="btn sm" data-x="nopin">إزالة الرمز</button>' : ''}
@@ -365,12 +366,14 @@ function userCard(u, d, reload) {
     <div class="tv-tiles"></div></div>`);
   $('[name=display_name]', c).value = u.display_name;
   $('[name=birthdate]', c).value = u.birthdate;
+  $('[name=lang]', c).value = u.lang || '';
   let avatar = u.avatar;
   const role = $('[name=tv_role]', c);
   const syncRole = () => {
     const r = role.value;
     $('.bd', c).style.display = r === 'kid' || r === 'little' ? '' : 'none';
     $('.pin', c).style.display = r === 'none' ? 'none' : '';
+    $('.ulang', c).style.display = r === 'none' ? 'none' : '';
     $('.tv-note', c).textContent = r === 'adult' ? 'رمز البالغين يُستخدم أيضاً كـ«رمز ماما أو بابا» للخروج من حسابات الأطفال.'
       : r === 'kid' || r === 'little' ? `يرى فقط مربعاته، والخروج منها يحتاج رمز أحد البالغين. ${ageLine(u)}` : '';
   };
@@ -399,7 +402,7 @@ function userCard(u, d, reload) {
     void pick;
   };
   const save = async (extra = {}) => {
-    const data = { display_name: $('[name=display_name]', c).value, tv_role: role.value, birthdate: $('[name=birthdate]', c).value, avatar, ...extra };
+    const data = { display_name: $('[name=display_name]', c).value, tv_role: role.value, birthdate: $('[name=birthdate]', c).value, lang: $('[name=lang]', c).value, avatar, ...extra };
     const pin = $('[name=pin]', c).value.trim();
     if (pin && !('pin' in extra)) data.pin = pin;
     if (await guard(() => api.patch(`/api/admin/tv/users/${u.id}`, data))) {

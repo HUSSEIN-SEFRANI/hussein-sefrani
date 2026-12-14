@@ -96,7 +96,7 @@ def migrate(db):
     cols = {r[1] for r in db.execute("PRAGMA table_info(users)")}
     for col, decl in (("display_name", "TEXT"), ("tv_role", "TEXT NOT NULL DEFAULT 'none'"), ("birthdate", "TEXT"),
                       ("avatar", "INTEGER NOT NULL DEFAULT 0"), ("tv_pin", "TEXT"),
-                      ("photo_v", "INTEGER NOT NULL DEFAULT 0"), ("wallpaper", "TEXT"), ("theme", "TEXT")):
+                      ("photo_v", "INTEGER NOT NULL DEFAULT 0"), ("wallpaper", "TEXT"), ("theme", "TEXT"), ("tv_lang", "TEXT")):
         if col not in cols:
             db.execute(f"ALTER TABLE users ADD COLUMN {col} {decl}")
     # v1.5: الاسم الجديد للسيرفر
@@ -551,7 +551,8 @@ def api_admin_tv():
         users.append({"id": u["id"], "username": u["username"], "display_name": u["display_name"] or "",
                       "tv_role": u["tv_role"] or "none", "birthdate": u["birthdate"] or "", "avatar": u["avatar"] or 0,
                       "photo_v": u["photo_v"] or 0,
-                      "has_pin": bool(u["tv_pin"]), "disabled": bool(u["disabled"]), "tiles": tiles, **age_info(u["birthdate"])})
+                      "has_pin": bool(u["tv_pin"]), "disabled": bool(u["disabled"]), "tiles": tiles,
+                      "lang": user_lang(u), **age_info(u["birthdate"])})
     kiosk = None
     if APPLIANCE and os.path.exists(HELPER):
         ok, out = kiosk_helper("tv-status", timeout=30)
@@ -763,6 +764,11 @@ def api_admin_tv_user(uid):
         db.execute("UPDATE users SET birthdate=? WHERE id=?", (b or None, uid))
     if "avatar" in d:
         db.execute("UPDATE users SET avatar=? WHERE id=?", (int(d["avatar"]) % 12, uid))
+    if "lang" in d:   # البند 116: لغة التلفاز لهذا الشخص ("" = تلقائي، أي لغة التلفاز العامة)
+        lg = str(d["lang"] or "").strip()
+        if lg and lg not in TV_LANGS:
+            abort(400, "لغة غير مدعومة")
+        db.execute("UPDATE users SET tv_lang=? WHERE id=?", (lg or None, uid))
     if "pin" in d:
         pin = str(d["pin"] or "").strip()
         if pin and not re.fullmatch(r"\d{4,8}", pin):
@@ -1285,7 +1291,7 @@ def tv_page():
     from . import __version__
     from .system import server_name
     local = request.remote_addr in ("127.0.0.1", "::1")
-    return render_template("tv.html", server_name=server_name(), version=__version__, preview=not local, tv_lang=tv_lang())
+    return render_template("tv.html", server_name=server_name(), version=__version__, preview=not local, tv_lang=effective_lang())
 
 
 @bp.get("/api/tv/profiles")
@@ -1311,7 +1317,7 @@ def api_tv_profiles():
     notice = None   # تنبيه صغير على شاشة «من يشاهد؟»: قبل الانتهاء بـ7 أيام، وبعده
     if setup is None and (act["state"] == "expired" or (act["warn"] and (act["days_left"] or 99) <= 7)):
         notice = {"state": act["state"], "days_left": act["days_left"], "was": act.get("was")}
-    return jsonify(profiles=profiles, settings=tv_settings(), current=session.get("tv_uid"), setup=setup, activation=notice)
+    return jsonify(profiles=profiles, settings=tv_settings_session(), current=session.get("tv_uid"), setup=setup, activation=notice)
 
 
 @bp.post("/api/tv/login")
@@ -1327,7 +1333,7 @@ def api_tv_login():
     session["tv_uid"] = u["id"]
     from . import welcome
     session["tv_daily"] = welcome.daily(u)  # كلمة ونص جديدان مع كل دخول
-    return jsonify(ok=True)
+    return jsonify(ok=True, lang=effective_lang(u))
 
 
 @bp.post("/api/tv/leave")
@@ -1335,7 +1341,7 @@ def api_tv_leave():
     """العودة إلى شاشة اختيار المستخدم (بلا رمز، حتى للأطفال)."""
     tv_guard()
     session.pop("tv_uid", None)
-    return jsonify(ok=True)
+    return jsonify(ok=True, lang=tv_lang())
 
 
 @bp.get("/api/tv/home")
@@ -1388,6 +1394,44 @@ def tv_lang() -> str:
     return v if v in TV_LANGS else "ar"
 
 
+def user_lang(u) -> str:
+    """لغة الشخص نفسه؛ "" = تلقائي (البند 116)."""
+    v = (u["tv_lang"] if u is not None and "tv_lang" in u.keys() else None) or ""
+    return v if v in TV_LANGS else ""
+
+
+def effective_lang(u=None) -> str:
+    """لغة الواجهة الآن: لغة الشخص المسجَّل إن اختارها، وإلا لغة التلفاز العامة."""
+    if u is None:
+        uid = session.get("tv_uid")
+        u = user_row(uid) if uid else None
+        if u is not None and (u["disabled"] or (u["tv_role"] or "none") == "none"):
+            u = None
+    return user_lang(u) or tv_lang()
+
+
+def tv_settings_session() -> dict:
+    s = tv_settings()
+    uid = session.get("tv_uid")
+    u = user_row(uid) if uid else None
+    s["lang_eff"] = effective_lang(u) if u is not None else tv_lang()
+    s["lang_user"] = user_lang(u)
+    return s
+
+
+@bp.post("/api/tv/lang")
+def api_tv_user_lang():
+    """كل شخص يختار لغة واجهته ("" = تلقائي)."""
+    u = tv_user()
+    lg = str(body().get("lang") or "").strip()
+    if lg and lg not in TV_LANGS:
+        abort(400, "لغة غير مدعومة")
+    db = get_db()
+    db.execute("UPDATE users SET tv_lang=? WHERE id=?", (lg or None, u["id"]))
+    db.commit()
+    return jsonify(ok=True, lang=lg, lang_eff=lg or tv_lang())
+
+
 PAD_KEYS = {"a", "b", "x", "y", "l1", "r1", "l2", "r2", "select", "start", "ls", "rs", "up", "down", "left", "right", "home"}
 
 
@@ -1436,7 +1480,7 @@ def api_tv_padmaps_set():
 def api_tv_settings():
     """التلفاز يسأل كل دقيقة: إن تغيّرت الإعدادات من لوحة التحكم تُطبَّق بلا إعادة تحميل."""
     tv_guard()
-    return jsonify(settings=tv_settings())
+    return jsonify(settings=tv_settings_session())
 
 
 @bp.get("/api/tv/clock")
