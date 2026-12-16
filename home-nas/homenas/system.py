@@ -16,7 +16,7 @@ from flask import (Blueprint, abort, current_app, g, jsonify, redirect, render_t
                    url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from .core import (FFMPEG, admin_required, heic_supported, body, current_user, get_db, get_setting, home_dir,
+from .core import (islamic_hidden_folder, FFMPEG, admin_required, heic_supported, body, current_user, get_db, get_setting, home_dir,
                    human_size, log_action, login_required, now_iso, paths, set_setting, setup_code_file)
 from .network import on_change, on_password, on_user_deleted
 from .photos import indexer
@@ -154,6 +154,7 @@ def setup():
             db.execute("INSERT INTO users(username, password_hash, is_admin, api_token, created_at)"
                        " VALUES (?,?,1,?,?)",
                        (username, generate_password_hash(pw), secrets.token_urlsafe(24), now_iso()))
+            set_setting("islamic_content", "0" if request.form.get("islamic") == "0" else "1")   # البند 120
             name = clean_display(request.form.get("server_name"))
             if name:
                 set_setting("server_name", name)
@@ -386,6 +387,8 @@ def api_folders():
     db = get_db()
     out = []
     for f in db.execute("SELECT * FROM folders ORDER BY name COLLATE NOCASE"):
+        if islamic_hidden_folder(f["name"]):   # البند 120
+            continue
         d = dict(f)
         d["perms"] = {str(r["user_id"]): r["perm"] for r in
                       db.execute("SELECT user_id, perm FROM folder_perms WHERE folder_id=?", (f["id"],))}

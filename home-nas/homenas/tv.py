@@ -22,7 +22,7 @@ from pathlib import Path
 from flask import Blueprint, abort, current_app, jsonify, render_template, request, send_file, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from .core import (BROWSER_IMAGE_EXT, IMAGE_EXT, RECYCLE, VIDEO_EXT, admin_required, body, current_user, get_db, get_setting,
+from .core import (islamic_on, ISLAMIC_APPS, BROWSER_IMAGE_EXT, IMAGE_EXT, RECYCLE, VIDEO_EXT, admin_required, body, current_user, get_db, get_setting,
                    log_action, now_iso, paths, set_setting)
 from . import mawaqit, prayer, welcome
 
@@ -283,11 +283,12 @@ def age_info(birthdate: str | None) -> dict:
             "birth_day": b.day, "birth_month": b.month, "birth_year": b.year}
 
 
-def tv_settings() -> dict:
+def tv_settings(raw: bool = False) -> dict:
+    """raw=True: القيم المحفوظة كما هي (للوحة التحكم)؛ وإلا يُطبَّق عليها «المحتوى الإسلامي» (البند 120)."""
     def g(k, d):
         v = get_setting(k)
         return d if v is None else v
-    return {
+    s = {
         "theme": g("tv_theme", "playful"), "wallpaper": g("tv_wallpaper", "animated"),
         "city": g("tv_city", ""), "lat": g("tv_lat", ""), "lon": g("tv_lon", ""), "method": g("tv_method", "mwl"),
         "hanafi": g("tv_hanafi", "0") == "1", "prayer": g("tv_prayer", "1") == "1",
@@ -302,10 +303,22 @@ def tv_settings() -> dict:
         "source": g("tv_prayer_source", "calc"), "offsets": json.loads(g("tv_prayer_off", "{}")),
         "adhan": {**ADHAN_DEFAULT, **json.loads(g("tv_adhan", "{}"))},
         "weather": g("tv_weather", "0") == "1",   # البند 57: مطفأ حتى يفعّله الأبوان (يتصل بـ open-meteo)
-        "daily_kinds": welcome.daily_kinds(),
+        "daily_kinds": welcome.daily_kinds(raw=raw),
         "saver_kind": g("tv_saver_kind", "prayer"), "saver_text": g("tv_saver_text", ""),
         "home_cards": home_cards(g("tv_home_cards", "")),
+        "islamic": islamic_on(),
     }
+    if not raw and not s["islamic"]:   # البند 120: لا شيء يُحذف، يُخفى فقط
+        s["prayer"] = False
+        s["adhan"] = {**s["adhan"], "on": False}
+        s["home_cards"] = [k for k in s["home_cards"] if k != "prayer"]
+        if s["saver_kind"] == "prayer":
+            s["saver_kind"] = "clock"
+        if s["wallpaper"] == "islamic":
+            s["wallpaper"] = "animated"
+        if s["kids_wallpaper"] == "islamic":
+            s["kids_wallpaper"] = "garden"
+    return s
 
 
 # البند 63: البطاقات في الشاشة الرئيسية للبالغين، يختارها المدير للجميع (الترتيب ثابت)
@@ -560,10 +573,10 @@ def api_admin_tv():
             kiosk = json.loads(out) if ok else None
         except ValueError:
             kiosk = None
-    return jsonify(settings=tv_settings(), users=users, kiosk=kiosk, available=APPLIANCE and os.path.exists(HELPER),
+    return jsonify(settings=tv_settings(raw=True), users=users, kiosk=kiosk, available=APPLIANCE and os.path.exists(HELPER),
                    cities=[{"id": k, "name": v[0]} for k, v in prayer.CITIES.items()],
                    methods=[{"id": k, "name": v[0]} for k, v in prayer.METHODS.items()],
-                   icons=ICONS, colors=COLORS, prayer=prayer_now(tv_settings()),
+                   icons=ICONS, colors=COLORS, prayer=prayer_now(tv_settings(raw=True)),
                    mawaqit=mawaqit.summary(mawaqit.load(paths().system)),
                    adhan_files=adhan_files())
 
@@ -614,8 +627,13 @@ def apply_tv_settings(d: dict):
         set_setting("tv_saver_kind", d["saver_kind"])
     if "saver_text" in d:
         set_setting("tv_saver_text", str(d["saver_text"] or "").strip()[:160])
+    if "islamic" in d:   # البند 120
+        set_setting("islamic_content", "1" if d["islamic"] else "0")
     if isinstance(d.get("home_cards"), list):
-        set_setting("tv_home_cards", json.dumps([k for k in HOME_CARDS if k in d["home_cards"]]))
+        keep = [k for k in HOME_CARDS if k in d["home_cards"]]
+        if not islamic_on() and "prayer" not in d["home_cards"] and "prayer" in home_cards(get_setting("tv_home_cards", "")):
+            keep = [k for k in HOME_CARDS if k in keep or k == "prayer"]   # مخفية لا محذوفة: ترجع عند التشغيل
+        set_setting("tv_home_cards", json.dumps(keep))
     if d.get("source") in ("calc", "mawaqit"):
         set_setting("tv_prayer_source", d["source"])
     if isinstance(d.get("offsets"), dict):
@@ -1358,6 +1376,8 @@ def api_tv_home():
                           "icon": "camera", "color": "#0f172a,#2563eb", "position": 999, "enabled": 1})
     from .kids import extra_tiles   # مهامي، رمضان، قصص بصوتنا، في مثل هذا اليوم
     tiles += extra_tiles(db, u)
+    if not islamic_on():   # البند 120: مربع «القرآن الكريم»
+        tiles = [t for t in tiles if t.get("icon") != "quran"]
     s = tv_settings()
     from . import welcome
     daily = session.get("tv_daily")
@@ -1546,6 +1566,8 @@ def api_tv_tile_list(tid):
                 k = file_kind(e.name)
                 if k:
                     items.append({"name": e.name, "type": k, "size": e.stat().st_size})
+    if not islamic_on():   # البند 120: الألعاب والدروس الإسلامية تُخفى من القوائم (لا تُحذف من القرص)
+        items = [x for x in items if not (x["type"] == "game" and x["name"] in ISLAMIC_APPS)]
     items.sort(key=lambda x: (not x.get("self"), x["type"] not in ("folder", "game"), x["name"].casefold()))
     _tvv().used()
     vids = [folder / x["name"] for x in items if x["type"] == "video"]

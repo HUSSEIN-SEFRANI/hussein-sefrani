@@ -14,7 +14,7 @@ from pathlib import Path
 from flask import Blueprint, abort, jsonify, request, send_file
 from werkzeug.security import check_password_hash
 
-from .core import body, current_user, get_db, get_setting, log_action, login_required, now_iso, paths, set_setting
+from .core import body, current_user, get_db, get_setting, islamic_on, log_action, login_required, now_iso, paths, set_setting
 
 bp = Blueprint("kids", __name__)
 
@@ -748,6 +748,8 @@ def hijri(d: dt.date) -> tuple[int, int, int]:
 
 
 def ramadan_on() -> bool:
+    if not islamic_on():   # البند 120
+        return False
     mode = get_setting("ramadan_mode") or "auto"
     if mode in ("on", "off"):
         return mode == "on"

@@ -13,7 +13,7 @@ from pathlib import Path
 
 from flask import abort
 
-from .core import get_db, home_dir, is_within, paths
+from .core import get_db, home_dir, is_within, islamic_hidden_folder, paths
 
 PERM_LABELS = {"rw": "قراءة وكتابة", "ro": "قراءة فقط"}
 
@@ -54,7 +54,7 @@ def roots_for(user) -> list[Root]:
         roots.extend(mounted_roots())   # بطاقة الذاكرة أو الفلاشة المفتوحة الآن
     for f in get_db().execute("SELECT * FROM folders ORDER BY name COLLATE NOCASE"):
         perm = folder_perm(user, f["id"])
-        if perm:
+        if perm and not islamic_hidden_folder(f["name"]):   # البند 120
             p = Path(f["path"])
             p.mkdir(parents=True, exist_ok=True)
             roots.append(Root(f["name"], f["name"], p, perm, "share", f["id"]))

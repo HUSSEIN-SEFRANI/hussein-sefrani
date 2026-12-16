@@ -236,6 +236,19 @@ def get_setting(key: str, default=None):
     return row["value"] if row else default
 
 
+# البند 120: «المحتوى الإسلامي» (افتراضه تشغيل). عند الإيقاف يُخفى المحتوى الإسلامي بلا حذف ملف ولا تقدّم
+ISLAMIC_FOLDERS = ("القرآن الصوتي",)
+ISLAMIC_APPS = ("حفظ القرآن", "أحكام التجويد", "الوضوء والصلاة", "قصص الأنبياء")
+
+
+def islamic_on() -> bool:
+    return get_setting("islamic_content", "1") != "0"
+
+
+def islamic_hidden_folder(name: str) -> bool:
+    return name in ISLAMIC_FOLDERS and not islamic_on()
+
+
 def set_setting(key: str, value) -> None:
     db = get_db()
     if value is None:

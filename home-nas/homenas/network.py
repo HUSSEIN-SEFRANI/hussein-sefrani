@@ -100,7 +100,12 @@ class Network:
         users = [{"id": u["id"], "name": u["username"], "admin": bool(u["is_admin"])}
                  for u in db.execute("SELECT * FROM users WHERE disabled=0")]
         shares = []
+        from .core import ISLAMIC_FOLDERS
+        r = db.execute("SELECT value FROM settings WHERE key='islamic_content'").fetchone()
+        hidden = ISLAMIC_FOLDERS if (r and r["value"] == "0") else ()   # البند 120: المحتوى الإسلامي مطفأ
         for f in db.execute("SELECT * FROM folders"):
+            if f["name"] in hidden:
+                continue
             perms = db.execute("SELECT user_id, perm FROM folder_perms WHERE folder_id=?", (f["id"],)).fetchall()
             admin_only = "smb" in f.keys() and f["smb"] == "admin"   # البند 25: على قرص الشبكة للمدير فقط
             shares.append({"name": f["name"], "path": f["path"], "comment": f["description"],
