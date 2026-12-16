@@ -318,11 +318,14 @@
   // ---------------------------------------------------------------- نجمة إنهاء الدرس
   // تُستدعى مرة واحدة عند نهاية الدرس أو الجولة. السيرفر يقرر: التطبيق التعليمي (في مجلد «التعليم») يأخذ
   // نجمة واحدة ضمن الحد اليومي، واللعبة لا تأخذ شيئاً. يرجع عدد ما أُضيف فعلاً (0 أو 1)، وأي خطأ يُتجاهل.
-  K.lessonDone = (reason = "") => {
+  // key = مفتاح القسم الثابت («سورة النبأ:رتّب»، «المستوى 3»): السيرفر يعطي نجمة واحدة لكل قسم مدى الحياة، وإعادته = 0.
+  // بلا key يُشتقّ من reason (عنوان القسم)، فالأفضل أن يمرّر كل تطبيق مفتاحاً صريحاً.
+  K.lessonDone = (reason = "", key = "") => {
     if (!K.gameInfo()) return Promise.resolve(0);
     return fetch("/api/tv/stars/earn", {
       method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ amount: 1, game: document.title || "تطبيق", reason: String(reason).replace(/<[^>]+>/g, "").slice(0, 80) }),
+      body: JSON.stringify({ amount: 1, game: document.title || "تطبيق", reason: String(reason).replace(/<[^>]+>/g, "").slice(0, 80),
+        lesson: String(key || reason).replace(/<[^>]+>/g, "").trim().slice(0, 80) }),
     }).then((r) => (r.ok ? r.json() : null)).then((d) => (d && d.added > 0 ? d.added : 0)).catch(() => 0);
   };
   // شارة «+1 ⭐ في رصيدك» داخل الشاشة الحالية (إن أُضيفت النجمة فعلاً)
@@ -378,11 +381,11 @@
     function finish() {
       const s = K.starsFor(score, qs.length);
       const extra = o.done ? o.done(score, s, qs.length) || "" : "";
-      K.replace(K.resultScreen, { s, score, total: qs.length, extra, again: () => K.replace(K.quizScreen, o), next: o.next, title: o.title });
+      K.replace(K.resultScreen, { s, score, total: qs.length, extra, again: () => K.replace(K.quizScreen, o), next: o.next, title: o.title, key: o.key });
     }
   };
 
-  // r = { s, score, total, extra, again, next: {label, fn}, title, msg, learn? }
+  // r = { s, score, total, extra, again, next: {label, fn}, title, msg, learn?, key? }  (key = مفتاح القسم؛ الافتراضي title)
   K.resultScreen = (r) => {
     K.begin();
     const msg = r.msg || (r.s === 3 ? "ممتاز! أنت بطل 🏆" : r.s === 2 ? "أحسنت! 👏" : "جيد! لنحاول مرة أخرى 💪");
@@ -403,7 +406,7 @@
     if (r.learn !== false && !r.earned) {   // مرة واحدة حتى لو أُعيد رسم الشاشة (رجوع إليها)
       r.earned = true;
       const shown = K.top();
-      K.lessonDone(r.title || r.msg || "").then((n) => { if (K.top() === shown) K.lessonBadge(n); });
+      K.lessonDone(r.title || r.msg || "", r.key || r.title || "الدرس").then((n) => { if (K.top() === shown) K.lessonBadge(n); });
     }
   };
 })();
