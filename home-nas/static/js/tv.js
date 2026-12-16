@@ -1231,7 +1231,7 @@ function audioScreen(t, paths, idx) {
 // ============================================================== عارض الصور وعرض الشرائح
 function viewerScreen(items, idx, slideshow = false, onDelete = null) {   // onDelete: البند 123، للمدير فقط في «صوري»
   const el = h(`<div class="player"><div class="pimg"></div><div class="pimg"></div><video playsinline style="display:none"></video>${PREP}
-    <div class="counter"></div>
+    <div class="counter"></div>${onDelete ? `<div class="deltip"><b>الزر العلوي</b>حذف</div>` : ""}
     <div class="osd hide"><div class="tt"></div><div class="keys"><span><b>← →</b>التالي/السابق</span><span><b>موافق</b>عرض شرائح</span><span><b>رجوع</b>خروج</span>${onDelete ? `<button class="js-del" type="button"><b>الزر العلوي</b>حذف</button>` : ""}</div></div></div>`);
   const [l1, l2] = el.querySelectorAll(".pimg");
   const v = el.querySelector("video"), counter = el.querySelector(".counter"), osd = el.querySelector(".osd");
