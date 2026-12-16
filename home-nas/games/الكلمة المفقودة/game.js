@@ -38,7 +38,7 @@
   function earnStars(amount, reason) {
     return fetch("/api/tv/stars/earn", {
       method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ amount, game: GAME, reason }),
+      body: JSON.stringify({ amount, game: GAME, reason, lesson: reason }),
     }).then((r) => (r.ok ? r.json() : null)).then((d) => (d && d.added > 0 ? d.added : 0)).catch(() => 0);
   }
 

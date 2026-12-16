@@ -75,7 +75,7 @@ function hsefStore(name, localKey, def) {
   function earnStars(amount, reason) {
     return fetch("/api/tv/stars/earn", {
       method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ amount, game: "سارة والتفكير", reason }),
+      body: JSON.stringify({ amount, game: "سارة والتفكير", reason, lesson: `المستوى ${level + 1}` }),
     }).then((r) => (r.ok ? r.json() : null)).then((d) => (d && d.added > 0 ? d.added : 0)).catch(() => 0);
   }
 

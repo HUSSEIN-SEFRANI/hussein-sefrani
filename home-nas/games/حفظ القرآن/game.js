@@ -110,6 +110,7 @@
     K.begin();
     const s = S[si], n = s.ayat.length;
     save.seen[s.n] = 1; save.save();
+    if (i === n - 1) K.lessonDone(`سورة ${s.name}: اقرأ واستمع`, `${s.name}:اقرأ`).then((a) => { if (a && K.top() && K.top().fn === readScreen) K.lessonBadge(a, ".top"); });
     let left = repeat;
     const go = (d) => { const j = i + d; if (j < 0 || j >= n) return; K.top().args = [si, j]; K.render(); };
     const playNow = () => {
@@ -160,6 +161,7 @@
     const letters = pg.reduce((a, i) => a + bare(s.ayat[i]).length + 4, 0) + (p === 0 ? 40 : 0);
     const fs = Math.max(3.4, Math.min(6.5, Math.sqrt((many ? 6500 : 8500) / letters)));
     const go = (d) => { K.top().args = [si, p + d]; K.render(); };
+    if (p === pages.length - 1) K.lessonDone(`سورة ${s.name}: السورة كاملة`, `${s.name}:كاملة`).then((a) => { if (a) K.lessonBadge(a, ".top"); });
     K.paint(`
       <div class="top">${K.backBtn()}<h2 class="qr">سورة ${s.name}</h2><span class="pill">${many ? `صفحة ${ar(p + 1)} / ${ar(pages.length)}` : `${ar(s.ayat.length)} ${ayatWord(s.ayat.length)}`}</span></div>
       <div class="mushaf full qr${many ? " paged" : ""}" style="font-size:${fs}vh">
@@ -213,7 +215,7 @@
   function orderQuiz(si) {
     const s = S[si], n = s.ayat.length;
     return {
-      title: `سورة ${s.name}`,
+      title: `سورة ${s.name}`, key: `${s.name}:رتّب`,
       optsCls: "wide qr",
       make() {
         // السور الطويلة: ١٥ سؤالاً من مواضع مختلفة بالترتيب
@@ -231,7 +233,7 @@
     const s = S[si];
     const allWords = [...new Set(s.ayat.flatMap((a) => a.split(" ")))];
     return {
-      title: `سورة ${s.name}`,
+      title: `سورة ${s.name}`, key: `${s.name}:أكمل`,
       optsCls: "txt qr",
       make() {
         let idx = s.ayat.map((_, i) => i);
@@ -305,6 +307,8 @@
         if (T.got >= PER_STAR) {
           T.got = 0; T.won++;
           save.test = save.test || {}; save.test[jn] = testStars(jn) + 1; save.save();
+          // نجمة عائلية لكل نجمة اختبار جديدة (المفتاح رقمها، فلا تُدفع نجمة الاختبار نفسها مرتين)
+          K.lessonDone("اختبار الجزء", `اختبار ${jn}:${save.test[jn]}`).then((a) => { if (a) K.lessonBadge(a, ".cheer"); });
           const p = K.app.querySelector(".tstars"); if (p) p.textContent = `⭐ ${ar(testStars(jn))}`;
           K.sfx.win(); K.confetti(70, STAR_FX); cheer.textContent = "ربحت نجمة! ⭐"; wait = 3000;
         } else { K.confetti(10); cheer.textContent = K.pick(["أحسنت! 👏", "رائع! 🌟", "ممتاز! 🎉", "بطل! 🏆", "شاطر! 💪"]); }

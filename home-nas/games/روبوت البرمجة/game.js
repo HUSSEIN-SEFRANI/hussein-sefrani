@@ -9,7 +9,7 @@
   // ---------------------------------------------------------------- واجهات السيرفر (نتجاهل الأخطاء)
   const post = (url, body) => fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const learn = (i, ok) => { try { post("/api/tv/learn/result", { game: GAME, topic: String(i + 1), ok }).catch(() => {}); } catch {} };
-  const earn = (amount, reason) => { try { return post("/api/tv/stars/earn", { amount, game: GAME, reason }).then((r) => (r.ok ? r.json() : null)).then((d) => (d && d.added > 0 ? d.added : 0)).catch(() => 0); } catch { return Promise.resolve(0); } };
+  const earn = (amount, reason) => { try { return post("/api/tv/stars/earn", { amount, game: GAME, reason, lesson: reason }).then((r) => (r.ok ? r.json() : null)).then((d) => (d && d.added > 0 ? d.added : 0)).catch(() => 0); } catch { return Promise.resolve(0); } };
 
   // ---------------------------------------------------------------- الرسوم
   const svg = (vb, body, cls = "") => `<svg class="${cls}" viewBox="${vb}" aria-hidden="true">${body}</svg>`;
