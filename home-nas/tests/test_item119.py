@@ -170,7 +170,7 @@ res.append(ok(out == "install", "بلا الخيار: وضع التنصيب ال
 
 # ---- 7) السجل
 cl = (APP / "CHANGELOG.md").read_text()
-m = re.search(r"## قيد التحضير.*?\n(.*?)(?=\n## )", cl, re.S)
-line = [x for x in (m.group(1).splitlines() if m else []) if "إنقاذ" in x]
+# السطر يبقى في السجل بعد الإصدار (يتحول عنوانه من «قيد التحضير» إلى رقم الإصدار)، فنبحث في كل الأقسام
+line = [x for x in cl.splitlines() if x.startswith("- ") and "إنقاذ" in x]
 res.append(ok(line and len(line[0]) <= 220, "سطر CHANGELOG قصير يذكر الإنقاذ"))
 n = sum(res); print(f"{n}/{len(res)} نجح"); sys.exit(0 if n == len(res) else 1)

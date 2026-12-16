@@ -254,6 +254,8 @@ Object.assign(window.I18N_DICT = window.I18N_DICT || {}, {
 "من يرى هذا المجلد على قرص الشبكة": ["Who sees this folder on the network drive", "Qui voit ce dossier sur le lecteur réseau"],
 "ويندوز والماك": ["Windows and Mac", "Windows et Mac"],
 "للمدير فقط": ["Admin only", "Administrateur uniquement"],
+"حذف صورة من التلفاز": ["Photo deleted from the TV", "Photo supprimée depuis la TV"],
+"الحذف للمدير فقط": ["Only the admin can delete", "Seul l'administrateur peut supprimer"],
 "حسب الصلاحيات": ["By permissions", "Selon les autorisations"],
 "قرص النظام": ["System disk", "Disque système"],
 "مسار آخر": ["Another path", "Autre chemin"],
