@@ -514,7 +514,7 @@ function textBody(t) {
 // البند 63: بطاقات الشاشة الرئيسية للبالغين، يختارها المدير (لوحة التحكم ← التلفاز والشاشة والصوت ← صفحة كل شخص).
 // عمودان: الأيسر (48، عرض 340) والأوسط (404، عرض 460)، من 112 حتى 525. كل بطاقة تأخذ مكانها المفضّل، أو الآخر، أو لا تظهر.
 function calendarCard() {
-  const now = new Date(), occ = nextOccasions(1)[0];
+  const now = new Date(), occ = hijriOn() ? nextOccasions(1)[0] : null;
   return `<div class="card glass hcal"><div class="hd2"><span class="emo">📅</span><div>
     <div class="lbl">${WEEK_AR[now.getDay()]} ${now.getDate()}</div>${hijriOn() ? `<b class="js-hj"></b>` : ""}</div></div>
     ${occ ? `<div class="occ">${occ.ic} ${occ.name}: <b>${occDays(occ.days)}</b></div>` : ""}</div>`;
@@ -2294,7 +2294,7 @@ function hijriDM(d) {
   return [+p.month, +p.day];
 }
 function nextOccasions(n = 3) {
-  if (!fmtHijriNum || !hijriOn()) return [];
+  if (!fmtHijriNum) return [];
   const out = [], seen = new Set(), d = new Date(); d.setHours(12, 0, 0, 0);
   for (let i = 0; i < 390 && out.length < n; i++) {
     const [m, dd] = hijriDM(d);
@@ -2318,7 +2318,7 @@ function svCalendar(el) {
   const draw = () => {
     const now = new Date();
     const mon = new Intl.DateTimeFormat(AR ? "ar" : LOC, { month: "long", year: "numeric", numberingSystem: "latn" }).format(now);
-    const occ = nextOccasions(3);
+    const occ = hijriOn() ? nextOccasions(3) : [];
     el.innerHTML = `<div class="cl-wrap">
       <div class="cl-main"><div class="cl-day">${WEEK_AR[now.getDay()]}</div><div class="cl-num">${now.getDate()}</div>
         <div class="cl-g js-dt"></div>${hijriOn() ? `<div class="cl-h">🌙 <span class="js-hj"></span></div>` : ""}<div class="cl-tm js-tm"></div></div>
