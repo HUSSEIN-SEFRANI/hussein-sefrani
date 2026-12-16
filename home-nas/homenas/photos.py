@@ -549,6 +549,17 @@ def api_favorite():
     return jsonify(ok=True)
 
 
+def trash_media(db, row, lib: dict):
+    """ينقل ملف الصورة/الفيديو إلى سلة المحذوفات ويزيل صفه (والمفضلة والألبومات تتبعه بالحذف المتسلسل).
+    يُستعمل من لوحة التحكم ومن التلفاز (البند 123)؛ لا يُحفظ التغيير قبل db.commit()."""
+    src = lib["base"] / row["rel_path"]
+    if src.exists():
+        dest = unique_path(recycle_dir(lib) / row["rel_path"])
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(src), dest)
+    db.execute("DELETE FROM media WHERE id=?", (row["id"],))
+
+
 @bp.post("/api/photos/delete")
 @login_required
 def api_delete():
@@ -561,12 +572,7 @@ def api_delete():
         lib = libs[row["library"]]
         if not lib["writable"]:
             abort(403, "لا تملك صلاحية الحذف من هذه المكتبة")
-        src = (lib["base"] / row["rel_path"])
-        if src.exists():
-            dest = unique_path(recycle_dir(lib) / row["rel_path"])
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(src), dest)
-        db.execute("DELETE FROM media WHERE id=?", (mid,))
+        trash_media(db, row, lib)
         count += 1
     db.commit()
     if count:

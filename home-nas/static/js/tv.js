@@ -1229,10 +1229,10 @@ function audioScreen(t, paths, idx) {
 }
 
 // ============================================================== عارض الصور وعرض الشرائح
-function viewerScreen(items, idx, slideshow = false) {
+function viewerScreen(items, idx, slideshow = false, onDelete = null) {   // onDelete: البند 123، للمدير فقط في «صوري»
   const el = h(`<div class="player"><div class="pimg"></div><div class="pimg"></div><video playsinline style="display:none"></video>${PREP}
     <div class="counter"></div>
-    <div class="osd hide"><div class="tt"></div><div class="keys"><span><b>← →</b>التالي/السابق</span><span><b>موافق</b>عرض شرائح</span><span><b>رجوع</b>خروج</span></div></div></div>`);
+    <div class="osd hide"><div class="tt"></div><div class="keys"><span><b>← →</b>التالي/السابق</span><span><b>موافق</b>عرض شرائح</span><span><b>رجوع</b>خروج</span>${onDelete ? `<button class="js-del" type="button"><b>الزر العلوي</b>حذف</button>` : ""}</div></div></div>`);
   const [l1, l2] = el.querySelectorAll(".pimg");
   const v = el.querySelector("video"), counter = el.querySelector(".counter"), osd = el.querySelector(".osd");
   let front = l1, timer = 0, hideT = 0, playing = slideshow, showTok = 0;
@@ -1272,12 +1272,28 @@ function viewerScreen(items, idx, slideshow = false) {
     img.src = it.src;
   };
   const go = (d) => show(idx + d);
+  // البند 123: تأكيد (الافتراضي «إلغاء») ثم نقل إلى سلة المحذوفات، وبعده الصورة التالية أو القائمة إن كانت الأخيرة
+  let deleting = false;
+  const del = async () => {
+    if (!onDelete || deleting || !items[idx]) return;
+    deleting = true; clearTimeout(timer);
+    try {
+      if (!(await tvConfirm("حذف هذه الصورة؟", "ستنتقل إلى سلة المحذوفات", "حذف", true))) { schedule(); return; }
+      if (!(await onDelete(items[idx]))) return;
+      items.splice(idx, 1);
+      toast("تم النقل إلى سلة المحذوفات");
+      if (idx >= items.length) { pop(); return; }
+      show(idx); showOsd();
+    } finally { deleting = false; }
+  };
+  el.querySelector(".js-del")?.addEventListener("click", del);
   v.addEventListener("ended", () => { if (playing) go(1); });
   push({
     el,
     busy: () => playing || !v.paused,
     destroy() { clearTimeout(timer); clearTimeout(hideT); v.pause(); },
     key(e) {
+      if (deleting) return false;   // نافذة التأكيد مفتوحة: مفاتيحها لها
       const k = e.key;
       if (k === NEXT_KEY) { go(1); showOsd(); return true; }
       if (k === PREV_KEY) { go(-1); showOsd(); return true; }
@@ -1285,6 +1301,7 @@ function viewerScreen(items, idx, slideshow = false) {
         if (items[idx].video && !playing) { v.paused ? v.play() : v.pause(); return true; }
         playing = !playing; toast(playing ? "عرض الشرائح" : "إيقاف عرض الشرائح", 1500); schedule(); return true;
       }
+      if (onDelete && (k === "ContextMenu" || k === "Delete")) { del(); return true; }
       if (k === "ArrowUp") { if (items[idx].video) volUp(); else showOsd(); return true; }
       if (k === "ArrowDown") { if (items[idx].video) volDown(); else showOsd(); return true; }
       return false;
@@ -1323,14 +1340,26 @@ async function photosScreen(t) {
       : `<div class="empty">${A.icon("photos")}<div>لا توجد صور بعد.<br>ارفع الصور من الهاتف إلى تطبيق «الصور» في السيرفر.</div></div>`}
     ${hints([["موافق", "عرض الصورة"], ["رجوع", "الرئيسية"]])}</div>`);
   const grid = el.querySelector(".grid");
-  const toView = () => items.map((x) => ({ src: `/api/tv/photo/${x.id}/view`, video: !!x.is_video, name: "", info: x.is_video ? `/api/tv/photo/${x.id}/vinfo` : null }));
+  const toView = () => items.map((x) => ({ id: x.id, src: `/api/tv/photo/${x.id}/view`, video: !!x.is_video, name: "", info: x.is_video ? `/api/tv/photo/${x.id}/vinfo` : null }));
+  // البند 123: الحذف للمدير فقط (والسيرفر يتحقق أيضاً)
+  const canDel = !!(me && me.user && me.user.admin);
+  const delPhoto = !canDel ? null : async (it) => {
+    try { await api(`/api/tv/photo/${it.id}/delete`, { json: {} }); } catch (e) { toast(e.message, 5000); return false; }
+    items = items.filter((x) => x.id !== it.id);
+    if (nextOff != null) nextOff = Math.max(0, nextOff - 1);
+    lastMonth = "";
+    grid.innerHTML = items.map(cell).join("");
+    bind(grid);
+    return true;
+  };
+  const open = (i, show = false) => viewerScreen(toView(), i, show, delPhoto);
   const bind = (root) => root.querySelectorAll(".it:not([data-b])").forEach((b) => {
     b.dataset.b = 1;
-    b.addEventListener("click", () => viewerScreen(toView(), +b.dataset.i));
+    b.addEventListener("click", () => open(+b.dataset.i));
   });
   bind(el);
   el.querySelector(".js-back").addEventListener("click", pop);
-  el.querySelector(".js-show")?.addEventListener("click", () => viewerScreen(toView(), 0, true));
+  el.querySelector(".js-show")?.addEventListener("click", () => open(0, true));
   let loading = false;
   push({
     el,

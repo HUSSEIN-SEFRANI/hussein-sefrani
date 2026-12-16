@@ -235,6 +235,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .osd .bar i { display: block; height: 100%; width: 0; background: var(--gold); border-radius: 99px; }
 .osd .row { direction: ltr; display: flex; justify-content: space-between; font-size: 16px; color: #cbd5e1; margin-top: 8px; }
 .osd .keys { display: flex; gap: 22px; justify-content: center; margin-top: 12px; font-size: 15px; color: #94a3b8; }
+.osd .keys .js-del { background: none; border: 0; padding: 0; font: inherit; color: #fca5a5; cursor: pointer; }
 .osd .keys b { color: #e2e8f0; border: 2px solid #64748b; border-radius: 8px; padding: 0 8px; margin-inline-end: 6px; }
 .bigplay { position: absolute; top: 50%; left: 50%; width: 130px; height: 130px; margin: -65px 0 0 -65px; border-radius: 50%; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 3; transition: opacity .3s; }
 .bigplay[hidden] { display: none; }
