@@ -331,7 +331,7 @@ function timeCard(s, reload) {
   const sync = s.ntp_synced ? 'الساعة متزامنة الآن' : 'لم تتزامن بعد';
   const c = h(`<div class="card" style="max-width:640px;margin-top:14px"><h4>${icon('clock')} الوقت</h4>
     <p class="muted small">وقت السيرفر الآن: <b class="ltr">${esc(s.now)}</b> · ${s.ntp ? 'يُضبط تلقائياً من الإنترنت' : 'يُضبط يدوياً'}</p>
-    <label class="check sw"><input type="checkbox" name="ntp" ${s.ntp ? 'checked' : ''} ${s.ntp_available === false ? 'disabled' : ''}> <b>وقت الإنترنت</b></label>
+    <label class="sw check"><input type="checkbox" name="ntp" ${s.ntp ? 'checked' : ''} ${s.ntp_available === false ? 'disabled' : ''}> <b>وقت الإنترنت</b></label>
     <p class="muted small">${s.ntp ? `${sync}${s.ntp_last ? ` · آخر مزامنة: <b class="ltr">${esc(s.ntp_last)}</b>` : ''}` : 'متوقف: الساعة تُضبط يدوياً.'}
       ${s.ntp ? ' <button class="btn sm" data-x="sync">زامن الآن</button>' : ''}</p>
     <p class="muted small">${icon('shield')} عند تشغيله يتصل الجهاز بخوادم الوقت على الإنترنت ليضبط ساعته وحده (لا يُرسل أي بيانات عنك). وهو مطفأ ما لم تشغّله، ولا يعمل في وضع «بدون إنترنت».</p>
