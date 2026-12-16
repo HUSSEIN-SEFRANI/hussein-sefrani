@@ -328,10 +328,21 @@ function wifiCard(w, reload) {
 
 // ------------------------------------------------------------------ الوقت ووضع بدون إنترنت
 function timeCard(s, reload) {
+  const sync = s.ntp_synced ? 'الساعة متزامنة الآن' : 'لم تتزامن بعد';
   const c = h(`<div class="card" style="max-width:640px;margin-top:14px"><h4>${icon('clock')} الوقت</h4>
     <p class="muted small">وقت السيرفر الآن: <b class="ltr">${esc(s.now)}</b> · ${s.ntp ? 'يُضبط تلقائياً من الإنترنت' : 'يُضبط يدوياً'}</p>
+    <label class="check sw"><input type="checkbox" name="ntp" ${s.ntp ? 'checked' : ''} ${s.ntp_available === false ? 'disabled' : ''}> <b>وقت الإنترنت</b></label>
+    <p class="muted small">${s.ntp ? `${sync}${s.ntp_last ? ` · آخر مزامنة: <b class="ltr">${esc(s.ntp_last)}</b>` : ''}` : 'متوقف: الساعة تُضبط يدوياً.'}
+      ${s.ntp ? ' <button class="btn sm" data-x="sync">زامن الآن</button>' : ''}</p>
+    <p class="muted small">${icon('shield')} عند تشغيله يتصل الجهاز بخوادم الوقت على الإنترنت ليضبط ساعته وحده (لا يُرسل أي بيانات عنك). وهو مطفأ ما لم تشغّله، ولا يعمل في وضع «بدون إنترنت».</p>
     <button class="btn" data-x="mine">${icon('clock')} خذ الوقت من هذا الجهاز</button>
     <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><input class="field" type="datetime-local" name="dt" style="max-width:260px"><button class="btn sm" data-x="set">ضبط</button></div></div>`);
+  $('[name=ntp]', c).onchange = async (e) => {
+    if (await guard(() => api.post('/api/admin/ntp', { on: e.target.checked }))) { toast(e.target.checked ? 'تم تشغيل وقت الإنترنت' : 'تم إيقاف وقت الإنترنت', 'ok'); reload(); }
+    else e.target.checked = !e.target.checked;
+  };
+  const sb = $('[data-x=sync]', c);
+  if (sb) sb.onclick = async () => { if (await guard(() => api.post('/api/admin/ntp/sync', {}))) { toast('طُلبت المزامنة', 'ok'); setTimeout(reload, 3000); } };
   const pad = (x) => String(x).padStart(2, '0');
   const now = new Date();
   $('[name=dt]', c).value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
