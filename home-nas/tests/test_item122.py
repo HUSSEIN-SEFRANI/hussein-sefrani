@@ -205,7 +205,7 @@ need = ["وقت الإنترنت", "زامن الآن", "الساعة متزام
 miss = [n[:30] for n in need if not (isinstance(D.get(n), list) and len(D[n]) >= 2 and D[n][0] and D[n][1])]
 res.append(ok(not miss, f"كل النصوص الجديدة لها ترجمة إنجليزية وفرنسية ← {miss or 'كاملة'}"))
 res.append(ok(D["وقت الإنترنت"][0] == "Internet time" and D["وقت الإنترنت"][1] == "Heure par Internet", "عيّنة: وقت الإنترنت بالإنجليزية والفرنسية"))
-cl = [k for k in D if k.startswith("ساعة الجهاز خاطئة")]
+cl = [k for k in D if k.startswith("ساعة الجهاز خاطئة (")]
 res.append(ok(len(cl) == 1 and "5 minutes" in D[cl[0]][0] and "5 minutes" in D[cl[0]][1], "رسالة «الساعة خاطئة» مترجمة"))
 
 print(f"\n{sum(res)}/{len(res)} نجح")

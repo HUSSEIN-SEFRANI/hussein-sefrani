@@ -91,6 +91,7 @@ def gai_by_family(host, p, fam=0, *a, **k):
 def slow_connect(self, addr):
     time.sleep(0.6)
     return real_connect(self, addr)
+g["source_probe"].__globals__["https_probe"] = lambda *a, **k: {"ok": True, "kind": "ok"}   # البند 122: طلب HTTPS تختبره test_item122؛ هنا التوازي فقط
 socket.getaddrinfo = gai_by_family
 socket.socket.connect = slow_connect
 socket.socket = mk_sock(0.6, socket.timeout("timed out"))
