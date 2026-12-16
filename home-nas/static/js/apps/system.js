@@ -2326,7 +2326,7 @@ function updateCard() {
         : /403|rate limit/i.test(e) ? 'GitHub رفض الطلب مؤقتاً. أعد المحاولة بعد ساعة.' : '';
       box.innerHTML = prevBox() + `<p class="muted">الإصدار الحالي <b translate="no">v${esc(r.current)}</b>. تعذر التحقق من التحديثات عبر الإنترنت.</p>
         ${why ? `<p class="alert warn small">${why}</p>` : ''}
-        <details class="small"><summary>التفاصيل التقنية</summary><code translate="no" style="white-space:pre-wrap">${esc(e)}</code></details>
+        <details class="small"><summary>التفاصيل التقنية</summary><code translate="no" style="white-space:pre-wrap">${esc(r.detail || e)}</code>${r.clock_skew != null ? `<p class="small">${Math.abs(r.clock_skew) <= 5 ? 'ساعة الجهاز مطابقة لساعة الخادم' : (r.clock_skew > 0 ? 'ساعة الجهاز متقدمة عن ساعة الخادم بـ' : 'ساعة الجهاز متأخرة عن ساعة الخادم بـ') + ' ' + Math.abs(r.clock_skew) + ' ث'}</p>` : ''}</details>
         <p class="muted small">يمكنك دائماً التحديث من فلاشة (أدناه).</p> <button class="btn sm" data-a="retry">${icon('refresh')} إعادة المحاولة</button>`;
       $('[data-a=retry]', box).onclick = () => { box.textContent = 'جارٍ التحقق…'; draw(); };
       wireRollback();

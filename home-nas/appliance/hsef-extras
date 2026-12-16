@@ -914,6 +914,7 @@ def vtuple(v: str):
 
 
 UPDATES = f"https://raw.githubusercontent.com/{REPO}/updates"
+UPDATES_PATH = f"/{REPO}/updates"   # البند 122
 
 # ---------------------------------------------------------------- البند 3: توقيع التحديثات (Ed25519)
 # المفتاح السري في GitHub Secrets فقط (UPDATE_SIGNING_KEY)، ويوقّع به النشر ملف latest.json.
@@ -1272,20 +1273,143 @@ def probe_family(host: str, fam: int, timeout: float = 4.0) -> dict:
             sk.close()
 
 
-def update_net_probe() -> str:
-    """البند 109: لتقرير الدعم: هل يصل الجهاز إلى مصدر التحديث عبر IPv4 وعبر IPv6، وكم يستغرق كل منهما."""
+def err_kind(e: BaseException) -> str:
+    """البند 122: يصنّف خطأ الاتصال بالإنترنت: cert (شهادة أو ساعة خاطئة)، tls، http403، http429، http (غيرهما)، timeout،
+    dns، refused، badfile (ملف غير صالح)، other. يفتح URLError ليصل إلى السبب الحقيقي."""
     import socket
-    res = []
+    import ssl
+    import urllib.error
+    r = getattr(e, "reason", None) if isinstance(e, urllib.error.URLError) and not isinstance(e, urllib.error.HTTPError) else None
+    if isinstance(r, BaseException):
+        e = r
+    if isinstance(e, urllib.error.HTTPError):
+        return {403: "http403", 429: "http429"}.get(e.code, "http")
+    if isinstance(e, ssl.SSLCertVerificationError) or "CERTIFICATE_VERIFY_FAILED" in str(e):
+        return "cert"
+    if isinstance(e, ssl.SSLError):
+        return "tls"
+    if isinstance(e, (socket.timeout, TimeoutError)) or "timed out" in str(e):
+        return "timeout"
+    if isinstance(e, socket.gaierror):
+        return "dns"
+    if isinstance(e, (ConnectionRefusedError, ConnectionResetError, ConnectionAbortedError)) or "refused" in str(e).lower() \
+            or "unreachable" in str(e).lower():
+        return "refused"
+    if isinstance(e, (ValueError, KeyError, TypeError, UnicodeError)):   # JSONDecodeError وUnicodeDecodeError منها
+        return "badfile"
+    return "other"
+
+
+def err_text(e: BaseException, limit: int = 160) -> str:
+    """نوع الخطأ ورسالته في سطر واحد بلا أسطر جديدة (بلا بيانات حساسة: لا رؤوس ولا محتوى)."""
+    import urllib.error
+    if isinstance(e, urllib.error.HTTPError):
+        return f"HTTPError {e.code} {str(e.reason)[:60]}"
+    r = getattr(e, "reason", None)
+    if isinstance(r, BaseException):
+        e = r
+    return f"{type(e).__name__}: {' '.join(str(e).split())}"[:limit]
+
+
+def https_probe(host: str, path: str = "/", family: int = 0, timeout: float = 6.0, port: int = 443, ctx=None,
+                verify_sig: bool = False, max_bytes: int = 262144) -> dict:
+    """البند 122: طلب HTTPS فعلي كاملاً (DNS ثم اتصال ثم مصافحة TLS ثم GET) لعنصر واحد، لعائلة عناوين واحدة.
+    يعيد: ok، kind، status، tls (هل نجحت المصافحة)، bytes، date (ترويسة الخادم)، skew (ثواني: ساعة الجهاز − ساعة الخادم)،
+    sig (إن طُلب: توقيع latest.json)، ms، error. لا يرمي استثناءً أبداً."""
+    import email.utils
+    import socket
+    import ssl
+    import time
+    t0 = time.time()
+    out = {"ok": False, "kind": "other", "status": None, "tls": False, "bytes": 0, "date": None, "skew": None, "sig": None}
+    sk = None
+    try:
+        infos = socket.getaddrinfo(host, port, family, socket.SOCK_STREAM)
+        sk = socket.socket(infos[0][0], socket.SOCK_STREAM)
+        sk.settimeout(timeout)
+        sk.connect(infos[0][4])
+        ctx = ctx or ssl.create_default_context()
+        sk = ctx.wrap_socket(sk, server_hostname=host)
+        out["tls"] = True
+        sk.sendall(f"GET {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: hsef-update\r\nCache-Control: no-cache\r\n"
+                   "Accept-Encoding: identity\r\nConnection: close\r\n\r\n".encode())
+        buf = b""
+        while len(buf) < max_bytes + 8192:
+            chunk = sk.recv(65536)
+            if not chunk:
+                break
+            buf += chunk
+        head, _, body = buf.partition(b"\r\n\r\n")
+        lines = head.decode("latin-1").split("\r\n")
+        out["status"] = int(lines[0].split()[1])
+        hd = {k.strip().lower(): v.strip() for k, _, v in (l.partition(":") for l in lines[1:])}
+        out["bytes"] = len(body)
+        out["date"] = hd.get("date")
+        if out["date"]:
+            try:
+                out["skew"] = int(time.time() - email.utils.parsedate_to_datetime(out["date"]).timestamp())
+            except (TypeError, ValueError):
+                pass
+        out["ok"] = out["status"] == 200
+        out["kind"] = "ok" if out["ok"] else {403: "http403", 429: "http429"}.get(out["status"], "http")
+        if verify_sig and out["ok"]:
+            try:
+                out["sig"] = sig_state(json.loads(body))
+            except Exception:   # noqa: BLE001
+                out["sig"] = "badfile"
+                out["kind"] = "badfile"
+                out["ok"] = False
+    except Exception as e:   # noqa: BLE001
+        out["kind"] = "noaddr" if isinstance(e, socket.gaierror) else err_kind(e)
+        out["error"] = err_text(e, 120)
+    finally:
+        if sk is not None:
+            try:
+                sk.close()
+            except OSError:
+                pass
+    out["ms"] = int((time.time() - t0) * 1000)
+    return out
+
+
+def skew_text(skew) -> str:
+    if skew is None:
+        return "ساعة الخادم غير معروفة"
+    if abs(skew) <= 5:
+        return f"ساعة الجهاز مطابقة لساعة الخادم (فرق {skew} ث)"
+    return f"ساعة الجهاز {'متقدمة' if skew > 0 else 'متأخرة'} {abs(skew)} ث عن ساعة الخادم"
+
+
+def https_line(name: str, r: dict) -> str:
+    tls = "نجح" if r.get("tls") else "فشل"
+    if r.get("status"):
+        return (f"{name} HTTPS: الحالة {r['status']}، TLS {tls}، وصل {r.get('bytes', 0)} بايت، "
+                f"التوقيع {r.get('sig') or '-'} ({r.get('ms', 0)} ms)")
+    return f"{name} HTTPS: فشل [{r.get('kind')}] TLS {tls}: {r.get('error', '')}"
+
+
+def update_net_probe() -> str:
+    """البند 109: لتقرير الدعم: هل يصل الجهاز إلى مصدر التحديث عبر IPv4 وعبر IPv6، وكم يستغرق كل منهما.
+    البند 122: وإن نجح الاتصال فطلب HTTPS كامل لـlatest.json (الحالة، TLS، الحجم، التوقيع) ومقارنة الساعة بترويسة Date."""
+    import socket
+    res, skews = [], []
     for name, fam in (("IPv4", socket.AF_INET), ("IPv6", socket.AF_INET6)):
         r = probe_family("raw.githubusercontent.com", fam)
         res.append(f"{name}: " + (f"ok (DNS {r['dns']:.1f}s، اتصال {r['connect']:.1f}s)" if r["ok"]
                                   else f"فشل بعد {r['s']:.1f}s: {r['error']}"))
+        if r["ok"]:
+            h = https_probe("raw.githubusercontent.com", UPDATES_PATH + "/latest.json", fam, verify_sig=True)
+            res.append("  " + https_line(name, h))
+            skews.append(h.get("skew"))
+    sk = next((x for x in skews if x is not None), None)
+    res.append("الساعة: " + (skew_text(sk) if skews else "لم يُقَس (لا اتصال HTTPS)"))
     return "\n".join(res)
 
 
-def source_probe(timeout: float = 4.0, total: float = 10.0) -> dict:
+def source_probe(timeout: float = 4.0, total: float = 14.0) -> dict:
     """البند 111: لـ«فحص الجاهزية»: مصدر التحديث الفعلي (raw.githubusercontent.com) عبر IPv4 وIPv6 معاً، كلٌّ في خيط،
-    ويُنتظران `total` ثانية كحدٍّ أقصى (الفحص يقيس فقط ولا يغيّر شيئاً)."""
+    ويُنتظران `total` ثانية كحدٍّ أقصى (الفحص يقيس فقط ولا يغيّر شيئاً).
+    البند 122: وإن نجح الاتصال فطلب HTTPS كامل لـlatest.json في المفتاح `https`."""
     import socket
     import threading
     import time
@@ -1294,6 +1418,8 @@ def source_probe(timeout: float = 4.0, total: float = 10.0) -> dict:
     def one(name, fam):
         try:
             res[name] = probe_family(host, fam, timeout)
+            if res[name].get("ok"):
+                res[name]["https"] = https_probe(host, UPDATES_PATH + "/latest.json", fam, timeout, verify_sig=True)
         except Exception as e:   # noqa: BLE001
             res[name] = {"ok": False, "kind": "fail", "s": 0.0, "error": f"{type(e).__name__} {str(e)[:80]}"}
     ths = []
@@ -1314,16 +1440,28 @@ def latest_release() -> dict:
     latest.json: {"version": "1.8.1", "file": "hsef-app-1.8.1.tar.gz", "sha256": "…"}"""
     import urllib.request
     req = urllib.request.Request(f"{UPDATES}/latest.json", headers={"User-Agent": "hsef-update", "Cache-Control": "no-cache"})
+    err: BaseException = RuntimeError("unknown")
     try:
         d = json.loads(urllib.request.urlopen(req, timeout=12).read())
         v = str(d["version"])
         return {"version": v, "notes": str(d.get("notes") or "")[:4000], "sha256": d.get("sha256"),
                 "url": f"{UPDATES}/{d['file']}" if d.get("file") else None,
                 "page": f"https://github.com/{REPO}/releases/tag/v{v}", "signature": sig_state(d)}
-    except Exception:
-        pass
+    except Exception as e:   # noqa: BLE001
+        err = e   # البند 122: السبب الحقيقي لا يُبتلع
     if SIG_ENFORCE:   # الطريق الاحتياطي بلا بصمة ولا توقيع: لا يُستعمل بعد المرحلة 2
-        die("cannot read the signed update file (latest.json)")
+        kind = err_kind(err)
+        extra = ""
+        if kind in ("cert", "tls"):   # شهادة مرفوضة: غالباً ساعة الجهاز؛ نقرأ ترويسة Date بلا تحقق (للتشخيص فقط، لا يُقبل منها شيء)
+            import ssl
+            nv = ssl.create_default_context()
+            nv.check_hostname = False
+            nv.verify_mode = ssl.CERT_NONE
+            import urllib.parse
+            u = urllib.parse.urlparse(UPDATES)
+            sk = https_probe(u.hostname, u.path + "/latest.json", 0, 4.0, port=u.port or 443, ctx=nv).get("skew")
+            extra = f" clock={sk:+d}" if sk is not None else ""
+        die(f"cannot read the signed update file (latest.json) [{kind}] {err_text(err)}{extra}")
     # احتياطي: الطريقة القديمة (ملف التحديث مرفق بصفحة الإصدار)
     req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases/latest",
                                  headers={"Accept": "application/vnd.github+json", "User-Agent": "hsef-update"})
@@ -2775,9 +2913,64 @@ def mem_info():
     print(json.dumps(parse_dmi_memory(blob), ensure_ascii=False))
 
 
+NTP_SYNC_MARK = Path("/run/systemd/timesync/synchronized")   # يلمسه systemd-timesyncd عند كل مزامنة ناجحة
+
+
+def ntp_info() -> dict:
+    """البند 122: حالة «وقت الإنترنت»: on (المزامنة التلقائية مفعّلة)، synced (الساعة متزامنة الآن)، last (آخر مزامنة، نص محلي)،
+    available (هل خدمة المزامنة موجودة على الجهاز). في وضع الاختبار تُقرأ الحالة من ملف HSEF_NTP_FILE."""
+    if FAKE:
+        f = os.environ.get("HSEF_NTP_FILE")
+        st = json.loads(Path(f).read_text()) if f and Path(f).exists() else {}
+        return {"on": bool(st.get("on")), "synced": bool(st.get("on") and st.get("synced")), "last": st.get("last"), "available": True}
+    try:
+        show = subprocess.run(["timedatectl", "show", "-p", "NTP", "-p", "NTPSynchronized", "-p", "CanNTP"],
+                              capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {"on": False, "synced": False, "last": None, "available": False}
+    last = None
+    try:
+        last = _time.strftime("%Y-%m-%d %H:%M", _time.localtime(NTP_SYNC_MARK.stat().st_mtime))
+    except OSError:
+        pass
+    return {"on": "NTP=yes" in show, "synced": "NTPSynchronized=yes" in show, "last": last, "available": "CanNTP=yes" in show}
+
+
+def ntp_set(on: bool):
+    """البند 122: يشغّل/يوقف ضبط الوقت التلقائي من الإنترنت. لا يتغيّر الافتراضي: يبقى كما كان حتى يغيّره المدير.
+    وضع «بدون إنترنت» أقوى: لا يُشغَّل الوقت من الإنترنت وهو مفعّل (البند 57)."""
+    if on and OFFLINE_FLAG.exists():
+        die("offline mode is on")
+    if FAKE:
+        f = os.environ.get("HSEF_NTP_FILE")
+        if f:
+            st = json.loads(Path(f).read_text()) if Path(f).exists() else {}
+            st.update(on=on, synced=on, last=_time.strftime("%Y-%m-%d %H:%M") if on else st.get("last"))
+            Path(f).write_text(json.dumps(st))
+        return
+    if on and not ntp_info()["available"]:
+        die("time sync service is not available")
+    r = subprocess.run(["timedatectl", "set-ntp", "true" if on else "false"], capture_output=True, text=True, timeout=30)
+    if r.returncode != 0:
+        die(f"time sync service is not available: {(r.stderr or r.stdout).strip()[:120]}")
+
+
+def ntp_sync():
+    """البند 122: «زامن الآن»: يعيد تشغيل خدمة المزامنة فتسأل خادم الوقت فوراً (تعمل فقط والمزامنة مفعّلة)."""
+    if not ntp_info()["on"]:
+        die("time sync is off")
+    if FAKE:
+        f = os.environ.get("HSEF_NTP_FILE")
+        if f:
+            ntp_set(True)
+        return
+    subprocess.run(["systemctl", "restart", "systemd-timesyncd"], capture_output=True, timeout=30)
+
+
 def sys_status():
-    ntp = subprocess.run(["timedatectl", "show", "-p", "NTP", "--value"], capture_output=True, text=True).stdout.strip() if not FAKE else "no"
-    print(json.dumps({"offline": OFFLINE_FLAG.exists(), "ntp": ntp == "yes", "now": _time.strftime("%Y-%m-%d %H:%M:%S"),
+    ntp = ntp_info()
+    print(json.dumps({"offline": OFFLINE_FLAG.exists(), "ntp": ntp["on"], "ntp_synced": ntp["synced"], "ntp_last": ntp["last"],
+                      "ntp_available": ntp["available"], "now": _time.strftime("%Y-%m-%d %H:%M:%S"),
                       "auto_updates": auto_updates_on()}))
 
 
@@ -4363,6 +4556,10 @@ def main():
         auto_updates_set(a[1] == "on")
     elif a == ["sys-status"]:
         sys_status()
+    elif a in (["ntp", "on"], ["ntp", "off"]):
+        ntp_set(a[1] == "on")
+    elif a == ["ntp-sync"]:
+        ntp_sync()
     elif a == ["bt-install"]:
         bt_install()
     elif a == ["bt-status"]:

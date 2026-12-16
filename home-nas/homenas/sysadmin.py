@@ -190,6 +190,26 @@ def api_time():
     return jsonify(ok=True)
 
 
+@bp.post("/api/admin/ntp")
+@admin_required
+def api_ntp():
+    """البند 122: «وقت الإنترنت»: مزامنة الساعة تلقائياً مع خوادم الوقت. الافتراضي لم يتغيّر؛ وهو اتصال خارجي فيشرحه الواجهة (البند 57)."""
+    on = bool(body().get("on"))
+    if on and is_offline():
+        abort(400, "وضع «بدون إنترنت» مفعّل: أوقفه أولاً لتشغيل وقت الإنترنت")
+    helper("ntp", "on" if on else "off")
+    log_action("وقت الإنترنت", "تشغيل" if on else "إيقاف")
+    return jsonify(ok=True)
+
+
+@bp.post("/api/admin/ntp/sync")
+@admin_required
+def api_ntp_sync():
+    helper("ntp-sync")
+    log_action("مزامنة الوقت الآن")
+    return jsonify(ok=True)
+
+
 @bp.post("/api/admin/offline")
 @admin_required
 def api_offline():

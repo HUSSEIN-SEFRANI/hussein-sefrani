@@ -109,6 +109,11 @@ def _update(raw: dict, upd: dict | None) -> dict:
     return _row("update", L, "ok", f"النظام محدّث ({cur})" + (" · التوقيع ✔" if sig == "ok" else ""))
 
 
+HTTPS_KIND = {"cert": "شهادة غير صالحة (قد تكون الساعة خاطئة)", "tls": "فشلت المصافحة الآمنة", "http403": "رفض 403 من الخادم",
+              "http429": "رفض 429 (طلبات كثيرة)", "http": "رمز حالة غير متوقع", "timeout": "انتهت المهلة", "dns": "تعذّر DNS",
+              "noaddr": "لا عنوان", "refused": "اتصال مرفوض", "badfile": "ملف غير صالح", "other": "خطأ غير معروف"}
+
+
 def _source(src: dict | None) -> dict | None:
     """البند 111: «مصدر التحديث»: هل يصل الجهاز إلى raw.githubusercontent.com (المصدر الفعلي) عبر IPv4 وIPv6؟
     سطر «الإنترنت» يفحص github.com وحده ولا يجرّب IPv6، فكان يقول «سليم» والتحديث معلّق."""
@@ -123,13 +128,31 @@ def _source(src: dict | None) -> dict | None:
                     "الإنترنت قد يعمل لكن هذا الموقع لا يُجاب: جرّب بعد قليل أو غيّر DNS في «الشبكة»، "
                     "وحدّث من فلاشة في «النظام» ← «التحديث» إن لزم.")
     ms = int(((v4.get("dns") or 0) + (v4.get("connect") or 0)) * 1000)
+    h4, h6 = v4.get("https"), v6.get("https")
+    if isinstance(h4, dict):   # البند 122: طلب HTTPS فعلي لملف latest.json
+        if not h4.get("ok"):
+            why = HTTPS_KIND.get(h4.get("kind"), "فشل طلب الملف")
+            tls = "المصافحة الآمنة نجحت" if h4.get("tls") else "المصافحة الآمنة فشلت"
+            return _row("source", L, "bad", f"الاتصال يصل لكن طلب ملف التحديث فشل عبر IPv4: {why} ({tls}"
+                        + (f"، الحالة {h4['status']}" if h4.get("status") else "") + ")",
+                        "انظر «تقرير الدعم» قسم update-net للتفاصيل؛ وحدّث من فلاشة في «النظام» ← «التحديث» إن لزم.")
+        extra = f" · HTTPS {h4['status']} · {h4['bytes']} بايت"
+        if h4.get("sig") not in (None, "ok", "nokeys"):
+            return _row("source", L, "warn", f"الملف وصل{extra} لكن توقيعه غير صحيح ({h4['sig']})", "أعد الفحص بعد قليل.")
+        if h4.get("sig") == "ok":
+            extra += " · التوقيع ✔"
+        if isinstance(h6, dict) and not h6.get("ok") and v6.get("ok"):
+            return _row("source", L, "warn", f"يصل عبر IPv4{extra} · لكن طلب HTTPS عبر IPv6 فشل: {HTTPS_KIND.get(h6.get('kind'), 'فشل')}",
+                        "التحديث يجرّب IPv4 أولاً فلا يتأثر. وإن بقيت مشكلة: أعد تشغيل الراوتر أو أطفئ IPv6 فيه.")
+    else:
+        extra = ""
     if v6.get("ok"):
-        return _row("source", L, "ok", f"يصل عبر IPv4 وIPv6 · {ms} ms")
+        return _row("source", L, "ok", f"يصل عبر IPv4 وIPv6 · {ms} ms{extra}")
     if v6.get("kind") == "timeout":
         return _row("source", L, "warn", "IPv4 يصل، لكن IPv6 يعلّق (لا يعود جواب)",
                     "التحديث يجرّب IPv4 أولاً فلا يتأثر (من الإصدار 2.1.5). وإن بقيت مشكلة: أعد تشغيل الراوتر "
                     "أو أطفئ IPv6 فيه.")
-    return _row("source", L, "ok", f"يصل عبر IPv4 · {ms} ms · IPv6 غير متاح (لا يؤثر)")
+    return _row("source", L, "ok", f"يصل عبر IPv4 · {ms} ms{extra} · IPv6 غير متاح (لا يؤثر)")
 
 
 # البند 91: سطر DNS يقول أي خادم يُستعمل وماذا قال، والحل حسب المنفذ (الكابل أو الوايفاي)

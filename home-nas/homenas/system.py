@@ -890,7 +890,7 @@ def update_info() -> dict:
         return dict(appliance=True, current=__version__, status=status, offline=True, error="offline")
     ok, out = _extras("update-check")
     if not ok:
-        return dict(appliance=True, current=__version__, error=_upd_msg(out), status=status)
+        return dict(appliance=True, current=__version__, error=_upd_msg(out), status=status, **_upd_detail(out))
     return dict(appliance=True, status=status, **json.loads(out))
 
 
@@ -1025,8 +1025,41 @@ UPD_MSG = {
 }
 
 
+# البند 122: سبب فشل قراءة latest.json بلغة المستخدم (التصنيف يأتي من hsef-extras بين قوسين مربعين)
+UPD_KIND_MSG = {
+    "cert": "الاتصال الآمن رُفض: شهادة الموقع غير صالحة في نظر الجهاز، وأشهر أسبابه أن ساعة الجهاز خاطئة. صحّح التاريخ والوقت من «النظام» ← «الوقت والتشغيل» (أو شغّل «وقت الإنترنت») ثم أعد المحاولة.",
+    "tls": "تعذّرت المصافحة الآمنة (TLS) مع GitHub. جرّب بعد قليل؛ وإن تكرر فقد يعترض الراوتر أو الشبكة الاتصال الآمن.",
+    "http403": "GitHub رفض الطلب (403): قد يكون الحظر مؤقتاً على عنوان شبكتك. أعد المحاولة بعد ساعة.",
+    "http429": "GitHub يطلب التمهّل (429: طلبات كثيرة). أعد المحاولة بعد ساعة.",
+    "http": "GitHub ردّ برمز غير متوقع بدل ملف التحديث. أعد المحاولة بعد قليل.",
+    "timeout": "انتهت مهلة الاتصال بـGitHub: الإنترنت بطيء أو لا يجيب. أعد المحاولة، أو جرّب الكابل بدل الوايفاي.",
+    "dns": "تعذّر تحويل اسم GitHub إلى عنوان (DNS). تحقق من الإنترنت أو غيّر DNS في «الشبكة».",
+    "refused": "رفضت الشبكة الاتصال بـGitHub أو لا مسار إليه. تحقق من الراوتر والإنترنت.",
+    "badfile": "وصل ملف التحديث لكنه غير صالح (تالف أو ليس ملف توقيع). أعد المحاولة بعد قليل.",
+}
+_UPD_KIND_RE = re.compile(r"\[(cert|tls|http403|http429|http|timeout|dns|refused|badfile|other)\]")
+_UPD_CLOCK_RE = re.compile(r"clock=([+-]\d+)")
+
+
+def _upd_detail(out: str) -> dict:
+    """البند 122: «التفاصيل التقنية» في بطاقة التحديث: الخطأ الحقيقي (نوعه ورسالته) وفرق الساعة عن الخادم إن عُرف."""
+    msg = (out or "").split("hsef-extras:", 1)[-1].strip()
+    d = {"detail": msg[:400]}
+    m = _UPD_CLOCK_RE.search(msg)
+    if m:
+        d["clock_skew"] = int(m.group(1))
+    return d
+
+
 def _upd_msg(out: str) -> str:
     msg = (out or "").split("hsef-extras:", 1)[-1].strip()
+    if "cannot read the signed update file" in msg:
+        k = _UPD_KIND_RE.search(msg)
+        c = _UPD_CLOCK_RE.search(msg)
+        if k and k.group(1) in ("cert", "tls") and c and abs(int(c.group(1))) > 300:
+            return "ساعة الجهاز خاطئة (تختلف عن ساعة الخادم بأكثر من 5 دقائق)، فرُفض الاتصال الآمن. صحّح التاريخ والوقت من «النظام» ← «الوقت والتشغيل» (أو شغّل «وقت الإنترنت») ثم أعد المحاولة."
+        if k and k.group(1) in UPD_KIND_MSG:
+            return UPD_KIND_MSG[k.group(1)]
     for k, v in UPD_MSG.items():
         if k in msg:
             return v
