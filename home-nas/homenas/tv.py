@@ -1951,6 +1951,29 @@ def api_tv_photo(mid, what):
     abort(404)
 
 
+@bp.post("/api/tv/photo/<int:mid>/delete")
+def api_tv_photo_delete(mid):
+    """البند 123: المدير يحذف صورة من مكتبته على التلفاز؛ تنتقل إلى سلة المحذوفات (لا حذف نهائي)."""
+    u = tv_user()
+    if not u["is_admin"]:
+        abort(403, "الحذف للمدير فقط")
+    db = get_db()
+    row = db.execute("SELECT * FROM media WHERE id=? AND library=?", (mid, f"u:{u['id']}")).fetchone()
+    if not row:
+        abort(404)
+    from .photos import libraries_for, trash_media
+    lib = next(x for x in libraries_for(u) if x["id"] == f"u:{u['id']}")
+    trash_media(db, row, lib)
+    db.commit()
+    try:   # البند 21: نسخة الفيديو المجهّزة تُحذف مع أصلها
+        from . import tvvideo
+        tvvideo.get(paths().cache).drop_orphans()
+    except Exception:
+        pass
+    log_action("حذف صورة من التلفاز", f"{row['name']} (نُقلت إلى سلة المحذوفات)", u["username"])
+    return jsonify(ok=True)
+
+
 # ----------------------------------------------------------------------------- الكتب (PDF) كصفحات
 
 def _pdf_target(tid: int) -> Path:
