@@ -83,7 +83,7 @@ in_root apt-get install -y --no-install-recommends \
     linux-image-amd64 live-boot systemd-sysv udev dbus kmod ca-certificates console-setup keyboard-configuration \
     grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed grub2-common grub-common efibootmgr \
     isolinux syslinux-common \
-    parted gdisk dosfstools e2fsprogs mdadm rsync util-linux \
+    parted gdisk dosfstools e2fsprogs mdadm rsync util-linux exfatprogs \
     ifupdown dhcpcd-base iproute2 iputils-ping netbase wpasupplicant iw bluez ethtool \
     firmware-linux-free firmware-misc-nonfree firmware-realtek firmware-iwlwifi firmware-atheros \
     firmware-mediatek firmware-brcm80211 firmware-libertas firmware-zd1211 usb-modeswitch usb-modeswitch-data firmware-sof-signed wireless-regdb \
@@ -124,6 +124,7 @@ in_root chown -R homenas:homenas /srv/homenas/data
 
 log "Installer"
 install -m 755 "$HERE/installer/hsef-installer" "$ROOT/usr/local/sbin/hsef-installer"
+install -m 644 "$HERE/installer/hsef_rescue.py" "$ROOT/usr/local/sbin/hsef_rescue.py"   # البند 119: وضع الإنقاذ
 UIDIR="$ROOT/usr/local/share/hsef-installer"
 mkdir -p "$UIDIR/fonts"
 cp -r "$HERE/installer/ui/." "$UIDIR/"
@@ -169,6 +170,7 @@ mksquashfs "$ROOT" "$ISO/live/filesystem.squashfs" -comp "$COMP" -b 1M -noappend
 
 CREDIT="HOME ANAB by Hussein Sefrani  -  +32 494 49 94 30  -  Hussein@sefrani.com"
 ARGS="boot=live hsef_installer quiet loglevel=3 consoleblank=0"
+RESCUE_ARGS="$ARGS hsef_rescue"     # البند 119: إقلاع للإنقاذ بلا تنصيب ولا شبكة
 cat > "$ISO/boot/grub/grub.cfg" <<EOF
 set default=0
 set timeout=8
@@ -183,6 +185,10 @@ menuentry 'Install HOME ANAB $VERSION' {
 }
 menuentry 'Install HOME ANAB (safe graphics)' {
     linux /live/vmlinuz $ARGS nomodeset
+    initrd /live/initrd.img
+}
+menuentry 'Rescue HOME ANAB (no install, nothing erased)' {
+    linux /live/vmlinuz $RESCUE_ARGS
     initrd /live/initrd.img
 }
 menuentry '-- $CREDIT' {
@@ -213,6 +219,10 @@ label safe
   menu label Install HOME ANAB (safe graphics)
   kernel /live/vmlinuz
   append initrd=/live/initrd.img $ARGS nomodeset
+label rescue
+  menu label Rescue HOME ANAB (no install, nothing erased)
+  kernel /live/vmlinuz
+  append initrd=/live/initrd.img $RESCUE_ARGS
 label credit
   menu label -- $CREDIT
   localboot 0
