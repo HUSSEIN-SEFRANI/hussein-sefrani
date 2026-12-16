@@ -519,5 +519,14 @@
     } catch (e) { /* */ }
     setTimeout(poll, 1000);
   }
-  api("/api/state").then((s) => { st = s; lang = s.lang || "ar"; render(); poll(); }).catch(() => { render(); poll(); });
+  api("/api/state").then((s) => {
+    st = s; lang = s.lang || "ar";
+    if (s.mode === "rescue" && window.hsefRescue) {   // البند 119: وضع الإنقاذ (rescue.js) بدل خطوات التنصيب
+      window.hsefRescue({ main, api, esc, lang: () => lang, setLang: (l) => { lang = l; api("/api/lang", { lang: l }); document.documentElement.lang = l; document.documentElement.dir = l === "ar" ? "rtl" : "ltr"; },
+        keep: (sel) => { keepFocus = sel; }, focusFirst, bind: () => {} });
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+      return;
+    }
+    render(); poll();
+  }).catch(() => { render(); poll(); });
 })();

@@ -17,16 +17,33 @@ import re
 import secrets
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hsef_rescue   # البند 119: وضع الإنقاذ
 
 UI = Path(os.environ.get("HSEF_INSTALLER_UI", "/usr/local/share/hsef-installer"))
 SOURCE = Path(os.environ.get("HSEF_INSTALLER_SOURCE", "/run/live/rootfs/filesystem.squashfs"))
 TARGET = Path("/target")
 FAKE = os.environ.get("HSEF_INSTALLER_FAKE") == "1"   # tests: no disk is touched
 LOG = Path("/var/log/hsef-installer.log")
+
+
+def _rescue_mode() -> bool:
+    """الإنقاذ: الفلاشة أقلعت بمعامل hsef_rescue (أو HSEF_RESCUE=1 في الاختبار). لا تنصيب ولا شبكة."""
+    if os.environ.get("HSEF_RESCUE") == "1":
+        return True
+    try:
+        return "hsef_rescue" in Path("/proc/cmdline").read_text().split()
+    except OSError:
+        return False
+
+
+RESCUE = _rescue_mode()
 VERSION = "?"
 try:
     VERSION = re.search(r'__version__ = "(.+?)"', (SOURCE / "opt/homenas/app/homenas/__init__.py").read_text()).group(1)
@@ -41,7 +58,7 @@ STEPS = ["welcome", "network", "disk", "prepare", "copy", "configure", "boot"]
 WEIGHTS = {"prepare": (0, 5), "copy": (5, 75), "configure": (75, 93), "boot": (93, 100)}
 
 state = {"stage": "welcome", "step": 0, "percent": 0, "detail": "", "error": None, "hint": None,
-         "lang": "ar", "version": VERSION, "started": None, "eta_min": None}
+         "lang": "ar", "version": VERSION, "mode": "rescue" if RESCUE else "install", "started": None, "eta_min": None}
 lock = threading.Lock()
 
 
@@ -580,8 +597,21 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def local_only(self) -> bool:
+        """واجهة الإنقاذ محلية فقط: يُرفض أي طلب لا يخص الحلقة المحلية."""
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]")
+        peer = self.client_address[0]
+        return host in ("127.0.0.1", "localhost") and peer in ("127.0.0.1", "::1")
+
     def do_GET(self):
         path = self.path.split("?")[0]
+        if path.startswith("/api/rescue/"):
+            if not RESCUE or not self.local_only():
+                return self.send(403, {"error": "forbidden"})
+            code, data = hsef_rescue.handle("GET", path, {})
+            return self.send(code, data)
+        if RESCUE and path in ("/api/disks", "/api/net", "/api/name"):
+            return self.send(403, {"error": "rescue mode"})
         if path == "/api/state":
             with lock:
                 return self.send(200, dict(state))
@@ -605,6 +635,13 @@ class H(BaseHTTPRequestHandler):
             d = json.loads(self.rfile.read(n) or b"{}")
         except ValueError:
             d = {}
+        if self.path.startswith("/api/rescue/"):
+            if not RESCUE or not self.local_only():
+                return self.send(403, {"error": "forbidden"})
+            code, data = hsef_rescue.handle("POST", self.path, d if isinstance(d, dict) else {})
+            return self.send(code, data)
+        if RESCUE and self.path.startswith("/api/") and self.path not in ("/api/lang", "/api/reboot", "/api/poweroff"):
+            return self.send(403, {"error": "rescue mode"})   # لا تنصيب ولا شبكة في الإنقاذ
         if self.path == "/api/lang":
             set_state(lang=d.get("lang") if d.get("lang") in ("ar", "en", "fr", "tr", "nl") else "ar")
             return self.send(200, {"ok": True})
@@ -643,6 +680,8 @@ class H(BaseHTTPRequestHandler):
             wifi_forget()
             return self.send(200, {"ok": True, "net": net_info()})
         if self.path in ("/api/reboot", "/api/poweroff"):
+            if RESCUE:
+                hsef_rescue.release()
             self.send(200, {"ok": True})
             if not FAKE:
                 subprocess.Popen(["sh", "-c", f"sleep 1; systemctl {'reboot' if self.path.endswith('reboot') else 'poweroff'}"])
@@ -656,5 +695,9 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(os.environ.get("HSEF_INSTALLER_PORT", "9999"))
     log(f"HOME ANAB installer {VERSION} on 127.0.0.1:{port}")
-    threading.Thread(target=wired_up, daemon=True).start()
+    if not RESCUE:
+        threading.Thread(target=wired_up, daemon=True).start()
+    elif not FAKE:      # الإنقاذ بلا شبكة: نُنزل كل الواجهات عدا lo، ونوقف إعلان avahi
+        subprocess.run(["sh", "-c", "systemctl stop avahi-daemon.socket avahi-daemon 2>/dev/null; "
+                        "for i in $(ls /sys/class/net); do [ \"$i\" = lo ] || ip link set \"$i\" down 2>/dev/null; done; true"], capture_output=True)
     ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
