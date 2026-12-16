@@ -1,6 +1,15 @@
 // HOME ANAB (البند 115): تتمة الترجمة بالإنجليزية والفرنسية على مراحل. [English, Français] — التركية والهولندية تعرضان الإنجليزية.
 Object.assign(window.I18N_DICT = window.I18N_DICT || {}, {
 "ملغى": ["Cancelled", "Annulé"],
+"المحتوى الإسلامي": ["Islamic content", "Contenu islamique"],
+"المحتوى الإسلامي (مواقيت الصلاة والأذان والقرآن والتطبيقات الإسلامية)": ["Islamic content (prayer times, adhan, Quran and Islamic apps)", "Contenu islamique (heures de prière, adhan, Coran et applications islamiques)"],
+"نعم، مع المحتوى الإسلامي": ["Yes, with Islamic content", "Oui, avec le contenu islamique"],
+"لا، بلا محتوى إسلامي": ["No, without Islamic content", "Non, sans contenu islamique"],
+"عند الإيقاف يختفي": ["When turned off, these disappear", "Une fois désactivé, disparaissent\u00a0"],
+"مواقيت الصلاة والأذان، والتاريخ الهجري والمناسبات، وآيات وأحاديث «نص اليوم»، ومربع «القرآن الكريم»، ورمضان، وتطبيقات حفظ القرآن والتجويد والوضوء والصلاة وقصص الأنبياء، والمجلد المشترك «القرآن الصوتي»": ["prayer times and adhan, the Hijri date and occasions, the Quran verses and hadiths in “Text of the day”, the “Holy Quran” tile, Ramadan, the Quran memorisation, Tajweed, Wudu and prayer, and Prophets' stories apps, and the shared folder “Audio Quran”", "les heures de prière et l'adhan, la date hégirienne et les occasions, les versets et hadiths du « Texte du jour », la tuile « Saint Coran », le Ramadan, les applications de mémorisation du Coran, de tajwid, d'ablutions et prière et d'histoires des prophètes, et le dossier partagé « Coran audio »"],
+"لا يُحذف شيء، ويعود كله عند التشغيل": ["Nothing is deleted; everything returns when turned on", "Rien n'est supprimé\u00a0; tout revient à la réactivation"],
+"عاد المحتوى الإسلامي": ["Islamic content is back", "Le contenu islamique est de retour"],
+"أُخفي المحتوى الإسلامي": ["Islamic content is hidden", "Le contenu islamique est masqué"],
 "يمكنك تفعيله من لوحة التحكم": ["You can turn it on from the control panel", "Vous pouvez l'activer depuis le panneau de contrôle"],
 "القرص غير موصول الآن": ["The disk is not connected right now", "Le disque n'est pas branché pour le moment"],
 "الشاشة والدقة، وصوت الشاشة، وريموت التلفاز": ["Screen and resolution, screen sound, TV remote", "Écran et résolution, son de l'écran, télécommande de la TV"],

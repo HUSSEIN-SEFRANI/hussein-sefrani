@@ -28,12 +28,23 @@ export async function tvSection(sc, section) {
     video: [prepCard()],
     look: [set], prayer: [set], daily: [set],
   };
-  const bar = h(`<div class="cp-tabs tv-tabs" role="tablist" style="padding:0;margin:0 0 14px;position:static">${TV_TABS.map(([id, label]) =>
+  // البند 120: «المحتوى الإسلامي» للجهاز كله (الافتراضي تشغيل). الإيقاف يُخفي ولا يحذف شيئاً
+  const isl = d.settings.islamic !== false;
+  const islCard = h(`<div class="card" style="margin-bottom:12px"><label class="check" style="margin:0"><input type="checkbox" name="islamic"> 🕌 المحتوى الإسلامي</label>
+    <p class="muted small" style="margin:6px 0 0">عند الإيقاف يختفي: مواقيت الصلاة والأذان، والتاريخ الهجري والمناسبات، وآيات وأحاديث «نص اليوم»، ومربع «القرآن الكريم»، ورمضان،
+    وتطبيقات حفظ القرآن والتجويد والوضوء والصلاة وقصص الأنبياء، والمجلد المشترك «القرآن الصوتي». لا يُحذف شيء، ويعود كله عند التشغيل.</p></div>`);
+  const islBox = $('[name=islamic]', islCard);
+  islBox.checked = isl;
+  islBox.onchange = async () => {
+    if (await guard(() => api.post('/api/admin/tv/settings', { islamic: islBox.checked }))) { toast(islBox.checked ? 'عاد المحتوى الإسلامي' : 'أُخفي المحتوى الإسلامي', 'ok'); reload(); } else islBox.checked = isl;
+  };
+  p.appendChild(islCard);
+  const bar = h(`<div class="cp-tabs tv-tabs" role="tablist" style="padding:0;margin:0 0 14px;position:static">${TV_TABS.filter(([id]) => isl || id !== 'prayer').map(([id, label]) =>
     `<button role="tab" data-t="${id}">${label}</button>`).join('')}</div>`);
   const body = h('<div></div>');
   p.appendChild(bar); p.appendChild(body);
   const open = (id) => {
-    if (!panes[id]) id = 'screen';
+    if (!panes[id] || (!isl && id === 'prayer')) id = 'screen';
     tvTab = id;
     $$('[data-t]', bar).forEach((b) => b.classList.toggle('on', b.dataset.t === id));
     body.innerHTML = '';
@@ -620,6 +631,10 @@ function settingsCard(d, reload) {
       + (m.jumua ? ` · الجمعة <span translate="no">${esc(m.jumua)}</span>` : '') + ` <span class="muted">(حُمّل <span translate="no">${esc((m.fetched || '').replace('T', ' '))}</span>)</span>` : '<span class="muted">لم يُحمّل جدول بعد.</span>';
     if (m && m.url) f('mq_url').value = m.url;
   };
+  if (s.islamic === false) {   // البند 120: مخفية لا محذوفة (القيم تُحفظ كما هي)
+    for (const n of ['dk_hadith', 'dk_ayah', 'hc_prayer']) { const l = f(n).closest('label'); if (l) l.hidden = true; }
+    $$('option[value=prayer],option[value=islamic]', c).forEach((o) => { o.hidden = true; });
+  }
   mqStatus(d.mawaqit);
   const syncSrc = () => { $('.tv-mq', c).style.display = f('source').value === 'mawaqit' ? '' : 'none'; };
   f('source').onchange = syncSrc; syncSrc();

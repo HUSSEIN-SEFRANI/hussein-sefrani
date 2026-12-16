@@ -12,7 +12,7 @@ from pathlib import Path
 
 from flask import Blueprint, jsonify
 
-from .core import admin_required, get_setting, set_setting
+from .core import admin_required, get_setting, islamic_on, set_setting
 
 bp = Blueprint("welcome", __name__)
 
@@ -151,12 +151,19 @@ def _pick(uid: int, kind: str, pool: list, state: dict):
     return pool[order[n % len(order)]]
 
 
-def daily_kinds() -> list:
+ISLAMIC_KINDS = ("hadith", "ayah")   # البند 120: تُخفى عند إيقاف «المحتوى الإسلامي» وتبقى محفوظة
+
+
+def daily_kinds(raw: bool = False) -> list:
     try:
         k = json.loads(get_setting("tv_daily_kinds") or json.dumps(DEFAULT_KINDS))
     except ValueError:
         k = DEFAULT_KINDS
-    return [x for x in k if x in KIND_LABEL]
+    out = [x for x in k if x in KIND_LABEL]
+    if raw or islamic_on():
+        return out
+    kept = [x for x in out if x not in ISLAMIC_KINDS]
+    return kept or (["wisdom"] if out else [])
 
 
 def text_item(kind: str, item, kid: bool = False) -> dict | None:
@@ -180,7 +187,7 @@ def pool(kind: str, kid: bool = False) -> list:
 
 def saver_texts(n: int = 40) -> list:
     """نصوص عشوائية لشاشة التوقف (من الأنواع المختارة)."""
-    kinds = daily_kinds() or DEFAULT_KINDS
+    kinds = daily_kinds() or [x for x in DEFAULT_KINDS if islamic_on() or x not in ISLAMIC_KINDS]
     out = []
     for k in kinds:
         items = list(pool(k))
@@ -217,4 +224,4 @@ def api_admin_hadith_list():
     """قائمة الأحاديث لمراجعتها من لوحة التحكم."""
     return jsonify(hadith=[{k: h[k] for k in ("text", "source", "explain", "kids")} for h in hadiths()], words=len(WORDS),
                    ayat=[{k: a[k] for k in ("text", "source", "explain")} for a in ayat()],
-                   proverbs=[{"text": t, "explain": e} for t, e in PROVERBS], wisdom=WISDOM, kinds=daily_kinds())
+                   proverbs=[{"text": t, "explain": e} for t, e in PROVERBS], wisdom=WISDOM, kinds=daily_kinds(raw=True))

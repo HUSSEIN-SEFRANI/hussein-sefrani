@@ -70,6 +70,8 @@ const fmtDate = new Intl.DateTimeFormat(`${LOC}-u-nu-latn`, { weekday: "long", d
 const fmtDM = new Intl.DateTimeFormat(`${LOC}-u-nu-latn`, { day: "numeric", month: "long" });
 let fmtHijri = null;
 try { fmtHijri = new Intl.DateTimeFormat(`${AR ? "ar-SA" : LOC}-u-ca-islamic-umalqura-nu-latn`, { day: "numeric", month: "long", year: "numeric" }); } catch { /* غير مدعوم */ }
+const hijriOn = () => !!fmtHijri && !(typeof settings !== "undefined" && settings && settings.islamic === false);   // البند 120: التاريخ الهجري يختفي مع «المحتوى الإسلامي»
+const islamicOn = () => !(typeof settings !== "undefined" && settings && settings.islamic === false);
 const hhmm = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const ageText = (n) => !AR ? unitText(n, "year") : (n === 1 ? "سنة واحدة" : n === 2 ? "سنتان" : n <= 10 ? `${n} سنوات` : `${n} سنة`);
 const daysText = (n) => !AR ? unitText(n, "day") : (n === 1 ? "يوم واحد" : n === 2 ? "يومان" : n <= 10 ? `${n} أيام` : `${n} يوماً`);
@@ -77,7 +79,7 @@ const birthDM = (u) => fmtDM.format(new Date(2000, u.birth_month - 1, u.birth_da
 
 function tick() {
   const now = new Date();
-  const t = hhmm(now), d = fmtDate.format(now), hj = fmtHijri ? fmtHijri.format(now) : "";
+  const t = hhmm(now), d = fmtDate.format(now), hj = hijriOn() ? fmtHijri.format(now) : "";
   stage.querySelectorAll(".js-tm").forEach((e) => { if (e.textContent !== t) e.textContent = t; });
   stage.querySelectorAll(".js-dt").forEach((e) => { if (e.textContent !== d) e.textContent = d; });
   stage.querySelectorAll(".js-hj").forEach((e) => { if (e.textContent !== hj) e.textContent = hj; });
@@ -514,7 +516,7 @@ function textBody(t) {
 function calendarCard() {
   const now = new Date(), occ = nextOccasions(1)[0];
   return `<div class="card glass hcal"><div class="hd2"><span class="emo">📅</span><div>
-    <div class="lbl">${WEEK_AR[now.getDay()]} ${now.getDate()}</div>${fmtHijri ? `<b class="js-hj"></b>` : ""}</div></div>
+    <div class="lbl">${WEEK_AR[now.getDay()]} ${now.getDate()}</div>${hijriOn() ? `<b class="js-hj"></b>` : ""}</div></div>
     ${occ ? `<div class="occ">${occ.ic} ${occ.name}: <b>${occDays(occ.days)}</b></div>` : ""}</div>`;
 }
 function familyCard(f) {
@@ -2007,7 +2009,7 @@ const MOON = `<svg class="pr-moon" viewBox="0 0 100 120" aria-hidden="true"><pat
 function svPrayer(el) {
   const p = clockData.prayer;
   el.innerHTML = `<div class="pr-sky">${starsHtml(90, 520)}</div>${MOON}${MOSQUE}
-    <div class="pr-wrap"><div class="pr-clock js-tm"></div><div class="pr-date"><span class="js-dt"></span>${fmtHijri ? ` · <span class="js-hj"></span>` : ""}</div>
+    <div class="pr-wrap"><div class="pr-clock js-tm"></div><div class="pr-date"><span class="js-dt"></span>${hijriOn() ? ` · <span class="js-hj"></span>` : ""}</div>
       <div class="pr-next"></div>
       <div class="pr-row">${p.times.map((t) => `<div class="pr-p${t.key === "sunrise" ? " sr" : ""}" data-k="${t.key}" data-t="${t.time}" data-n="${esc(t.name)}"><b>${esc(t.name)}</b><span class="ltr">${t.time}</span></div>`).join("")}</div>
       ${p.city ? `<div class="pr-city">${esc(p.city)}</div>` : ""}</div>`;
@@ -2292,7 +2294,7 @@ function hijriDM(d) {
   return [+p.month, +p.day];
 }
 function nextOccasions(n = 3) {
-  if (!fmtHijriNum) return [];
+  if (!fmtHijriNum || !hijriOn()) return [];
   const out = [], seen = new Set(), d = new Date(); d.setHours(12, 0, 0, 0);
   for (let i = 0; i < 390 && out.length < n; i++) {
     const [m, dd] = hijriDM(d);
@@ -2319,7 +2321,7 @@ function svCalendar(el) {
     const occ = nextOccasions(3);
     el.innerHTML = `<div class="cl-wrap">
       <div class="cl-main"><div class="cl-day">${WEEK_AR[now.getDay()]}</div><div class="cl-num">${now.getDate()}</div>
-        <div class="cl-g js-dt"></div>${fmtHijri ? `<div class="cl-h">🌙 <span class="js-hj"></span></div>` : ""}<div class="cl-tm js-tm"></div></div>
+        <div class="cl-g js-dt"></div>${hijriOn() ? `<div class="cl-h">🌙 <span class="js-hj"></span></div>` : ""}<div class="cl-tm js-tm"></div></div>
       <div class="cl-side"><div class="cl-mon">${esc(mon)}</div><div class="cl-grid">${monthGrid(now)}</div>
         ${occ.length ? `<div class="cl-occ">${occ.map((o) => `<div><span>${o.ic}</span><b>${o.name}</b><i>${occDays(o.days)}</i></div>`).join("")}</div>` : ""}</div></div>`;
     tick();
@@ -2478,7 +2480,7 @@ function moonPhase(d = new Date()) {
 }
 function svMoon(el) {
   const ph = moonPhase(), name = MOON_NAMES[Math.round(ph * 8) % 8];
-  el.innerHTML = `<div class="mn-sky">${starsHtml(160)}</div><div class="mn-info"><b>${name}</b>${fmtHijri ? `<span class="js-hj"></span>` : ""}</div>${HILLS}${SCLOCK}`;
+  el.innerHTML = `<div class="mn-sky">${starsHtml(160)}</div><div class="mn-info"><b>${name}</b>${hijriOn() ? `<span class="js-hj"></span>` : ""}</div>${HILLS}${SCLOCK}`;
   const { ctx } = svCanvas(el, "mn-fx");
   const R = 120, cx = 640, cy = 300;
   const drawMoon = (glow) => {
@@ -2500,7 +2502,7 @@ function svMoon(el) {
 
 // ساعة كبيرة بلون يتغير ببطء وتتحرك قليلاً (حتى لا تحترق الشاشة)
 function svClock(el) {
-  el.innerHTML = `<div class="ck-wrap"><div class="ck-tm"><span class="js-tm"></span><i class="ck-s"></i></div><div class="ck-dt"><span class="js-dt"></span>${fmtHijri ? ` · <span class="js-hj"></span>` : ""}</div></div>`;
+  el.innerHTML = `<div class="ck-wrap"><div class="ck-tm"><span class="js-tm"></span><i class="ck-s"></i></div><div class="ck-dt"><span class="js-dt"></span>${hijriOn() ? ` · <span class="js-hj"></span>` : ""}</div></div>`;
   const w = el.querySelector(".ck-wrap"), s = el.querySelector(".ck-s");
   let hue = rnd(0, 360);
   const id = setInterval(() => {
@@ -2835,7 +2837,7 @@ function settingsScreen() {
       <div class="tx"><b>${t}</b><span>${s}</span></div></button>`;
   const el = h(`<div class="bg-dark"><div class="bhead"><button class="back f js-back">${A.CHEVRON}<span>الرئيسية</span></button>
     <div class="ti" style="background:linear-gradient(135deg,#64748b,#1e293b)">${GEAR}</div><h1>الإعدادات</h1></div>
-    <div class="set-groups">${SET_GROUPS.map(([g, items]) => `<div class="set-group" style="--n:${items.length}"><h2 class="set-gh">${g}</h2><div class="set-grid">${items.map(card).join("")}</div></div>`).join("")}</div>
+    <div class="set-groups">${SET_GROUPS.map(([g, items]) => [g, items.filter(([k]) => k !== "prayer" || islamicOn())]).map(([g, items]) => `<div class="set-group" style="--n:${items.length}"><h2 class="set-gh">${g}</h2><div class="set-grid">${items.map(card).join("")}</div></div>`).join("")}</div>
     ${hints([["موافق", "فتح"], ["رجوع", "الرئيسية"]])}</div>`);
   el.querySelector(".js-back").addEventListener("click", pop);
   el.querySelectorAll(".set-card").forEach((b) => b.addEventListener("click", () => ({ wifi: wifiScreen, bt: btScreen, pad: padScreen, audio: soundSetScreen, saver: saverSetScreen, screen: screenSetScreen,
@@ -2981,7 +2983,7 @@ const HOME_CARD_LIST = [["prayer", "🕌", "مواقيت الصلاة"], ["text"
 function homeSetScreen() {
   const cards = () => settings.home_cards || ["prayer", "text", "word"];
   optScreen("الصفحة الرئيسية", "home", [
-    ...HOME_CARD_LIST.map(([k, ic, n]) => ({ icon: ic, label: n, values: ONOFF, get: () => cards().includes(k),
+    ...HOME_CARD_LIST.filter(([k]) => k !== "prayer" || islamicOn()).map(([k, ic, n]) => ({ icon: ic, label: n, values: ONOFF, get: () => cards().includes(k),
       patch: (v) => ({ home_cards: HOME_CARD_LIST.map(([x]) => x).filter((x) => (x === k ? v : cards().includes(x))) }) })),
     { icon: "🌤️", label: "الطقس تحت الساعة", hint: "يتصل بالإنترنت كل نصف ساعة", values: ONOFF, get: () => !!settings.weather, patch: (v) => ({ weather: v }) },
   ], "البطاقات تظهر في الشاشة الرئيسية للبالغين، وتتغير خلال دقيقة.");
@@ -2995,8 +2997,8 @@ const TV_LANG_OPTS = [["", "تلقائي"], ...TV_LANG_NAMES];
 const withCustom = (list, v) => (v === "custom" ? [...list, ["custom", "🖼️ صورة من اختياري"]] : list);
 function lookSetScreen() {
   optScreen("المظهر", "look", [
-    { icon: "🖼️", label: "خلفية شاشة البالغين", values: () => withCustom(WALLS, settings.wallpaper), get: () => settings.wallpaper || "animated", patch: (v) => ({ wallpaper: v }) },
-    { icon: "🌳", label: "خلفية شاشة الأطفال", values: () => withCustom(KID_WALLS, settings.kids_wallpaper), get: () => settings.kids_wallpaper || "garden", patch: (v) => ({ kids_wallpaper: v }) },
+    { icon: "🖼️", label: "خلفية شاشة البالغين", values: () => withCustom(WALLS.filter(([k]) => k !== "islamic" || islamicOn()), settings.wallpaper), get: () => settings.wallpaper || "animated", patch: (v) => ({ wallpaper: v }) },
+    { icon: "🌳", label: "خلفية شاشة الأطفال", values: () => withCustom(KID_WALLS.filter(([k]) => k !== "islamic" || islamicOn()), settings.kids_wallpaper), get: () => settings.kids_wallpaper || "garden", patch: (v) => ({ kids_wallpaper: v }) },
     { icon: "🌐", label: "لغتي على التلفاز", hint: "لك وحدك؛ «تلقائي» تتبع لغة التلفاز", value: () => (TV_LANG_OPTS.find(([k]) => k === (settings.lang_user || "")) || TV_LANG_OPTS[0])[1],
       pick: () => pickScreen("لغتي على التلفاز", "look", TV_LANG_OPTS, settings.lang_user || "", async (v) => {
         const r = await api("/api/tv/lang", { json: { lang: v } });
@@ -3071,7 +3073,7 @@ function saverSetScreen() {
   const el = subScreen("شاشة التوقف", "saver"), body = el.querySelector(".set-body");
   const draw = () => {
     const cur = settings.saver_kind || "prayer";
-    body.innerHTML = `<div class="sv-split"><div class="sv-list">${SAVERS.map(([k, n, ic]) => `<button class="sv-row f${k === cur ? " on" : ""}" data-k="${k}"><span class="emo">${ic}</span><b>${n}</b>${k === cur ? "<i>✓</i>" : ""}</button>`).join("")}</div>
+    body.innerHTML = `<div class="sv-split"><div class="sv-list">${SAVERS.filter(([k]) => k !== "prayer" || islamicOn()).map(([k, n, ic]) => `<button class="sv-row f${k === cur ? " on" : ""}" data-k="${k}"><span class="emo">${ic}</span><b>${n}</b>${k === cur ? "<i>✓</i>" : ""}</button>`).join("")}</div>
       <div class="sv-side"><div class="sv-big"><span class="emo"></span></div><div class="sv-name"></div>
         <div class="opt-list sv-opt"></div><p class="set-msg">اضغط موافق على أي شاشة لاختيارها وتجربتها بكامل الشاشة، وأي زر للرجوع.</p></div></div>`;
     optList(body.querySelector(".sv-opt"), [SAVER_MIN_ROW]);   // البند 72
