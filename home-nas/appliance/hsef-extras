@@ -1381,10 +1381,11 @@ def skew_text(skew) -> str:
 
 
 def https_line(name: str, r: dict) -> str:
-    if r.get("ok") or r.get("status"):
-        return (f"{name} HTTPS: الحالة {r['status']}، TLS {'نجح' if r['tls'] else 'فشل'}، وصل {r['bytes']} بايت، "
-                f"التوقيع {r.get('sig') or '-'} ({r['ms']} ms)")
-    return f"{name} HTTPS: فشل [{r['kind']}] TLS {'نجح' if r['tls'] else 'فشل'}: {r.get('error', '')}"
+    tls = "نجح" if r.get("tls") else "فشل"
+    if r.get("status"):
+        return (f"{name} HTTPS: الحالة {r['status']}، TLS {tls}، وصل {r.get('bytes', 0)} بايت، "
+                f"التوقيع {r.get('sig') or '-'} ({r.get('ms', 0)} ms)")
+    return f"{name} HTTPS: فشل [{r.get('kind')}] TLS {tls}: {r.get('error', '')}"
 
 
 def update_net_probe() -> str:
