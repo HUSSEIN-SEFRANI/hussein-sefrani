@@ -1,0 +1,95 @@
+#sky { --sky: linear-gradient(180deg, #fde68a 0%, #fef3c7 62%, #86efac 62%, #22c55e 100%); }
+#app { padding: 3vh 4vw 2.5vh; }
+.ttl { display: flex; align-items: center; gap: 1.5vw; font-size: 6vh; color: #fff; -webkit-text-stroke: .35vh #c2410c; paint-order: stroke fill; }
+.ttl .emo { -webkit-text-stroke: 0; font-size: 5vh; }
+.ttl2 { font-size: 5vh; display: flex; align-items: center; gap: 1vw; background: #fff; border-radius: 4vh; padding: .5vh 2.5vw; }
+.sub2 { font-size: 2.8vh; font-weight: 700; color: #475569; text-align: center; }
+
+/* الخريطة */
+.secs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.2vh 2vw; width: 100%; margin-top: 2vh; }
+.sec { border: 0; border-radius: 4vh; background: #fff; color: #1e293b; height: 22vh; display: grid; grid-template-columns: auto 1fr; grid-template-rows: 1fr auto; align-items: center; column-gap: 1.4vw;
+  padding: 1.2vh 1.6vw; box-shadow: 0 1vh 2vh rgba(120,53,15,.22); border-bottom: 1vh solid var(--c); text-align: start; position: relative; }
+.sec .ic { grid-row: 1 / 3; font-size: 9vh; }
+.sec b { position: absolute; top: 1vh; inset-inline-end: 1.2vw; background: var(--c); color: #fff; width: 4.4vh; height: 4.4vh; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.6vh; }
+.sec .nm { font-size: 3.2vh; font-weight: 800; line-height: 1.25; align-self: end; }
+.sec .st { font-size: 2.4vh; align-self: start; color: #64748b; }
+.sec.done { background: #f0fdf4; }
+
+/* قائمة القسم */
+.menu { display: flex; flex-wrap: wrap; gap: 3vh 2.5vw; justify-content: center; align-content: center; flex: 1; width: 90vw; }
+.btn.big { font-size: 4.6vh; min-width: 26vw; min-height: 19vh; border-radius: 4vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6vh; }
+.btn.big small { font-size: 2.6vh; font-weight: 700; color: #64748b; }
+.btn.big.go small { color: #dcfce7; }
+.btn.big .emo { font-size: 7vh; }
+
+/* السؤال */
+.prompt.qcol { flex-direction: column; gap: 1.2vh; min-height: 0; padding: 1.6vh 3vw; flex-shrink: 0; margin-top: .6vh; }
+.qcol .q { font-size: 4.2vh; font-weight: 800; color: #1e3a8a; text-align: center; line-height: 1.55; max-width: 80vw; }
+.qcol .q.eq { font-size: 8vh; line-height: 1.1; white-space: nowrap; }
+.qcol .q.learn { font-size: 4.6vh; max-width: 74vw; color: #7c2d12; }
+.q strong { color: #be185d; }
+.vis { display: flex; justify-content: center; align-items: center; gap: 3vw; }
+.screen .opts { margin-top: 2vh; }
+.screen .opt { min-width: 20vh; height: 20vh; font-size: 12vh; }
+.screen .opts.txt .opt { font-size: 4.6vh; height: 12vh; min-width: 24vw; }
+.screen .opts.wide { width: 70vw; }
+.screen .opts.wide { gap: 1.2vh; margin-top: 1.2vh; }
+.screen .opts.wide .opt { font-size: 8vh; height: 12.5vh; min-height: 0; padding: 0 2vw; }
+.hint { background: #fef9c3; border-radius: 2.5vh; padding: 1vh 2.5vw; font-size: 3.2vh; font-weight: 700; color: #713f12; line-height: 1.7; text-align: center; margin-top: 1.2vh; max-width: 86vw; }
+.hint .emo { font-size: 3.4vh; }
+.hint .fr { font-size: 1.15em; }
+.dots i.no { background: #fca5a5; }
+.cheer { min-height: 6vh; margin-top: .8vh; font-size: 5vh; }
+.nav { margin-top: 1.2vh; }
+
+/* الكسر المكتوب */
+.fr { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1; margin: 0 .14em; font-weight: 800; }
+.fr b { font-weight: 800; padding: 0 .1em; }
+.fr i { display: block; width: 100%; min-width: 1.05em; height: .09em; background: currentColor; border-radius: .1em; margin: .07em 0; }
+.q .fr { font-size: 1.3em; }
+.q.eq .fr { font-size: 1em; }
+.fr b.q { color: #f59e0b; }
+.opt .fr { font-size: .68em; }
+.opt .wn { font-size: 1em; }
+.opts.txt .opt .wn, .opts.txt .opt { line-height: 1.2; }
+.seq { display: inline-flex; align-items: center; gap: .15em; }
+.seq .fr { font-size: .5em; }
+.seq em { font-style: normal; color: #be185d; font-size: .6em; }
+.cmprow { display: flex; align-items: center; gap: 3vw; font-size: 7vh; color: #1e3a8a; }
+.slot { display: inline-flex; width: 9vh; height: 9vh; border-radius: 2vh; background: #fef3c7; border: .6vh dashed #f59e0b; align-items: center; justify-content: center; color: #f59e0b; font-weight: 800; }
+.slot.got { background: #dcfce7; border: .6vh solid #16a34a; color: #16a34a; }
+
+/* الأشكال */
+.shape { height: 30vh; max-width: 40vw; touch-action: none; }
+.shape.choc { height: 20vh; width: 52vh; }
+.shape.cup { height: 32vh; }
+.shape .piece { stroke: #fff; stroke-width: 3; stroke-linejoin: round; transition: fill .15s; cursor: pointer; }
+.shape.cup .piece { stroke: #0c4a6e; stroke-width: 2; }
+.shape.choc .piece { stroke: #5b2d12; stroke-width: 3; }
+.shape .piece.sel { stroke: #1d4ed8; stroke-width: 7; }
+.cnt { font-size: 3.2vh; font-weight: 800; color: #475569; }
+.cnt.good { color: #16a34a; }
+.bars { flex-direction: column; gap: 1.2vh; }
+.bars .brow { display: flex; align-items: center; gap: 2vw; font-size: 4.6vh; color: #1e3a8a; }
+.bars .brow.ghost { visibility: hidden; }
+.reveal .bars .brow.ghost { visibility: visible; }
+.bars .op { font-size: 6vh; font-weight: 800; color: #be185d; line-height: .8; }
+.bar { display: grid; grid-template-columns: repeat(var(--d), 1fr); width: 38vw; height: 6vh; border: .5vh solid #1e3a8a; border-radius: 1.4vh; overflow: hidden; background: #fff; }
+.bar i { border-inline-start: .35vh solid #1e3a8a; }
+.bar i:first-child { border: 0; }
+.bar i.on { background: #fb923c; }
+.lbl { min-width: 9vh; text-align: center; }
+.dots9 { display: flex; gap: 1.4vw; flex-wrap: wrap; justify-content: center; max-width: 70vw; }
+.dots9 span { display: flex; flex-wrap: wrap; gap: .5vh; width: 11vh; justify-content: center; padding: 1vh; border-radius: 2vh; background: #e2e8f0; }
+.dots9 span.on { background: #fed7aa; outline: .5vh solid #f97316; }
+.dots9 i { width: 2.6vh; height: 2.6vh; border-radius: 50%; background: #64748b; }
+.dots9 span.on i { background: #ea580c; }
+
+/* شاشة فيها رسم: خيارات أصغر حتى يتّسع كل شيء */
+.screen.dense .opt { min-width: 16vh; height: 16vh; font-size: 9.5vh; }
+.screen.dense .opts.txt .opt { height: 11vh; font-size: 4.2vh; }
+.screen.dense .opts { margin-top: 1.2vh; }
+.dense .bar { height: 4.6vh; width: 34vw; }
+.dense .bars .brow { font-size: 3.6vh; }
+.dense .shape { height: 26vh; }
+.shape { overflow: visible; }
