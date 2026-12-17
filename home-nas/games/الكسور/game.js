@@ -29,26 +29,27 @@
 
   const COLORS = { pizza: ["#ef4444", "#fde68a"], choc: ["#7c3f1d", "#f3e3cc"], cup: ["#38bdf8", "#e0f2fe"] };
   // قطع الشكل: pizza (قطاعات) · choc (مربعات شوكولاتة) · cup (طبقات كوب). attr(i) يعطي سمات القطعة (للتلوين التفاعلي)
-  function shapeSvg(shape, d, on, attr = () => "") {
-    const [c1, c0] = COLORS[shape], cls = (i) => `piece${on(i) ? " on" : ""}`, fill = (i) => (on(i) ? c1 : c0);
+  function shapeSvg(shape, d, on, attr) {
+    const [c1, c0] = COLORS[shape], cls = (i) => `piece${attr ? " f" : ""}${on(i) ? " on" : ""}`, A = attr || (() => ""), fill = (i) => (on(i) ? c1 : c0);
     let body = "", vb = "0 0 200 200";
     if (shape === "pizza") {
+      vb = "-6 -6 212 212";
       const P = (a) => [100 + 92 * Math.cos(a), 100 + 92 * Math.sin(a)];
       for (let i = 0; i < d; i++) {
         const a0 = -Math.PI / 2 + (2 * Math.PI * i) / d, a1 = -Math.PI / 2 + (2 * Math.PI * (i + 1)) / d, [x0, y0] = P(a0), [x1, y1] = P(a1), m = (a0 + a1) / 2;
-        body += `<path class="${cls(i)}" ${attr(i)} d="M100 100 L${x0.toFixed(1)} ${y0.toFixed(1)} A92 92 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z" fill="${fill(i)}"/>`;
+        body += `<path class="${cls(i)}" ${A(i)} d="M100 100 L${x0.toFixed(1)} ${y0.toFixed(1)} A92 92 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z" fill="${fill(i)}"/>`;
         if (on(i)) body += `<circle class="dec" cx="${(100 + 55 * Math.cos(m)).toFixed(1)}" cy="${(100 + 55 * Math.sin(m)).toFixed(1)}" r="9" fill="#fff" opacity=".85"/>`;
       }
     } else if (shape === "choc") {
       vb = "0 0 400 130";
       const w = 380 / d;
-      for (let i = 0; i < d; i++) body += `<rect class="${cls(i)}" ${attr(i)} x="${10 + i * w}" y="15" width="${w}" height="100" rx="10" fill="${fill(i)}"/>`;
+      for (let i = 0; i < d; i++) body += `<rect class="${cls(i)}" ${A(i)} x="${10 + i * w}" y="15" width="${w}" height="100" rx="10" fill="${fill(i)}"/>`;
     } else {
       vb = "0 0 200 260";
       const X = (y) => [20 + ((y - 20) / 220) * 20, 180 - ((y - 20) / 220) * 20], h = 220 / d;
       for (let i = 0; i < d; i++) {
         const y2 = 240 - i * h, y1 = y2 - h, [l1, r1] = X(y1), [l2, r2] = X(y2);
-        body += `<polygon class="${cls(i)}" ${attr(i)} points="${l1},${y1} ${r1},${y1} ${r2},${y2} ${l2},${y2}" fill="${fill(i)}"/>`;
+        body += `<polygon class="${cls(i)}" ${A(i)} points="${l1},${y1} ${r1},${y1} ${r2},${y2} ${l2},${y2}" fill="${fill(i)}"/>`;
       }
     }
     return `<svg class="shape ${shape}" viewBox="${vb}" dir="ltr">${body}</svg>`;
@@ -172,7 +173,7 @@
 
       if (Q.fmt === "shade") {
         const on = Array(Q.d).fill(false);
-        let lastPaint = 0, paintTo = null;
+        let lastPaint = -1e9, paintTo = null;
         const count = () => on.filter(Boolean).length;
         const refresh = () => {
           K.app.querySelectorAll(".piece").forEach((el, i) => el.classList.toggle("on", on[i]));
@@ -219,6 +220,7 @@
       K.paint(`${head}<div class="prompt qcol"><div class="q${big}">${txt(Q.text)}</div>${cmp}${visHtml(Q.vis)}</div>
         <div class="opts ${optsCls(Q)}">${Q.opts.map((o, j) => `<button class="opt f" ${K.act("o" + j, (el) => choose(j, el))}>${optHtml(o)}</button>`).join("")}</div>
         <div class="hint" hidden></div><div class="cheer"></div>${K.HELP}`, "o0");
+      if (Q.vis || Q.cmpA) K.app.querySelector(".screen").classList.add("dense");
     }
 
     function finish() {

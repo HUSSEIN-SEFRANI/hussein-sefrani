@@ -80,10 +80,10 @@
   // ---------------------------------------------------------------- 2) قراءة الكسر وكتابته
   function wordOpts(c, n, d, pairs, count, asFrac) {
     const same = (p) => p.n * d === n * p.d;
-    const seen = new Set(), list = [];
+    const seen = new Set([red(n, d)]), list = [];
     for (const p of c.shuf(pairs)) {
       if (!(p.n >= 1 && p.n < p.d && p.d >= 2 && p.d <= 10) || same(p)) continue;
-      const k = p.n + "/" + p.d; if (seen.has(k)) continue; seen.add(k); list.push(p);
+      const k = red(p.n, p.d); if (seen.has(k)) continue; seen.add(k); list.push(p);
     }
     if (list.length < count - 1) return null;
     const correct = asFrac ? F(n, d) : S(fracWord(n, d)), rest = list.slice(0, count - 1).map((p) => (asFrac ? F(p.n, p.d) : S(fracWord(p.n, p.d))));
@@ -99,7 +99,7 @@
   const writeFr = (c, L) => {
     const dm = L === 1 ? 6 : 10, d = c.ri(2, dm), n = c.ri(1, d - 1), o = wordOpts(c, n, d, near(n, d), L === 1 ? 3 : 4, true);
     if (!o) return null;
-    return { kind: "write", fmt: "choice", ...o, text: `اختر الكسر المكتوب بالكلمات: «${fracWord(n, d)}»`, hint: `«${fracWord(n, d)}» ← البسط ${n} والمقام ${d}.`, params: { n, d } };
+    return { kind: "write", fmt: "choice", ...o, simplest: false, text: `اختر الكسر المكتوب بالكلمات: «${fracWord(n, d)}»`, hint: `«${fracWord(n, d)}» ← البسط ${n} والمقام ${d}.`, params: { n, d } };
   };
   const partsQ = (c, L) => {
     const d = c.ri(3, L === 2 ? 9 : 12), n = c.ri(1, d - 1), which = c.pick(["num", "den"]), v = which === "num" ? n : d;
@@ -153,7 +153,7 @@
     const right = (cmpN(a, b) > 0) === big ? a : b, other = right === a ? b : a, correct = F(right.n, right.d);
     const o = mix(c, correct, [F(other.n, other.d)], 2);
     if (!o) return null;
-    return { kind: "bigger", fmt: "choice", ...o, text: `أيّ الكسرين ${big ? "أكبر" : "أصغر"}؟`, vis: { type: "bars", rows: [a, b] }, hint: "انظر إلى الأشرطة: الأطول ملوّناً هو الأكبر.", params: { a, b, big } };
+    return { kind: "bigger", fmt: "choice", ...o, simplest: false, text: `أيّ الكسرين ${big ? "أكبر" : "أصغر"}؟`, vis: { type: "bars", rows: [a, b] }, hint: "انظر إلى الأشرطة: الأطول ملوّناً هو الأكبر.", params: { a, b, big } };
   };
   const order3 = (c) => {
     const sameDen = c.rng() < 0.5, fr = [];

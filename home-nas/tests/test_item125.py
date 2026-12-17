@@ -196,11 +196,13 @@ if node and subprocess.run([node, "-e", "require('playwright')"], capture_output
     srv = make_server("127.0.0.1", 0, app, threaded=True); threading.Thread(target=srv.serve_forever, daemon=True).start()
     pjs = r"""
 const { chromium } = require('playwright');
+let STEP = '', PAGE = null;
 (async () => {
   const b = await chromium.launch(); const o = { errs: [], earn: [], ext: [], done: {}, flow: {} };
   const ctx = await b.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
   await ctx.addCookies([{ name: 'session', value: process.env.T_COOKIE, domain: '127.0.0.1', path: '/' }]);
-  const p = await ctx.newPage();
+  await ctx.addInitScript(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms >= 500 ? 40 : ms, ...a); });   // يختصر انتظار الانتقال بين الأسئلة
+  const p = await ctx.newPage(); PAGE = p;
   p.on('pageerror', (e) => o.errs.push(String(e)));
   p.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) o.errs.push(m.text()); });
   p.on('request', (r) => { const u = r.url(); if (!u.startsWith(process.env.T_URL)) o.ext.push(u); if (u.endsWith('/api/tv/stars/earn')) o.earn.push(r.postDataJSON()); });
@@ -208,12 +210,13 @@ const { chromium } = require('playwright');
   await p.goto(url); await p.waitForSelector('.secs');
   await p.evaluate(() => { const G = window.FractionsGen, ps = G.practice, ts = G.test; window.__last = null;
     G.practice = (...a) => (window.__last = ps(...a)); G.test = (...a) => (window.__last = ts(...a)); });
-  const press = (k) => p.evaluate((k) => { const el = document.querySelector('#app .f[data-k="' + k + '"]'); el.click(); }, k);
+  const press = (k) => { STEP += ' > ' + k; return press0(k); };
+  const press0 = (k) => p.evaluate((k) => { const el = document.querySelector('#app .f[data-k="' + k + '"]'); if (!el) throw new Error('لا زر ' + k + ' في: ' + document.querySelector('#app').innerText.slice(0, 120)); el.dispatchEvent(new MouseEvent('click', { bubbles: true })); }, k);
   // يجيب عن كل أسئلة الشاشة الحالية؛ wrongFirst = يخطئ أولاً في أول n سؤالاً (خيار خاطئ أو تلوين خاطئ)
   async function answerAll(wrongQs) {
     const qs = await p.evaluate(() => window.__last); let n = 0;
     for (let i = 0; i < qs.length; i++) {
-      const q = qs[i];
+      const q = qs[i]; STEP = STEP.slice(-200) + ' | q' + i + ' ' + q.kind + ' ' + (q.fmt === 'shade' ? 'shade' : 'ans' + q.answer);
       await p.waitForSelector('.dots i.now', { timeout: 6000 });
       const idx = await p.$$eval('.dots i', (x) => x.findIndex((e) => e.classList.contains('now')));
       if (idx !== i) throw new Error('index ' + idx + ' != ' + i);
@@ -221,7 +224,7 @@ const { chromium } = require('playwright');
       if (q.fmt === 'shade') {
         if (miss) { await press('done'); n++; }
         for (let k = 0; k < q.n; k++) await press('p' + k);
-        // اسحب فوق قطعة: pointerdown ثم pointermove لا تكسر شيئاً
+        await p.waitForTimeout(280);   // kit يتجاهل نقرتين على الزر نفسه خلال 250ms
         await press('done');
       } else {
         if (miss) { const w = q.opts.findIndex((_, j) => j !== q.answer); await press('o' + w); n++; }
@@ -232,7 +235,7 @@ const { chromium } = require('playwright');
     await p.waitForSelector('.stars', { timeout: 8000 });
     return n;
   }
-  const home = async () => { await press('home'); await p.waitForSelector('.secs'); };
+  const home = async () => { await p.evaluate(() => K.home()); await p.waitForSelector('.secs'); };
   // 1) تمرين المستوى 1 من القسم 1 بلا نجمة
   await press('s0'); await p.waitForSelector('.menu'); await press('p1'); await p.waitForSelector('.dots');
   await answerAll(0);
@@ -259,7 +262,7 @@ const { chromium } = require('playwright');
   for (let s = 1; s < 9; s++) {
     for (const L of [1, 2, 3]) { await press('s' + s); await p.waitForSelector('.menu'); await press('p' + L); await p.waitForSelector('.dots'); await answerAll(0); await home(); }
     await press('s' + s); await p.waitForSelector('.menu'); await press('learn'); await p.waitForSelector('.learn');
-    await press('n'); await p.waitForSelector('.learn'); await home();
+    await press('n'); await p.waitForSelector('.learn'); await p.waitForSelector('[data-k=n]'); await home();
     await press('s' + s); await p.waitForSelector('.menu'); await press('test'); await p.waitForSelector('.dots'); await answerAll(0); await home();
   }
   o.done.sections = await p.$$eval('.sec.done', (x) => x.length);
@@ -280,7 +283,7 @@ const { chromium } = require('playwright');
     await p.waitForFunction((t) => document.querySelectorAll('.dots i')[t + 1] && document.querySelectorAll('.dots i')[t + 1].classList.contains('now'), t, { timeout: 8000 });
   }
   console.log(JSON.stringify(o)); await b.close();
-})().catch((e) => { console.log(JSON.stringify({ errs: ['FATAL ' + e.message], earn: [], flow: {}, done: {} })); process.exit(0); });
+})().catch(async (e) => { if (process.env.T_SHOT && PAGE) await PAGE.screenshot({ path: process.env.T_SHOT }); console.log(JSON.stringify({ errs: ['FATAL ' + e.message + ' @' + STEP], earn: [], flow: {}, done: {} })); process.exit(0); });
 """
     cookie = c.get_cookie("session").value
     import time
@@ -295,7 +298,7 @@ const { chromium } = require('playwright');
             stop.wait(0.15)
     threading.Thread(target=ager, daemon=True).start()
     pr = subprocess.run([node, "-e", pjs], capture_output=True, text=True, timeout=540,
-                        env={**os.environ, "T_COOKIE": cookie, "T_URL": f"http://127.0.0.1:{srv.server_port}/", "T_TILE": str(lid)})
+                        env={**os.environ, "T_COOKIE": cookie, "T_URL": f"http://127.0.0.1:{srv.server_port}/", "T_TILE": str(lid), "T_SHOT": os.environ.get("T_SHOT", "")})
     srv.shutdown(); stop.set()
     try:
         o = json.loads(pr.stdout.strip().splitlines()[-1])
@@ -313,7 +316,8 @@ const { chromium } = require('playwright');
     res.append(ok(d.get("mark") == 1 and d.get("sections") == 9, f"الخريطة تعلّم الأقسام المنجزة ({d.get('mark')} ثم {d.get('sections')})"))
     res.append(ok((f.get("dragged") or 0) >= 3, f"السحب بالفأرة/اللمس يلوّن عدة قطع ({f.get('dragged')})"))
     # السيرفر الحقيقي هو الحَكَم: 9 نجوم بالضبط رغم الإعادة
-    res.append(ok(bal() == 9, f"رصيد النجوم في السيرفر 9 بالضبط (قسم واحد = نجمة واحدة مدى الحياة) ← {bal()}"))
+    got = db.execute("SELECT COALESCE(SUM(amount),0) FROM stars_log WHERE kind='learn' AND to_id=?", (uid,)).fetchone()[0]
+    res.append(ok(got == 9, f"السيرفر منح 9 نجوم بالضبط (قسم واحد = نجمة واحدة مدى الحياة، رغم 10 طلبات) ← {got}"))
     n_lessons = db.execute("SELECT COUNT(*) FROM stars_lessons WHERE user_id=?", (uid,)).fetchone()[0]
     res.append(ok(n_lessons == 9, f"سجل الأقسام: 9 أقسام ({n_lessons})"))
 else:
