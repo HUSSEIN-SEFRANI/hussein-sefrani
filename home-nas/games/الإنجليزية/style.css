@@ -1,0 +1,66 @@
+#sky { --sky: linear-gradient(180deg, #93c5fd 0%, #dbeafe 70%, #fecaca 70%, #fca5a5 100%); }
+.modes.sm6 { display: grid; grid-template-columns: repeat(6, auto); gap: 1.6vh 1.1vw; margin-top: 1vh; }
+.modes.sm6 .mode { width: 14.5vw; height: 21vh; gap: .2vh; }
+.modes.sm6 .mode .big { font-size: 6vh; }
+.modes.sm6 .mode b { font-size: 2.7vh; }
+.modes.sm6 .mode small { font-size: 2vh; }
+.modes.sm6 .mode .st { font-size: 2.2vh; }
+.modes.sm4 { display: grid; grid-template-columns: repeat(4, auto); gap: 2vh 1.6vw; margin-top: 2vh; }
+.modes.sm4 .mode { width: 20vw; height: 24vh; gap: .4vh; }
+.modes.sm4 .mode .big { font-size: 8vh; }
+.modes.sm4 .mode b { font-size: 3.2vh; }
+.modes.sm4 .mode small { font-size: 2.2vh; }
+.mode .st { font-size: 2.6vh; }
+.tip { margin-top: 2vh; font-size: 2.6vh; }
+.digit { font-size: 6vh; font-weight: 800; color: #be185d; }
+.dot { display: inline-block; width: 6vh; height: 6vh; border-radius: 50%; border: .4vh solid #cbd5e1; }
+.dot.big { width: 20vh; height: 20vh; border-width: .8vh; }
+.opt .dot { width: 14vh; height: 14vh; }
+.pic .digit { font-size: 20vh; }
+.opt .digit { font-size: 14vh; }
+.prompt.col, .prompt .col { display: flex; flex-direction: column; align-items: center; gap: 1vh; }
+.wbig, .wmid, .cen, .enw, .q { font-family: "Baloo", sans-serif; font-weight: 800; color: #1e3a8a; }
+.wbig { font-size: 11vh; line-height: 1.1; }
+.wmid { font-size: 6vh; text-align: center; max-width: 80vw; }
+.wmid.arbig { color: #166534; font-family: inherit; }
+.q { font-size: 6.4vh; text-align: center; max-width: 84vw; }
+.arq { font-size: 3.6vh; color: #166534; font-weight: 800; text-align: center; }
+.blank { color: #db2777; letter-spacing: .3vh; }
+.pron { font-size: 3.6vh; color: #7c3aed; font-weight: 800; padding: .2vh 2vh; border-radius: 2vh; transition: background .3s; }
+.pron.glow { animation: glow 1s ease; }
+@keyframes glow { 0% { background: #fde68a; transform: scale(1.12); } 100% { background: transparent; transform: none; } }
+.meaning { font-size: 4vh; color: #16a34a; font-weight: 800; }
+.opts.pics .opt { font-size: 13vh; }
+.opts.txt .opt { height: auto; min-height: 13vh; padding: 1vh 2vw; }
+.opts.txt .enw { font-size: 6vh; }
+.opts.txt .arw, .opts.wide .arw { font-size: 4.6vh; font-weight: 800; }
+.opts.wide .enw { font-size: 4.6vh; }
+.card { background: #fff; border-radius: 5vh; padding: 2.4vh 5vw; min-width: 46vw; max-width: 86vw; margin-top: 1.5vh; display: flex; flex-direction: column; align-items: center; gap: 1vh; box-shadow: 0 1.5vh 3vh rgba(30,58,138,.2); }
+.cpic { font-size: 18vh; line-height: 1.1; }
+.cpic .dot.big, .cpic .digit { font-size: 17vh; }
+.cen { font-size: 9vh; line-height: 1.1; text-align: center; }
+.car { font-size: 5vh; color: #166534; font-weight: 800; text-align: center; }
+.cq { font-size: 4.4vh; font-weight: 800; color: #1e40af; text-align: center; display: flex; flex-direction: column; font-family: "Baloo", sans-serif; }
+.cq small { font-size: 3vh; color: #64748b; font-family: inherit; }
+.arrow { font-size: 4vh; }
+.mcols { display: flex; gap: 8vw; margin-top: 2vh; justify-content: center; }
+.mcol { display: flex; flex-direction: column; gap: 1.6vh; }
+.m { min-width: 24vw; min-height: 10.5vh; border: 0; border-radius: 3vh; background: #fff; color: #1e3a8a; display: flex; align-items: center; justify-content: center; padding: .6vh 2vw; box-shadow: 0 .8vh 2vh rgba(30,58,138,.2); }
+.m .enw { font-size: 4.6vh; }
+.m .arw { font-size: 4vh; font-weight: 800; }
+.m.mpic .emo { font-size: 7.5vh; }
+.m.mpic .dot { width: 7.5vh; height: 7.5vh; }
+.m.mpic .digit { font-size: 7.5vh; }
+.m.pick { outline: .9vh solid #f59e0b; background: #fef3c7; }
+.m.ok { background: #86efac; opacity: .8; }
+.m.bad { background: #fecaca; animation: shake .45s; }
+.slots { display: flex; gap: 1vh; justify-content: center; flex-wrap: wrap; margin-top: 2vh; min-height: 11vh; }
+.slot { min-width: 8vh; height: 10vh; padding: 0 1.4vh; border-radius: 2vh; background: rgba(255,255,255,.6); border: .5vh dashed #60a5fa; display: flex; align-items: center; justify-content: center; font-family: "Baloo", sans-serif; font-size: 5.6vh; font-weight: 800; color: #1e3a8a; }
+.slot.full { background: #fff; border-style: solid; }
+.slot.good { background: #86efac; border-color: #16a34a; }
+.slot.bad { background: #fecaca; border-color: #dc2626; animation: shake .45s; }
+.tiles { display: flex; gap: 1.4vh; justify-content: center; flex-wrap: wrap; margin-top: 2vh; max-width: 90vw; }
+.tl { min-width: 9vh; height: 11vh; padding: 0 2vh; border: 0; border-radius: 2.4vh; background: #fff; color: #1e3a8a; font-family: "Baloo", sans-serif; font-size: 5.6vh; font-weight: 800; box-shadow: 0 .8vh 2vh rgba(30,58,138,.25); }
+.prompt.col .pic { font-size: 12vh; }
+.prompt.col .pic .dot.big { width: 12vh; height: 12vh; }
+.prompt.col .pic .digit { font-size: 12vh; }
