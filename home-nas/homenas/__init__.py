@@ -34,6 +34,16 @@ def device_lang() -> str:
         return "ar"
 
 
+def install_islamic() -> bool:
+    """البند 128: جواب سؤال المثبّت «المحتوى الإسلامي» (الافتراضي نعم)."""
+    import json
+    try:
+        with open(os.environ.get("HSEF_INSTALL_JSON", "/etc/homenas/install.json"), encoding="utf-8") as f:
+            return json.load(f).get("islamic", True) is not False
+    except Exception:
+        return True
+
+
 def create_app(cfg: dict, start_indexer: bool = True) -> Flask:
     app = Flask(__name__, static_folder="../static", template_folder="../templates")
     app.jinja_env.globals["copyright_year"] = COPYRIGHT_YEAR
@@ -53,6 +63,9 @@ def create_app(cfg: dict, start_indexer: bool = True) -> Flask:
     init_db(data_paths.db)
     from .core import connect as _connect
     _db = _connect(data_paths.db)
+    if not install_islamic():   # البند 128: اختيار المثبّت يضبط خيار البند 120 نفسه (مرة واحدة؛ لا يغلب اختيار المدير لاحقاً)
+        _db.execute("INSERT OR IGNORE INTO settings(key,value) VALUES ('islamic_content','0')")
+        _db.commit()
     faces_migrate(_db)
     from . import tv as _tv
     _tv.migrate(_db)
