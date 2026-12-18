@@ -4,6 +4,34 @@
 (() => {
   "use strict";
   const save = K.store("en", { best: {} });
+  // البند 129: واجهة التطبيق وتعليماته بلغة الشخص؛ كلمات اللغة المتعلَّمة ومعانيها العربية ونطقها تبقى كما هي
+  K.strings({
+    en: {
+      "بطاقات التعلّم": "Learning cards", "اختر الصورة": "Pick the picture", "ما اسمها؟": "What is it?", "ما معناها؟": "What does it mean?",
+      "كيف نقولها؟": "How do we say it?", "وصّل": "Match", "رتّب الحروف": "Put the letters in order", "رتّب الجملة": "Put the words in order",
+      "أكمل الفراغ": "Fill the gap", "اختر الردّ": "Pick the reply", "اختبار القسم": "Section test",
+      "نتعلّم الإنجليزية خطوة خطوة": "Learning English step by step",
+      "عنصراً": "items", "عناصر": "items",
+      "ابدأ ببطاقات التعلّم، ثم جرّب التمارين، وفي النهاية «اختبار القسم» يعطيك نجمة ⭐": "Start with the learning cards, then try the exercises. The «Section test» at the end earns you a star ⭐",
+      "→ السابق": "← Previous", "اسمع": "Listen", "تم ✓": "Done ✓", "التالي ←": "Next →",
+      "وصّل كل كلمة بما يناسبها": "Match each word with its pair", "↩ تراجع": "↩ Undo",
+      "اقتربت! أعد الاختبار لتأخذ نجمة القسم 💪": "Almost! Retake the test to earn the section star 💪",
+      "GOOD2": ["Well done! 👏", "Great! 🌟", "Excellent! 🎉", "Correct! ✅"],
+    },
+    fr: {
+      "بطاقات التعلّم": "Cartes d'apprentissage", "اختر الصورة": "Choisis l'image", "ما اسمها؟": "Comment ça s'appelle ?", "ما معناها؟": "Que veut dire ce mot ?",
+      "كيف نقولها؟": "Comment le dit-on ?", "وصّل": "Relie", "رتّب الحروف": "Remets les lettres dans l'ordre", "رتّب الجملة": "Remets les mots dans l'ordre",
+      "أكمل الفراغ": "Complète la phrase", "اختر الردّ": "Choisis la réponse", "اختبار القسم": "Test de la section",
+      "نتعلّم الإنجليزية خطوة خطوة": "Apprendre l'anglais pas à pas",
+      "عنصراً": "éléments", "عناصر": "éléments",
+      "ابدأ ببطاقات التعلّم، ثم جرّب التمارين، وفي النهاية «اختبار القسم» يعطيك نجمة ⭐": "Commence par les cartes, puis essaie les exercices. Le « Test de la section » à la fin te donne une étoile ⭐",
+      "→ السابق": "← Précédent", "اسمع": "Écouter", "تم ✓": "Terminé ✓", "التالي ←": "Suivant →",
+      "وصّل كل كلمة بما يناسبها": "Relie chaque mot à son pendant", "↩ تراجع": "↩ Annuler",
+      "اقتربت! أعد الاختبار لتأخذ نجمة القسم 💪": "Presque ! Refais le test pour gagner l'étoile de la section 💪",
+      "GOOD2": ["Bravo ! 👏", "Super ! 🌟", "Excellent ! 🎉", "Correct ! ✅"],
+    },
+  });
+  const tn = (t) => (K.lang === "ar" ? t.name : t.en);   // اسم القسم: بالعربية، وبغيرها اسمه الإنجليزي
   const T = window.EN_TOPICS || [];
   const esc = K.esc;
   const PRACTICE = "__practice";
@@ -13,7 +41,7 @@
   const rs = K.resultScreen;
   K.resultScreen = (r) => {
     if (r.key === PRACTICE) return rs({ ...r, learn: false });
-    if (/^قسم:/.test(r.key || "") && r.s < 2) return rs({ ...r, learn: false, msg: "اقتربت! أعد الاختبار لتأخذ نجمة القسم 💪" });
+    if (/^قسم:/.test(r.key || "") && r.s < 2) return rs({ ...r, learn: false, msg: K.t("اقتربت! أعد الاختبار لتأخذ نجمة القسم 💪") });
     return rs(r);
   };
 
@@ -103,7 +131,7 @@
 
   function quizOf(t, m) {
     return {
-      title: `${t.name} · ${m.title}`, key: PRACTICE,
+      title: `${tn(t)} · ${K.t(m.title)}`, key: PRACTICE,
       make() {
         const pool = t.items.filter((it) => (m.kind === "fill" ? isSent(it) : m.kind === "reply" ? it.q : true));
         return K.shuffle(pool).slice(0, 8).map((it) => question(t, m.kind, it));
@@ -112,7 +140,7 @@
   }
   function testOf(t) {
     return {
-      title: t.name, key: secKey(t), delay: 1500,
+      title: tn(t), key: secKey(t), delay: 1500,
       make() {
         return K.shuffle(t.items).slice(0, 10).map((it) => question(t, K.pick(kindsFor(t, it)), it));
       },
@@ -125,9 +153,9 @@
     K.begin();
     const cards = T.map((t, i) => `
       <button class="mode f" style="background:${t.bg}" ${K.act("t" + i, () => K.show(topicScreen, i))}>
-        <span class="big emo">${t.icon}</span><b>${t.name}</b><small dir="ltr">${t.en}</small><span class="st">${K.starsHtml(save.best[t.id] || 0)}</span></button>`).join("");
+        <span class="big emo">${t.icon}</span><b>${tn(t)}</b><small dir="ltr">${K.lang === "ar" ? t.en : ""}</small><span class="st">${K.starsHtml(save.best[t.id] || 0)}</span></button>`).join("");
     K.paint(`
-      <div class="title"><span class="mascot emo">🇬🇧</span><div><h1 dir="ltr">English</h1><div class="sub">نتعلّم الإنجليزية خطوة خطوة</div></div></div>
+      <div class="title"><span class="mascot emo">🇬🇧</span><div><h1 dir="ltr">English</h1><div class="sub">${K.t("نتعلّم الإنجليزية خطوة خطوة")}</div></div></div>
       <div class="modes sm6">${cards}</div>
       ${K.HELP}`, "t0");
   }
@@ -137,11 +165,11 @@
     const t = T[ti];
     const cards = modesOf(t).map((m) => `
       <button class="mode f" style="background:${t.bg}" ${K.act(m.id, () => open(ti, m))}>
-        <span class="big emo">${m.icon}</span><b>${m.title}</b><small dir="ltr">${m.en}</small>${m.id === "test" ? `<span class="st">${K.starsHtml(save.best[t.id] || 0)}</span>` : ""}</button>`).join("");
+        <span class="big emo">${m.icon}</span><b>${K.t(m.title)}</b><small dir="ltr">${K.lang === "ar" ? m.en : ""}</small>${m.id === "test" ? `<span class="st">${K.starsHtml(save.best[t.id] || 0)}</span>` : ""}</button>`).join("");
     K.paint(`
-      <div class="top">${K.backBtn()}<h2><span class="emo">${t.icon}</span> ${t.name} · <span dir="ltr">${t.en}</span></h2><span class="pill">${t.items.length} ${t.items.length > 10 ? "عنصراً" : "عناصر"}</span></div>
+      <div class="top">${K.backBtn()}<h2><span class="emo">${t.icon}</span> ${tn(t)}${K.lang === "ar" ? ` · <span dir="ltr">${t.en}</span>` : ""}</h2><span class="pill">${t.items.length} ${K.t(t.items.length > 10 ? "عنصراً" : "عناصر")}</span></div>
       <div class="modes sm4">${cards}</div>
-      <div class="sub tip">ابدأ ببطاقات التعلّم، ثم جرّب التمارين، وفي النهاية «اختبار القسم» يعطيك نجمة ⭐</div>
+      <div class="sub tip">${K.t("ابدأ ببطاقات التعلّم، ثم جرّب التمارين، وفي النهاية «اختبار القسم» يعطيك نجمة ⭐")}</div>
       ${K.HELP}`, "cards");
   }
   function open(ti, m) {
@@ -168,9 +196,9 @@
         <div class="car">${esc(it.ar)}</div>
       </div>
       <div class="nav">
-        ${i > 0 ? `<button class="btn f" ${K.act("prev", () => K.replace(cardsScreen, ti, i - 1))}>→ السابق</button>` : ""}
-        <button class="btn f" ${K.act("say", () => speak(it))}><span class="emo">🔊</span> اسمع</button>
-        ${last ? `<button class="btn f go" ${K.act("next", K.back)}>تم ✓</button>` : `<button class="btn f go" ${K.act("next", () => K.replace(cardsScreen, ti, i + 1))}>التالي ←</button>`}
+        ${i > 0 ? `<button class="btn f" ${K.act("prev", () => K.replace(cardsScreen, ti, i - 1))}>${K.t("→ السابق")}</button>` : ""}
+        <button class="btn f" ${K.act("say", () => speak(it))}><span class="emo">🔊</span> ${K.t("اسمع")}</button>
+        ${last ? `<button class="btn f go" ${K.act("next", K.back)}>${K.t("تم ✓")}</button>` : `<button class="btn f go" ${K.act("next", () => K.replace(cardsScreen, ti, i + 1))}>${K.t("التالي ←")}</button>`}
       </div>
       ${K.HELP}`, "next");
   }
@@ -190,7 +218,7 @@
         return `<button class="m f${st}${s === "r" && withPics ? " mpic" : ""}" ${K.act(k, () => tap(s, it, k))}>${body}</button>`;
       }).join("");
       K.paint(`
-        <div class="top">${K.backBtn()}<h2>وصّل كل كلمة بما يناسبها</h2><span class="pill">${done.size} / ${set.length}</span></div>
+        <div class="top">${K.backBtn()}<h2>${K.t("وصّل كل كلمة بما يناسبها")}</h2><span class="pill">${done.size} / ${set.length}</span></div>
         <div class="mcols"><div class="mcol">${side(Ls, "l")}</div><div class="mcol">${side(Rs, "r")}</div></div>
         ${K.HELP}`, "l0");
     };
@@ -199,7 +227,7 @@
       if (!sel || sel.side === s) { sel = { side: s, it, k }; K.sfx.tick(); K.top().focus = k; return draw(); }
       if (sel.it === it) {
         done.add(it); K.sfx.ok(); K.confetti(6); sel = null; K.top().focus = k; draw();
-        if (done.size === set.length) K.later(() => K.replace(K.resultScreen, { s: K.starsFor(Math.max(0, set.length - mistakes), set.length), score: Math.max(0, set.length - mistakes), total: set.length, title: `${t.name} · وصّل`, key: PRACTICE, again: () => K.replace(matchScreen, ti) }), 900);
+        if (done.size === set.length) K.later(() => K.replace(K.resultScreen, { s: K.starsFor(Math.max(0, set.length - mistakes), set.length), score: Math.max(0, set.length - mistakes), total: set.length, title: `${tn(t)} · ${K.t("وصّل")}`, key: PRACTICE, again: () => K.replace(matchScreen, ti) }), 900);
       } else {
         mistakes++; K.sfx.bad(); const bad = [sel.k, k]; sel = null; K.top().focus = k; draw(bad);
       }
@@ -212,7 +240,7 @@
     const t = T[ti], spell = mode === "spell";
     const rounds = K.shuffle(t.items.filter(spell ? isWord : isSent)).slice(0, 6);
     let r = 0, score = 0;
-    const title = `${t.name} · ${spell ? "رتّب الحروف" : "رتّب الجملة"}`;
+    const title = `${tn(t)} · ${K.t(spell ? "رتّب الحروف" : "رتّب الجملة")}`;
     const round = () => {
       const it = rounds[r];
       const target = spell ? it.en.toLowerCase().split("") : toks(it);
@@ -233,7 +261,7 @@
           <div class="prompt col">${head}<div class="wmid arbig">${esc(it.ar)}</div>${pron(it)}</div>
           <div class="slots" dir="ltr">${slots}</div>
           <div class="tiles" dir="ltr">${tiles}</div>
-          <div class="nav"><button class="btn f" ${K.act("undo", () => { if (!locked && picked.length) { picked.pop(); draw(); } })}>↩ تراجع</button></div>
+          <div class="nav"><button class="btn f" ${K.act("undo", () => { if (!locked && picked.length) { picked.pop(); draw(); } })}>${K.t("↩ تراجع")}</button></div>
           <div class="cheer"></div>
           ${K.HELP}`, "undo");
       };
@@ -249,13 +277,13 @@
         if (join(picked.map((x) => target[x])) === join(target)) {
           slotsEl().forEach((e) => e.classList.add("good"));
           if (!wrong) score++;
-          K.sfx.ok(); K.confetti(10); cheer.textContent = K.pick(["أحسنت! 👏", "رائع! 🌟", "ممتاز! 🎉", "صحيح! ✅"]);
+          K.sfx.ok(); K.confetti(10); cheer.textContent = K.lang === "ar" ? K.pick(["أحسنت! 👏", "رائع! 🌟", "ممتاز! 🎉", "صحيح! ✅"]) : K.pick(K.t("GOOD2"));
           speak(it);
           K.later(() => { r++; if (r < rounds.length) round(); else K.replace(K.resultScreen, { s: K.starsFor(score, rounds.length), score, total: rounds.length, title, key: PRACTICE, again: () => K.replace(buildScreen, ti, mode) }); }, 1500);
         } else {
           wrong = true;
           slotsEl().forEach((e) => e.classList.add("bad"));
-          K.sfx.bad(); cheer.textContent = "حاول مرة أخرى 💪";
+          K.sfx.bad(); cheer.textContent = K.t("حاول مرة أخرى 💪");
           K.later(() => { picked = []; locked = false; draw(); }, 900);
         }
       };
