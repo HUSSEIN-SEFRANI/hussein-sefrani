@@ -193,7 +193,7 @@ function netCard(n, reload) {
   const pendURL = pend && pend.ip ? `http://${pend.ip}${location.port ? ':' + location.port : ''}/` : '';
   const c = h(`<div class="card net-props" style="max-width:640px"><h4>${icon('wifi')} خصائص الشبكة: الكابل والوايفاي</h4>
     ${n.pending ? `<div class="alert small" style="background:var(--accent-soft);padding:10px;border-radius:10px;margin-bottom:10px">
-      <b>العنوان الجديد يعمل؟</b> اضغط «تأكيد» خلال 3 دقائق، وإلا يعود الإعداد القديم تلقائياً.
+      ${pend && pend.mode === 'band' ? '<b>الاتصال يعمل؟</b> إن عاد الاتصال اضغط «تأكيد» خلال ثلاث دقائق، وإلا يعود إعداد الوايفاي القديم تلقائياً.' : '<b>العنوان الجديد يعمل؟</b> اضغط «تأكيد» خلال 3 دقائق، وإلا يعود الإعداد القديم تلقائياً.'}
       ${pendURL ? `<div style="margin-top:6px">العنوان الجديد: <a class="ltr" href="${esc(pendURL)}">${esc(pendURL)}</a></div>` : ''}
       <div style="margin-top:8px"><button class="btn primary sm" data-x="confirm">${icon('check')} تأكيد العنوان</button></div></div>` : ''}
     ${n.resolv && n.resolv.servers ? `<p class="small np-resolv">DNS المستعمل الآن: <b class="ltr">${esc(n.resolv.servers.join(', ') || '—')}</b>
@@ -280,6 +280,41 @@ function portBox(p, n) {
 }
 
 // ------------------------------------------------------------------ الوايفاي
+function radioInfo(w) {
+  const r = w.radio || {};
+  if (!r.band) return '';
+  const row = (k, v) => v ? `<tr><td class="muted">${k}</td><td>${v}</td></tr>` : '';
+  const std = { n: 'Wi-Fi 4 (n)', ac: 'Wi-Fi 5 (ac)', ax: 'Wi-Fi 6 (ax)', be: 'Wi-Fi 7 (be)', a: 'a', g: 'g' }[r.standard] || '';
+  const sp = (v) => v ? `${Math.round(v)} Mbps` : '';
+  const hints = { try5: 'جهازك متصل بالنطاق الأبطأ والأكثر ازدحاماً مع أن شبكتك ظاهرة على النطاق الأسرع. جرّب خيار «النطاق الأسرع أولاً» في الخيارات أدناه.',
+    chip2: 'بطاقة الوايفاي هذه تدعم النطاق الأبطأ فقط، فلا تتصل بالنطاق الأسرع. بطاقة أحدث أو قطعة وايفاي خارجية تعطي سرعة أعلى.',
+    reg5: 'بطاقتك تدعم النطاق الأسرع لكن بلد التنظيم الحالي يمنع قنواته. اضبط «البلد» في الخيارات أدناه ثم أعد المحاولة.',
+    reg00: 'بلد الوايفاي غير مضبوط فيستعمل النظام «العالم»، وقد يخفي بعض قنوات النطاق الأسرع. اضبط «البلد» في الخيارات أدناه.' };
+  return `<h5 style="margin:14px 0 4px">حالة الاتصال الفعلية</h5>
+    <table class="small" style="border-spacing:10px 2px">
+      ${row('النطاق', `<b class="ltr">${r.band} GHz</b>`)}
+      ${row('القناة والعرض', `<span class="ltr">${r.channel || ''}${r.width ? ` · ${r.width} MHz` : ''}</span>`)}
+      ${row('المعيار', std ? `<span class="ltr">${std}</span>` : '')}
+      ${row('السرعة', r.rx || r.tx ? `<span class="ltr">↓ ${sp(r.rx)} · ↑ ${sp(r.tx)}</span>` : '')}
+      ${row('دعم النطاق الأسرع', r.chip5 == null ? '' : r.chip5 ? 'نعم' : 'لا')}
+      ${row('توفير الطاقة', w.power_save == null ? '' : w.power_save ? 'مفعّل' : 'مطفأ')}
+    </table>${hints[r.hint] ? `<p class="alert small" style="padding:8px;border-radius:10px;background:var(--accent-soft)">💡 ${hints[r.hint]}</p>` : ''}`;
+}
+function wifiOptions(w) {
+  const o = w.opts || {};
+  const cs = { manual: 'اختيارك', timezone: 'من المنطقة الزمنية' }[w.country_src] || '';
+  return `<details style="margin-top:12px"><summary class="small">خيارات الوايفاي (النطاق، توفير الطاقة، البلد)</summary>
+    <label class="check" style="display:block;margin-top:8px"><input type="checkbox" name="wpower" ${o.power_save ? 'checked' : ''}> تفعيل توفير الطاقة <span class="muted small">(غير مستحسن للسيرفر، قد يسبب تذبذب الاتصال)</span></label>
+    <label style="display:block;margin-top:8px">النطاق<select class="field" name="wband" style="max-width:260px">
+      <option value="auto" ${o.band === 'auto' || !o.band ? 'selected' : ''}>تلقائي</option>
+      <option value="5" ${o.band === '5' ? 'selected' : ''}>5 GHz · النطاق الأسرع أولاً</option>
+      <option value="24" ${o.band === '24' ? 'selected' : ''}>2.4 GHz · النطاق الأبطأ فقط</option></select></label>
+    <p class="muted small" style="margin:2px 0">خيار «النطاق الأسرع أولاً» يفضّل النطاق الأسرع إن ظهرت الشبكة عليه، وإلا يتصل بالنطاق الأبطأ كالمعتاد.</p>
+    <label style="display:block;margin-top:8px">البلد <span class="muted small">(رمز من حرفين، أو اتركه فارغاً للتلقائي)</span><input class="field" name="wcountry" dir="ltr" maxlength="2" style="max-width:120px" value="${esc(o.country || '')}" placeholder="auto"></label>
+    <p class="muted small" style="margin:2px 0">البلد المستعمل الآن: <b class="ltr">${esc(w.country || '—')}</b> ${cs ? `<span>(${cs})</span>` : ''}</p>
+    <p class="muted small" style="margin:2px 0">بلد خاطئ يخفي قنوات أو يخالف أنظمة بلدك.</p>
+    <button class="btn primary sm" data-x="wopt" style="margin-top:8px">حفظ</button></details>`;
+}
 function wifiCard(w, reload) {
   const c = h(`<div class="card" style="max-width:640px;margin-top:14px"><h4>${icon('wifi')} الوايفاي</h4><div class="wb"></div></div>`);
   const b = $('.wb', c);
@@ -299,8 +334,19 @@ function wifiCard(w, reload) {
   } else {
     b.innerHTML = `${w.usb ? `<p class="muted small">${icon('wifi')} بطاقة وايفاي USB <span class="ltr">${esc(w.iface)}</span></p>` : ''}${w.ssid ? `<p>متصل بـ <b>${esc(w.ssid)}</b> ${w.ip ? `· <span class="ltr">${esc(w.ip)}</span>` : '<span class="badge warn">بلا عنوان</span>'}
         <button class="btn ghost sm" data-x="forget">نسيان الشبكة</button></p>` : '<p class="muted">غير متصل بأي شبكة وايفاي.</p>'}
-      <button class="btn" data-x="scan">${icon('search')} البحث عن الشبكات</button><div class="nets" style="margin-top:10px"></div>`;
+      <button class="btn" data-x="scan">${icon('search')} البحث عن الشبكات</button><div class="nets" style="margin-top:10px"></div>
+      ${w.ssid ? radioInfo(w) : ''}${wifiOptions(w)}`;
   }
+  const wsave = $('[data-x=wopt]', c);
+  if (wsave) wsave.onclick = async () => {
+    const band = $('[name=wband]', c).value, cc = $('[name=wcountry]', c).value.trim().toUpperCase() || 'auto';
+    if (cc !== 'auto' && !/^[A-Z]{2}$/.test(cc)) { toast('اكتب رمز البلد من حرفين', 'err'); return; }
+    const changed = band !== ((w.opts || {}).band || 'auto') || (cc === 'auto' ? '' : cc) !== ((w.opts || {}).country || '');
+    if (changed && !await confirmBox('تغيير النطاق أو البلد يعيد اتصال الوايفاي لحظات. اضغط «تأكيد» خلال ثلاث دقائق بعد عودة الاتصال، وإلا يعود الإعداد القديم تلقائياً.', { ok: 'تطبيق' })) return;
+    if (await guard(() => api.post('/api/admin/wifi/options', { power_save: $('[name=wpower]', c).checked, band, country: cc }))) {
+      toast(changed ? 'جارٍ تطبيق الإعداد…' : 'تم الحفظ', 'ok'); setTimeout(reload, changed ? 6000 : 500);
+    }
+  };
   const inst = $('[data-x=inst]', c);
   if (inst) inst.onclick = async () => { inst.disabled = true; toast('جارٍ التثبيت… قد يستغرق دقائق'); if (await guard(() => api.post('/api/admin/wifi/install', {}))) { toast('تم. أعد تشغيل الجهاز إن لم تظهر البطاقة', 'ok'); reload(); } inst.disabled = false; };
   const fg = $('[data-x=forget]', c);

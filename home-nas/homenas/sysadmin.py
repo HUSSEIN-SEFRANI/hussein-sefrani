@@ -266,6 +266,20 @@ def api_wifi_connect():
     return jsonify(ok=True)
 
 
+@bp.post("/api/admin/wifi/options")
+@admin_required
+def api_wifi_options():
+    """البند 127: توفير الطاقة (مطفأ افتراضياً) والنطاق (تلقائي/5 أولاً/2.4 فقط) وبلد التنظيم (تلقائي أو رمز من حرفين)."""
+    d = body()
+    band = {"auto": "auto", "5": "5", "24": "24"}.get(str(d.get("band") or "auto"))
+    country = str(d.get("country") or "auto").strip().upper() if str(d.get("country") or "auto").lower() != "auto" else "auto"
+    if band is None or not (country == "auto" or re.fullmatch(r"[A-Z]{2}", country)):
+        abort(400, "خيار غير صحيح")
+    helper("wifi-options", "on" if d.get("power_save") else "off", band, country, timeout=60)
+    log_action("خيارات الوايفاي", f"{'توفير الطاقة' if d.get('power_save') else 'بلا توفير طاقة'} · {band} · {country}")
+    return jsonify(ok=True)
+
+
 @bp.delete("/api/admin/wifi")
 @admin_required
 def api_wifi_forget():
