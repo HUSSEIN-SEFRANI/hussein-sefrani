@@ -5,6 +5,29 @@
   "use strict";
   const G = window.FractionsGen;
   const save = K.store("fractions", { passed: {}, best: {} });
+  // البند 129: واجهة التطبيق (القوائم والأزرار والرسائل) بلغة الشخص. نصوص الدروس والأسئلة المولَّدة تبقى بالعربية حالياً.
+  K.strings({
+    en: {
+      "لم تُنجَز بعد": "Not done yet", "الكسور": "Fractions", "✅ أُنجز": "✅ Done", "⭐ نجمة للاختبار": "⭐ Star for the test",
+      "🌱 سهل": "🌱 Easy", "🌿 متوسط": "🌿 Medium", "🌳 صعب": "🌳 Hard", "تعلّم": "Learn", "تمرين {n}": "Exercise {n}",
+      "اختبار القسم": "Section test", "انجح بـ {n} من 8 لتأخذ ⭐": "Get {n} of 8 right to earn ⭐",
+      "التالي ←": "Next →", "جرّب تمريناً ←": "Try an exercise →", "القسم": "Section", "📝 اختبار": "📝 Test",
+      "لوّنت <b>0</b> من {d}": "Coloured <b>0</b> of {d}", "تم ✔": "Done ✔", "مسح": "Clear",
+      "تحتاج {n} من {total} لتأخذ النجمة. راجع «تعلّم» وحاول مرة أخرى 💪": "You need {n} of {total} to earn the star. Review «Learn» and try again 💪",
+      "هذا تمرين للتدرّب. النجمة في «اختبار القسم».": "This is practice. The star is in the «Section test».",
+      "التمرين التالي": "Next exercise", "القسم التالي": "Next section",
+    },
+    fr: {
+      "لم تُنجَز بعد": "Pas encore fait", "الكسور": "Les fractions", "✅ أُنجز": "✅ Terminé", "⭐ نجمة للاختبار": "⭐ Une étoile au test",
+      "🌱 سهل": "🌱 Facile", "🌿 متوسط": "🌿 Moyen", "🌳 صعب": "🌳 Difficile", "تعلّم": "Apprendre", "تمرين {n}": "Exercice {n}",
+      "اختبار القسم": "Test de la section", "انجح بـ {n} من 8 لتأخذ ⭐": "Réussis {n} sur 8 pour gagner ⭐",
+      "التالي ←": "Suivant →", "جرّب تمريناً ←": "Essaie un exercice →", "القسم": "Section", "📝 اختبار": "📝 Test",
+      "لوّنت <b>0</b> من {d}": "Colorié <b>0</b> sur {d}", "تم ✔": "Terminé ✔", "مسح": "Effacer",
+      "تحتاج {n} من {total} لتأخذ النجمة. راجع «تعلّم» وحاول مرة أخرى 💪": "Il faut {n} sur {total} pour gagner l'étoile. Revois « Apprendre » et réessaie 💪",
+      "هذا تمرين للتدرّب. النجمة في «اختبار القسم».": "C'est un entraînement. L'étoile est dans le « Test de la section ».",
+      "التمرين التالي": "Exercice suivant", "القسم التالي": "Section suivante",
+    },
+  });
   const secOf = (id) => G.SECTIONS.find((s) => s.id === id);
   const PASS = G.PASS_FRACTION;
 
@@ -80,20 +103,20 @@
       if (!done && !focus) focus = "s" + i;
       return `<button class="sec f${done ? " done" : ""}" style="--c:${s.color}" ${K.act("s" + i, () => K.show(sectionScreen, s.id))}>
         <span class="ic emo">${s.icon}</span><b>${i + 1}</b><span class="nm">${s.title}</span>
-        <span class="st">${done ? K.starsHtml(save.best[s.id] || 1) : "<small>لم تُنجَز بعد</small>"}</span></button>`;
+        <span class="st">${done ? K.starsHtml(save.best[s.id] || 1) : `<small>${K.t("لم تُنجَز بعد")}</small>`}</span></button>`;
     }).join("");
-    K.paint(`<div class="top"><span class="pill">⭐ <bdi dir="ltr">${total()} / ${G.SECTIONS.length}</bdi></span><h2 class="ttl"><span class="emo">🍕</span> الكسور <span class="emo">🧩</span></h2><span class="pill">🦉</span></div>
+    K.paint(`<div class="top"><span class="pill">⭐ <bdi dir="ltr">${total()} / ${G.SECTIONS.length}</bdi></span><h2 class="ttl"><span class="emo">🍕</span> ${K.t("الكسور")} <span class="emo">🧩</span></h2><span class="pill">🦉</span></div>
       <div class="secs">${cards}</div>${K.HELP}`, focus || "s0");
   }
 
   function sectionScreen(id) {
     K.begin();
-    const s = secOf(id), done = !!save.passed[id], names = ["🌱 سهل", "🌿 متوسط", "🌳 صعب"];
-    K.paint(`<div class="top">${K.backBtn()}<h2 class="ttl2" style="color:${s.color}"><span class="emo">${s.icon}</span> ${s.title}</h2><span class="pill">${done ? "✅ أُنجز" : "⭐ نجمة للاختبار"}</span></div>
+    const s = secOf(id), done = !!save.passed[id], names = ["🌱 سهل", "🌿 متوسط", "🌳 صعب"].map((x) => K.t(x));
+    K.paint(`<div class="top">${K.backBtn()}<h2 class="ttl2" style="color:${s.color}"><span class="emo">${s.icon}</span> ${s.title}</h2><span class="pill">${K.t(done ? "✅ أُنجز" : "⭐ نجمة للاختبار")}</span></div>
       <div class="menu">
-        <button class="btn f big" ${K.act("learn", () => K.show(learnScreen, id, 0))}><span class="emo">📖</span> تعلّم</button>
-        ${G.LEVELS.map((L) => `<button class="btn f big" ${K.act("p" + L, () => K.show(playPractice, id, L))}>تمرين ${L}<small>${names[L - 1]}</small></button>`).join("")}
-        <button class="btn f big go" ${K.act("test", () => K.show(playTest, id))}><span class="emo">📝</span> اختبار القسم<small>انجح بـ ${Math.ceil(8 * PASS)} من 8 لتأخذ ⭐</small></button>
+        <button class="btn f big" ${K.act("learn", () => K.show(learnScreen, id, 0))}><span class="emo">📖</span> ${K.t("تعلّم")}</button>
+        ${G.LEVELS.map((L) => `<button class="btn f big" ${K.act("p" + L, () => K.show(playPractice, id, L))}>${K.t("تمرين {n}", { n: L })}<small>${names[L - 1]}</small></button>`).join("")}
+        <button class="btn f big go" ${K.act("test", () => K.show(playTest, id))}><span class="emo">📝</span> ${K.t("اختبار القسم")}<small>${K.t("انجح بـ {n} من 8 لتأخذ ⭐", { n: Math.ceil(8 * PASS) })}</small></button>
       </div>${K.HELP}`, "learn");
   }
 
@@ -125,9 +148,9 @@
     K.paint(`<div class="top">${K.backBtn()}<h2 class="ttl2" style="color:${s.color}"><span class="emo">${s.icon}</span> ${s.title}</h2><span class="pill"><bdi dir="ltr">${i + 1} / ${pages.length}</bdi></span></div>
       <div class="prompt qcol"><div class="q learn">${rich(t)}</div>${visHtml(v)}</div>
       <div class="nav">
-        ${i + 1 < pages.length ? `<button class="btn f go" ${K.act("n", () => K.replace(learnScreen, id, i + 1))}>التالي ←</button>`
-          : `<button class="btn f go" ${K.act("n", () => K.replace(playPractice, id, 1))}>جرّب تمريناً ←</button>`}
-        <button class="btn f" ${K.act("h", K.back)}>القسم</button>
+        ${i + 1 < pages.length ? `<button class="btn f go" ${K.act("n", () => K.replace(learnScreen, id, i + 1))}>${K.t("التالي ←")}</button>`
+          : `<button class="btn f go" ${K.act("n", () => K.replace(playPractice, id, 1))}>${K.t("جرّب تمريناً ←")}</button>`}
+        <button class="btn f" ${K.act("h", K.back)}>${K.t("القسم")}</button>
       </div>${K.HELP}`, "n");
   }
 
@@ -140,7 +163,7 @@
     const { sec, qs, mode } = spec;
     let q = 0, score = 0;
     const results = [];
-    const label = mode === "test" ? "📝 اختبار" : `تمرين ${spec.level}`;
+    const label = mode === "test" ? K.t("📝 اختبار") : K.t("تمرين {n}", { n: spec.level });
     ask();
 
     function ask() {
@@ -160,14 +183,14 @@
         if (!wrong) score++;
         results[q] = !wrong;
         K.sfx.ok(); K.confetti(10);
-        K.app.querySelector(".cheer").textContent = K.pick(GOOD);
+        K.app.querySelector(".cheer").textContent = (K.lang === "ar" ? K.pick(GOOD) : K.pick(K.t("GOOD")));
         K.app.querySelector(".screen").classList.add("reveal");
         if (wrong) say(Q.hint);
         finishQ();
       };
       const miss = (msg) => {
         wrong = true; K.sfx.bad();
-        K.app.querySelector(".cheer").textContent = "حاول مرة أخرى 💪";
+        K.app.querySelector(".cheer").textContent = K.t("حاول مرة أخرى 💪");
         say(msg || Q.hint);
       };
 
@@ -184,9 +207,9 @@
         const setPiece = (i, v) => { if (on[i] !== v && !locked) { on[i] = v; K.sfx.pop(); refresh(); } };
         const attr = (i) => K.act("p" + i, () => { if (performance.now() - lastPaint > 600) setPiece(i, !on[i]); });
         K.paint(`${head}<div class="prompt qcol"><div class="q">${txt(Q.text)}</div><div class="sub2">${txt(Q.sub)}</div>
-            <div class="vis">${shapeSvg(Q.shape, Q.d, (i) => on[i], attr)}</div><div class="cnt">لوّنت <b>0</b> من ${Q.d}</div></div>
-          <div class="nav"><button class="btn f go" ${K.act("done", check)}>تم ✔</button>
-            <button class="btn f" ${K.act("clr", () => { on.fill(false); refresh(); })}>مسح</button></div>
+            <div class="vis">${shapeSvg(Q.shape, Q.d, (i) => on[i], attr)}</div><div class="cnt">${K.t("لوّنت <b>0</b> من {d}", { d: Q.d })}</div></div>
+          <div class="nav"><button class="btn f go" ${K.act("done", check)}>${K.t("تم ✔")}</button>
+            <button class="btn f" ${K.act("clr", () => { on.fill(false); refresh(); })}>${K.t("مسح")}</button></div>
           <div class="hint" hidden></div><div class="cheer"></div>${K.HELP}`, "p0");
         const svg = K.app.querySelector("svg.shape"), pieceAt = (x, y) => { const e = document.elementFromPoint(x, y); return e && e.closest && e.closest(".piece"); };
         const idx = (el) => [...svg.querySelectorAll(".piece")].indexOf(el);
@@ -231,18 +254,18 @@
         if (pass) save.passed[sec.id] = true;
         save.save();
         K.replace(K.resultScreen, { s, score, total: qs.length, title: sec.title, key: sec.key, learn: pass, again,
-          msg: pass ? undefined : `تحتاج ${Math.ceil(qs.length * PASS)} من ${qs.length} لتأخذ النجمة. راجع «تعلّم» وحاول مرة أخرى 💪`,
-          next: pass ? nextSection(sec) : { label: "تعلّم", fn: () => K.replace(learnScreen, sec.id, 0) } });
+          msg: pass ? undefined : K.t("تحتاج {n} من {total} لتأخذ النجمة. راجع «تعلّم» وحاول مرة أخرى 💪", { n: Math.ceil(qs.length * PASS), total: qs.length }),
+          next: pass ? nextSection(sec) : { label: K.t("تعلّم"), fn: () => K.replace(learnScreen, sec.id, 0) } });
       } else {
-        K.replace(K.resultScreen, { s, score, total: qs.length, title: `${sec.title} · تمرين ${spec.level}`, learn: false, again,
-          extra: `<div class="sub">هذا تمرين للتدرّب. النجمة في «اختبار القسم».</div>`,
-          next: s >= 2 ? (spec.level < 3 ? { label: "التمرين التالي", fn: () => K.replace(playPractice, sec.id, spec.level + 1) } : { label: "اختبار القسم", fn: () => K.replace(playTest, sec.id) }) : null });
+        K.replace(K.resultScreen, { s, score, total: qs.length, title: `${sec.title} · ${K.t("تمرين {n}", { n: spec.level })}`, learn: false, again,
+          extra: `<div class="sub">${K.t("هذا تمرين للتدرّب. النجمة في «اختبار القسم».")}</div>`,
+          next: s >= 2 ? (spec.level < 3 ? { label: K.t("التمرين التالي"), fn: () => K.replace(playPractice, sec.id, spec.level + 1) } : { label: K.t("اختبار القسم"), fn: () => K.replace(playTest, sec.id) }) : null });
       }
     }
   }
   function nextSection(sec) {
     const i = G.SECTIONS.findIndex((s) => s.id === sec.id), n = G.SECTIONS[i + 1];
-    return n ? { label: "القسم التالي", fn: () => K.replace(sectionScreen, n.id) } : null;
+    return n ? { label: K.t("القسم التالي"), fn: () => K.replace(sectionScreen, n.id) } : null;
   }
 
   K.start(mapScreen);

@@ -17,6 +17,58 @@
   // أمثلة: K.options(صحيح, كل_الخيارات, 3) => [صحيح + خياران مختلفان] بترتيب عشوائي
   K.options = (right, pool, n, same = (a, b) => a === b) => K.shuffle([right, ...K.shuffle(pool.filter((x) => !same(x, right))).filter((x, i, arr) => arr.findIndex((y) => same(x, y)) === i).slice(0, n - 1)]);
 
+  // ---------------------------------------------------------------- الترجمة (البند 129)
+  // لغة الشخص: معامل ?lang= ثم لغة صفحة التلفاز الأم (FORCE_LANG = لغة الشخص أو لغة التلفاز، البند 116) ثم لغة لوحة التحكم
+  // المحفوظة في المتصفح (عند فتح اللعبة من الكمبيوتر) ثم العربية. ما بلا ترجمة يبقى بالعربية.
+  const LANGS = ["ar", "en", "fr"];
+  K.lang = (() => {
+    const ok = (l) => { l = String(l || "").toLowerCase().slice(0, 2); return LANGS.includes(l) ? l : null; };
+    let l = null;
+    try { l = ok(new URLSearchParams(location.search).get("lang")); } catch {}
+    try { if (!l && window.parent !== window) l = ok(window.parent.FORCE_LANG); } catch {}
+    try { if (!l) l = ok(localStorage.getItem("lang")); } catch {}
+    // اللعبة التي لم تُترجم (بلا data-i18n في وسم html) تبقى عربية كاملة بلا أي تغيير
+    if (!document.documentElement.hasAttribute("data-i18n")) return "ar";
+    return l || "ar";
+  })();
+  const D = { ar: {}, en: {}, fr: {} };
+  // K.strings({ en: { "نص عربي": "English" }, fr: { "نص عربي": "Français" } }): مفتاح النص هو العربية نفسها (فيبقى النص عربياً بلا ترجمة)
+  K.strings = (d) => { for (const l of LANGS) if (d && d[l]) Object.assign(D[l], d[l]); };
+  // K.t("نص", { n: 3 }) يبدّل {n}. يرجع إلى العربية إن لم توجد ترجمة للغة الشخص
+  K.t = (key, vars) => {
+    let s = (D[K.lang] && D[K.lang][key]) ?? key;
+    if (Array.isArray(s)) s = s[(Math.random() * s.length) | 0];
+    if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
+    return s;
+  };
+  K.dir = K.lang === "ar" ? "rtl" : "ltr";
+  try { if (document.documentElement.hasAttribute("data-i18n")) { document.documentElement.lang = K.lang; document.documentElement.dir = K.dir; } } catch {}
+  K.arrow = () => (K.lang === "ar" ? "←" : "→");   // «التالي»: السهم يتبع اتجاه اللغة
+  K.strings({
+    en: {
+      "→ رجوع": "← Back", "حاول مرة أخرى 💪": "Try again 💪",
+      "مرة أخرى": "Play again", "القائمة": "Menu", "التالي": "Next",
+      "ممتاز! أنت بطل 🏆": "Excellent! You're a champion 🏆", "أحسنت! 👏": "Well done! 👏", "جيد! لنحاول مرة أخرى 💪": "Good! Let's try again 💪",
+      "أجبت {score} من {total} من أول محاولة": "You got {score} of {total} on the first try",
+      "+{n} ⭐ في رصيدك": "+{n} ⭐ added to your balance",
+      "تطبيق": "App", "الدرس": "Lesson",
+      "<b>الأسهم</b> للتنقل · <b>Enter</b> أو <b>✕</b> للاختيار · <b>Backspace</b> أو <b>○</b> للرجوع · <b>PS</b> للخروج من اللعبة":
+        "<b>Arrows</b> to move · <b>Enter</b> or <b>✕</b> to choose · <b>Backspace</b> or <b>○</b> to go back · <b>PS</b> to leave the game",
+      "GOOD": ["Well done! 👏", "Great! 🌟", "Excellent! 🎉", "Champion! 🏆", "Nice one! 💪", "Correct! ✅"],
+    },
+    fr: {
+      "→ رجوع": "← Retour", "حاول مرة أخرى 💪": "Essaie encore 💪",
+      "مرة أخرى": "Rejouer", "القائمة": "Menu", "التالي": "Suivant",
+      "ممتاز! أنت بطل 🏆": "Excellent ! Tu es un champion 🏆", "أحسنت! 👏": "Bravo ! 👏", "جيد! لنحاول مرة أخرى 💪": "Bien ! Essayons encore 💪",
+      "أجبت {score} من {total} من أول محاولة": "{score} bonnes réponses sur {total} du premier coup",
+      "+{n} ⭐ في رصيدك": "+{n} ⭐ ajoutée à ton solde",
+      "تطبيق": "Application", "الدرس": "Leçon",
+      "<b>الأسهم</b> للتنقل · <b>Enter</b> أو <b>✕</b> للاختيار · <b>Backspace</b> أو <b>○</b> للرجوع · <b>PS</b> للخروج من اللعبة":
+        "<b>Flèches</b> pour bouger · <b>Entrée</b> ou <b>✕</b> pour choisir · <b>Retour</b> ou <b>○</b> pour revenir · <b>PS</b> pour quitter le jeu",
+      "GOOD": ["Bravo ! 👏", "Super ! 🌟", "Excellent ! 🎉", "Champion ! 🏆", "Bien joué ! 💪", "Correct ! ✅"],
+    },
+  });
+
   // ---------------------------------------------------------------- الحفظ (لكل طفل حسب مسار اللعبة)
   // إذا نُقلت اللعبة إلى مربع آخر (مثلاً من «الألعاب» إلى «التعليم») يتغير رقم المربع في العنوان:
   // نأخذ التقدّم المحفوظ تحت الرقم القديم حتى لا يضيع
@@ -271,8 +323,8 @@
   }
   requestAnimationFrame(poll);
 
-  K.HELP = `<div class="help"><b>الأسهم</b> للتنقل · <b>Enter</b> أو <b>✕</b> للاختيار · <b>Backspace</b> أو <b>○</b> للرجوع · <b>PS</b> للخروج من اللعبة</div>`;
-  K.backBtn = (label = "→ رجوع") => `<button class="btn f" ${K.act("back", K.back)}>${label}</button>`;
+  K.HELP = `<div class="help">${K.t("<b>الأسهم</b> للتنقل · <b>Enter</b> أو <b>✕</b> للاختيار · <b>Backspace</b> أو <b>○</b> للرجوع · <b>PS</b> للخروج من اللعبة")}</div>`;
+  K.backBtn = (label = K.t("→ رجوع")) => `<button class="btn f" ${K.act("back", K.back)}>${label}</button>`;
 
   // ---------------------------------------------------------------- صور من السيرفر
   // مكان اللعبة على التلفاز: /tv/game/<رقم المربع>/<المجلد>/index.html
@@ -332,12 +384,13 @@
   K.lessonBadge = (n, where = ".stars") => {
     if (!n) return;
     const el = app.querySelector(where);
-    if (el) el.insertAdjacentHTML("afterend", `<div class="sub lesson-star">+${n} ⭐ في رصيدك</div>`);
+    if (el) el.insertAdjacentHTML("afterend", `<div class="sub lesson-star">${K.t("+{n} ⭐ في رصيدك", { n })}</div>`);
   };
 
   // ---------------------------------------------------------------- محرك الأسئلة
   // o = { make: () => [{ prompt, opts:[html], answer, say?, sayOk?, reveal?(app) }], optsCls, title, done(score, stars, total) -> html? , next?: {label, fn} }
   const GOOD = ["أحسنت! 👏", "رائع! 🌟", "ممتاز! 🎉", "بطل! 🏆", "شاطر! 💪", "صحيح! ✅"];
+  const cheerGood = () => (K.lang === "ar" ? K.pick(GOOD) : K.pick(K.t("GOOD")));
   K.quizScreen = (o) => {
     const qs = o.make();
     let q = 0, score = 0;
@@ -357,7 +410,7 @@
           if (!wrong) score++;
           results[q] = !wrong;
           K.sfx.ok(); K.confetti(10);
-          cheer.textContent = K.pick(GOOD);
+          cheer.textContent = cheerGood();
           if (Q.reveal) Q.reveal(app);
           if (Q.sayOk) Q.sayOk();
           K.later(() => { q++; if (q < qs.length) { K.top().focus = null; ask(); } else finish(); }, o.delay || 1700);
@@ -365,7 +418,7 @@
           wrong = true;
           el.classList.add("bad"); el.dataset.dead = "1";
           K.sfx.bad();
-          cheer.textContent = "حاول مرة أخرى 💪";
+          cheer.textContent = K.t("حاول مرة أخرى 💪");
         }
       };
       K.paint(`
@@ -388,17 +441,17 @@
   // r = { s, score, total, extra, again, next: {label, fn}, title, msg, learn?, key? }  (key = مفتاح القسم؛ الافتراضي title)
   K.resultScreen = (r) => {
     K.begin();
-    const msg = r.msg || (r.s === 3 ? "ممتاز! أنت بطل 🏆" : r.s === 2 ? "أحسنت! 👏" : "جيد! لنحاول مرة أخرى 💪");
+    const msg = r.msg || K.t(r.s === 3 ? "ممتاز! أنت بطل 🏆" : r.s === 2 ? "أحسنت! 👏" : "جيد! لنحاول مرة أخرى 💪");
     K.paint(`
       <div class="top">${K.backBtn()}<span></span>${r.title ? `<span class="pill">${r.title}</span>` : "<span></span>"}</div>
       <h1>${msg}</h1>
       <div class="stars">${K.starsHtml(r.s)}</div>
-      ${r.total ? `<div class="sub">أجبت ${r.score} من ${r.total} من أول محاولة</div>` : ""}
+      ${r.total ? `<div class="sub">${K.t("أجبت {score} من {total} من أول محاولة", { score: r.score, total: r.total })}</div>` : ""}
       ${r.extra || ""}
       <div class="nav">
-        ${r.again ? `<button class="btn f" ${K.act("again", r.again)}><span class="emo">🔁</span> مرة أخرى</button>` : ""}
-        ${r.next ? `<button class="btn f go" ${K.act("next", r.next.fn)}>${r.next.label} ←</button>` : ""}
-        <button class="btn f" ${K.act("home", K.home)}><span class="emo">🏠</span> القائمة</button>
+        ${r.again ? `<button class="btn f" ${K.act("again", r.again)}><span class="emo">🔁</span> ${K.t("مرة أخرى")}</button>` : ""}
+        ${r.next ? `<button class="btn f go" ${K.act("next", r.next.fn)}>${r.next.label} ${K.arrow()}</button>` : ""}
+        <button class="btn f" ${K.act("home", K.home)}><span class="emo">🏠</span> ${K.t("القائمة")}</button>
       </div>
       ${K.HELP}`, r.next && r.s >= 2 ? "next" : "again");
     K.sfx.win(); K.confetti(r.s * 16);
