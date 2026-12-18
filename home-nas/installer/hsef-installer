@@ -543,7 +543,7 @@ def do_install(cfg):
             c = json.loads(conf.read_text())
             c["secret_key"] = secrets.token_hex(32)
             conf.write_text(json.dumps(c, indent=2))
-        (TARGET / "etc/homenas/install.json").write_text(json.dumps({"lang": cfg.get("lang", "ar"), "version": VERSION,
+        (TARGET / "etc/homenas/install.json").write_text(json.dumps({"lang": cfg.get("lang", "ar"), "islamic": cfg.get("islamic", True), "version": VERSION,
                                                                      "installed": time.strftime("%Y-%m-%d %H:%M")}))
         if disk2:
             scan = run(["mdadm", "--detail", "--scan"]).stdout
@@ -659,7 +659,7 @@ class H(BaseHTTPRequestHandler):
             if not HOST_RE.match(host):
                 return self.send(400, {"error": "bad name"})
             cfg = {"disk": d["disk"], "disk2": d.get("disk2"), "raid": bool(d.get("raid")), "extra": extra, "lang": state["lang"],
-                   "hostname": host}
+                   "hostname": host, "islamic": d.get("islamic") is not False}   # البند 128
             log("install " + json.dumps(cfg))
             threading.Thread(target=install, args=(cfg,), daemon=True).start()
             return self.send(200, {"ok": True})
