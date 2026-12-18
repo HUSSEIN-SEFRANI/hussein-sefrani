@@ -1836,6 +1836,7 @@ def wifi_hotplug(name: str):
     if FAKE:
         return
     rfkill_unblock()
+    wifi_power(name)   # البند 127
     if not WIFI_CONF.exists():
         return   # لا شبكة محفوظة: تظهر البطاقة في لوحة التحكم ← الشبكة ← الاتصال ليختار المدير شبكته
     cfg = configured_wifi_iface()
@@ -1900,6 +1901,240 @@ def wifi_link(name: str) -> dict:
     return out
 
 
+# ----------------------------------------------------------------------------- البند 127: الوايفاي (توفير الطاقة والنطاق والبلد)
+WIFI_OPTS = Path(os.environ["HSEF_WIFI_OPTS"]) if FAKE and os.environ.get("HSEF_WIFI_OPTS") else Path("/etc/homenas/wifi-opts.json")
+WIFI_CONF_BAK = Path("/etc/network/hsef-wifi-conf.hsef-bak")   # نسخة wpa_supplicant للرجوع التلقائي (خارج interfaces.d)
+ZONE_TAB = Path("/usr/share/zoneinfo/zone.tab")
+WIFI_HOOK = Path("/etc/network/if-up.d/hsef-wifi")
+WIFI_HOOK_SH = """#!/bin/sh
+# HOME ANAB (البند 127): بعد كل ifup لبطاقة وايفاي: إطفاء توفير الطاقة (إلا إن اختار المدير غير ذلك) وضبط البلد
+case "$IFACE" in wl*) ;; *) exit 0 ;; esac
+/usr/local/sbin/hsef-extras wifi-power "$IFACE" >/dev/null 2>&1 || true
+exit 0
+"""
+# ترددات (ميغاهرتز) كل نطاق، لقوائم freq_list في wpa_supplicant
+FREQ_24 = [2412 + 5 * i for i in range(13)] + [2484]
+FREQ_5 = [5180, 5200, 5220, 5240, 5260, 5280, 5300, 5320, 5500, 5520, 5540, 5560, 5580, 5600, 5620, 5640, 5660, 5680, 5700, 5720,
+          5745, 5765, 5785, 5805, 5825, 5845, 5865, 5885]
+
+
+def wifi_opts() -> dict:
+    """الافتراضي: توفير الطاقة مطفأ، والنطاق تلقائي، والبلد من المنطقة الزمنية."""
+    o = {"power_save": False, "band": "auto", "country": ""}
+    try:
+        d = json.loads(WIFI_OPTS.read_text())
+        o["power_save"] = bool(d.get("power_save"))
+        o["band"] = d["band"] if d.get("band") in ("auto", "5", "24") else "auto"
+        o["country"] = d["country"] if _re.fullmatch(r"[A-Z]{2}", str(d.get("country") or "")) else ""
+    except (OSError, ValueError, AttributeError, KeyError):
+        pass
+    return o
+
+
+def wifi_opts_save(o: dict):
+    WIFI_OPTS.parent.mkdir(parents=True, exist_ok=True)
+    WIFI_OPTS.write_text(json.dumps(o))
+
+
+def tz_country(tz_file: Path = Path("/etc/timezone"), zone_tab: Path = ZONE_TAB) -> str:
+    """رمز البلد من المنطقة الزمنية (zone.tab في tzdata). فارغ إن لم يُعرف."""
+    try:
+        tz = tz_file.read_text().strip()
+        for line in zone_tab.read_text().splitlines():
+            p = line.split("\t")
+            if len(p) >= 3 and not line.startswith("#") and p[2].strip() == tz and _re.fullmatch(r"[A-Z]{2}", p[0]):
+                return p[0]
+    except OSError:
+        pass
+    return ""
+
+
+def wifi_country(o: dict | None = None, **kw) -> tuple[str, str]:
+    """(رمز البلد، المصدر): اختيار المدير ثم المنطقة الزمنية. لا بلد ثابتاً أبداً."""
+    o = o or wifi_opts()
+    if o.get("country"):
+        return o["country"], "manual"
+    c = tz_country(**kw)
+    return (c, "timezone") if c else ("", "")
+
+
+def wifi_conf_text(ssid: str, psk: str, band: str = "auto", country: str = "") -> str:
+    """ملف wpa_supplicant. «5 أولاً»: كتلتان للاسم نفسه، الأولى (أولوية أعلى) تقبل 5 غيغاهرتز فقط، والثانية بلا قيد؛ فإن لم
+    تُرَ الشبكة على 5 غيغاهرتز يتصل بـ2.4 كالمعتاد ولا يخرج من الشبكة. «2.4 فقط»: كتلة واحدة مقيّدة (اختيار صريح من المدير)."""
+    def block(extra=""):
+        n = f'network={{\n    ssid="{ssid}"\n    scan_ssid=1\n{extra}'
+        n += f'    psk="{psk}"\n' if psk else "    key_mgmt=NONE\n"
+        return n + "}\n"
+    fl = lambda fs, pr: f"    freq_list={' '.join(map(str, fs))}\n    priority={pr}\n"
+    head = "ctrl_interface=/run/wpa_supplicant\nupdate_config=0\n" + (f"country={country}\n" if _re.fullmatch(r"[A-Z]{2}", country or "") else "") + "\n"
+    if band == "5":
+        return head + block(fl(FREQ_5, 2)) + "\n" + block("    priority=1\n")
+    if band == "24":
+        return head + block(fl(FREQ_24, 1))
+    return head + block()
+
+
+def wifi_conf_parse(txt: str) -> tuple[str, str]:
+    m = _re.search(r'ssid="(.*?)"\s*$', txt, _re.M)
+    p = _re.search(r'psk="(.*?)"\s*$', txt, _re.M)
+    return (m.group(1) if m else ""), (p.group(1) if p else "")
+
+
+def band_of(freq: int) -> str:
+    return "2.4" if freq < 3000 else "5" if freq < 5925 else "6"
+
+
+def chan_of(freq: int) -> int:
+    return 14 if freq == 2484 else (freq - 2407) // 5 if freq < 3000 else (freq - 5950) // 5 if freq >= 5925 else (freq - 5000) // 5
+
+
+def parse_wifi_radio(link: str, info: str = "") -> dict:
+    """من مخرجات `iw dev X link` و`iw dev X info`: النطاق والقناة والعرض والمعيار والسرعة."""
+    out = {}
+    m = _re.search(r"^\s*freq:\s*(\d+)", link, _re.M)
+    if not m:
+        return out
+    f = int(m.group(1))
+    out.update(freq=f, band=band_of(f), channel=chan_of(f))
+    mi = _re.search(r"channel\s+(\d+)\s+\((\d+)\s*MHz\),\s*width:\s*(\d+)\s*MHz", info)
+    if mi:
+        out["channel"], out["width"] = int(mi.group(1)), int(mi.group(3))
+    rates, rest = {}, ""
+    for d in ("rx", "tx"):
+        mr = _re.search(rf"^\s*{d} bitrate:\s*([\d.]+)\s*MBit/s(.*)$", link, _re.M)
+        if mr:
+            rates[d] = float(mr.group(1))
+            rest += mr.group(2)
+            mw = _re.search(r"(\d+)MHz", mr.group(2))
+            if "width" not in out and mw:
+                out["width"] = int(mw.group(1))
+    out["rx"], out["tx"] = rates.get("rx"), rates.get("tx")
+    out["standard"] = ("be" if "EHT-" in rest else "ax" if "HE-" in rest else "ac" if "VHT-" in rest else "n" if "MCS" in rest
+                       else ("a" if out["band"] != "2.4" else "g")) if rates else None
+    return out
+
+
+def parse_phy_bands(txt: str) -> dict:
+    """من `iw phy X info`: هل تدعم الشريحة كل نطاق، وهل كل قنوات 5 غيغاهرتز معطّلة بحكم البلد."""
+    cnt = {"2.4": [0, 0], "5": [0, 0], "6": [0, 0]}   # [الكل، المعطّل]
+    for m in _re.finditer(r"^\s*\*\s*(\d+(?:\.\d+)?)\s*MHz\s*\[\d+\](.*)$", txt, _re.M):
+        b = band_of(int(float(m.group(1))))
+        cnt[b][0] += 1
+        cnt[b][1] += 1 if "disabled" in m.group(2) else 0
+    return {"chip24": cnt["2.4"][0] > 0, "chip5": cnt["5"][0] > 0, "chip6": cnt["6"][0] > 0,
+            "blocked5": cnt["5"][0] > 0 and cnt["5"][0] == cnt["5"][1]}
+
+
+def scan_bands(txt: str, ssid: str) -> list:
+    """النطاقات التي ظهر عليها اسم الشبكة في نتائج المسح (`iw dev X scan dump`)."""
+    seen = set()
+    for blk in _re.split(r"^BSS ", txt, flags=_re.M)[1:]:
+        s = _re.search(r"^\s*SSID:\s*(.*)$", blk, _re.M)
+        f = _re.search(r"^\s*freq:\s*(\d+)", blk, _re.M)
+        if s and f and s.group(1).strip() == ssid:
+            seen.add(band_of(int(f.group(1))))
+    return sorted(seen)
+
+
+def radio_hint(r: dict) -> str:
+    """رمز التلميح (تترجمه الواجهة): try5 | chip2 | reg5 | reg00 | ''."""
+    if r.get("band") == "2.4":
+        if r.get("chip5") is False:
+            return "chip2"
+        if "5" in (r.get("seen") or []):
+            return "try5"
+        if r.get("blocked5"):
+            return "reg5"
+    if r.get("reg") == "00":
+        return "reg00"
+    return ""
+
+
+def iw_out(*args, timeout=6) -> str:
+    try:
+        return subprocess.run(["iw", *args], capture_output=True, text=True, timeout=timeout).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def wifi_power_state(name: str) -> bool | None:
+    m = _re.search(r"Power save:\s*(\w+)", iw_out("dev", name, "get", "power_save"))
+    return (m.group(1).lower() == "on") if m else None
+
+
+def wifi_radio(name: str, ssid: str | None = None) -> dict:
+    link, info = iw_out("dev", name, "link"), iw_out("dev", name, "info")
+    r = parse_wifi_radio(link, info)
+    mp = _re.search(r"wiphy\s+(\d+)", info)
+    r.update(parse_phy_bands(iw_out("phy", f"phy{mp.group(1)}", "info", timeout=10)) if mp else {})
+    ms = _re.search(r"country\s+(\w\w):", iw_out("reg", "get"))
+    r["reg"] = ms.group(1) if ms else ""
+    if ssid and r.get("band") == "2.4":   # نتائج المسح الأخيرة (dump) بلا مسح جديد حتى لا ينقطع الاتصال
+        r["seen"] = scan_bands(iw_out("dev", name, "scan", "dump", timeout=10), ssid)
+    r["hint"] = radio_hint(r)
+    return r
+
+
+def wifi_power(ifc: str | None = None):
+    """يطبّق خيار توفير الطاقة (افتراضياً مطفأ) وبلد التنظيم على بطاقة أو على كل بطاقات الوايفاي. لا يفشل أبداً."""
+    if FAKE:
+        return
+    o = wifi_opts()
+    for n in ([ifc] if ifc else wifi_ifaces()):
+        subprocess.run(["iw", "dev", n, "set", "power_save", "on" if o["power_save"] else "off"], capture_output=True, timeout=10)
+    c, _ = wifi_country(o)
+    if c:
+        subprocess.run(["iw", "reg", "set", c], capture_output=True, timeout=10)
+
+
+def wifi_diag():
+    """للتقرير: حالة كل بطاقة وايفاي (توفير الطاقة، الاتصال، البلد، الخيارات)."""
+    o = wifi_opts()
+    print("options:", json.dumps(o), "country:", wifi_country(o))
+    for n in ([] if FAKE else wifi_ifaces()):
+        print(f"== {n}\n" + iw_out("dev", n, "get", "power_save") + iw_out("dev", n, "link") + iw_out("dev", n, "info"))
+    if not FAKE:
+        print("== reg\n" + iw_out("reg", "get"))
+
+
+def wifi_hardening():
+    WIFI_HOOK.parent.mkdir(parents=True, exist_ok=True)
+    WIFI_HOOK.write_text(WIFI_HOOK_SH)
+    os.chmod(WIFI_HOOK, 0o755)
+
+
+def wifi_options(power: str, band: str, country: str):
+    """البند 127: خيارات الوايفاي من المدير. توفير الطاقة يُطبَّق فوراً؛ تغيير النطاق أو البلد يعيد كتابة إعداد wpa_supplicant
+    ويمر بالرجوع التلقائي (3 دقائق ما لم يُضغط «تأكيد»)، كتغيير العنوان."""
+    if power not in ("on", "off") or band not in ("auto", "5", "24") or not (country == "auto" or _re.fullmatch(r"[A-Z]{2}", country)):
+        die("invalid options")
+    old, new = wifi_opts(), {"power_save": power == "on", "band": band, "country": "" if country == "auto" else country}
+    wifi_opts_save(new)
+    if FAKE:
+        return
+    wi = wifi_iface()
+    if wi:
+        wifi_power(wi)
+    if not (wi and WIFI_CONF.exists()) or (old["band"], old["country"]) == (new["band"], new["country"]):
+        return
+    ssid, psk = wifi_conf_parse(WIFI_CONF.read_text())
+    if not ssid:
+        return
+    snap = net_snapshot("wifi")
+    if not WIFI_CONF_BAK.exists():
+        shutil.copyfile(WIFI_CONF, WIFI_CONF_BAK)
+    if not WIFI_BAK.exists() and WIFI_FILE.exists():
+        shutil.copyfile(WIFI_FILE, WIFI_BAK)   # ليعيد الرجوع التلقائي تشغيل الوايفاي
+    WIFI_CONF.write_text(wifi_conf_text(ssid, psk, new["band"], wifi_country(new)[0]))
+    os.chmod(WIFI_CONF, 0o600)
+    NET_PENDING.write_text(json.dumps({"iface": wi, "kind": "wifi", "mode": "band", "ip": None}))
+    tag = str(int(_time.time() * 1000))
+    subprocess.run(["systemctl", "stop", "hsef-net-revert*.timer"], capture_output=True)
+    run([*DETACH, f"--unit=hsef-net-revert-{tag}", "--on-active=180", "/usr/local/sbin/hsef-extras", "net-revert"])
+    run([*DETACH, f"--unit=hsef-net-apply-{tag}", "/bin/sh", "-c",
+         f"sleep 2; {net_up_cmd(wi, 'wifi', snap)}; sleep 3; /usr/local/sbin/hsef-extras dns-apply; systemctl restart avahi-daemon"])
+
+
 def net_pending() -> dict | None:
     try:
         return json.loads(NET_PENDING.read_text())
@@ -1937,6 +2172,7 @@ def net_ports(addrs=None, routes=None, links=None) -> list[dict]:
                 m = _re.search(r'ssid="(.*?)"', WIFI_CONF.read_text())
                 p["ssid"] = m.group(1) if m else None
             p["supported"] = p["configured"]
+            p["power_save"] = wifi_power_state(name)
         else:
             p["supported"] = IFACES.exists()
         ports.append(p)
@@ -1955,7 +2191,10 @@ def net_status():
     if FAKE:
         print(json.dumps({"iface": "enp1s0", "mode": "dhcp", "ip": "192.168.1.25", "prefix": 24, "gateway": "192.168.1.1",
                           "dns": ["192.168.1.1"], "pending": False, "pending_port": None, "supported": True,
-                          "wifi": {"iface": "wlan0", "installed": True, "ssid": None}, "ports": FAKE_PORTS,
+                          "wifi": {"iface": "wlan0", "installed": True, "ssid": None, "opts": wifi_opts(), "country": "", "country_src": "",
+                                   "radio": {"band": "2.4", "freq": 2437, "channel": 6, "width": 20, "standard": "n", "rx": 144.4, "tx": 144.4,
+                                             "chip5": True, "seen": ["2.4", "5"], "reg": "BE", "hint": "try5"}, "power_save": False},
+                          "ports": FAKE_PORTS,
                           "resolv": {"servers": ["192.168.1.1"], "by": "homeanab"}}))
         return
     ifc = wired_iface()
@@ -1974,6 +2213,15 @@ def net_status():
         m = _re.search(r'ssid="(.*?)"', txt) or _re.search(r'wpa-ssid\s+"?(.*?)"?\s*$', txt, _re.M)
         wifi["ssid"] = m.group(1) if m else None
         wifi["ip"] = next((a.get("local") for l in addrs if l.get("ifname") == wi for a in l.get("addr_info", []) if a.get("family") == "inet"), None)
+    if wi:   # البند 127: خيارات الوايفاي وحالته الحقيقية (النطاق والسرعة وتوفير الطاقة)
+        o = wifi_opts()
+        wifi["opts"] = o
+        wifi["country"], wifi["country_src"] = wifi_country(o)
+        wifi["power_save"] = wifi_power_state(wi)
+        try:
+            wifi["radio"] = wifi_radio(wi, wifi.get("ssid"))
+        except Exception:   # noqa: BLE001  لا نُسقط الصفحة بسبب iw
+            wifi["radio"] = {}
     pending = unit_active("hsef-net-revert*.timer")
     pend = net_pending() if pending else None
     try:
@@ -2194,6 +2442,12 @@ def net_restore_files() -> list[tuple[str, str]]:
         shutil.copyfile(WIFI_BAK, WIFI_FILE)
         WIFI_BAK.unlink()
         todo.append((configured_wifi_iface() or "", "wifi"))
+    if WIFI_CONF_BAK.exists():   # البند 127: إعداد wpa_supplicant القديم (النطاق/البلد)
+        shutil.copyfile(WIFI_CONF_BAK, WIFI_CONF)
+        os.chmod(WIFI_CONF, 0o600)
+        WIFI_CONF_BAK.unlink()
+        if not any(k == "wifi" for _, k in todo) and configured_wifi_iface():
+            todo.append((configured_wifi_iface(), "wifi"))
     if DNS_BAK.exists():
         old = DNS_BAK.read_text()
         if old.strip() == "null":
@@ -2354,7 +2608,7 @@ def net_up_cmd(ifc: str, kind: str, snap=None, base: str = "") -> str:
     if kind != "wifi":
         return f"{ifdown_cmd(ifc, snap)}; ip link set {ifc} up; ifup {ifc}{base}"
     return (f"{ifdown_cmd(ifc, snap)}; {me} wifi-quiesce {ifc}; ip link set {ifc} up; "
-            f"ifup {ifc}{base} || {{ {me} wifi-quiesce {ifc}; ifup {ifc}{base}; }}")
+            f"ifup {ifc}{base} || {{ {me} wifi-quiesce {ifc}; ifup {ifc}{base}; }}; {me} wifi-power {ifc}")
 
 
 def net_revert():
@@ -2374,6 +2628,7 @@ def net_confirm():
     subprocess.run(["systemctl", "stop", "hsef-net-revert*.timer", "hsef-net-revert*.service"], capture_output=True)
     IFACES_BAK.unlink(missing_ok=True)
     WIFI_BAK.unlink(missing_ok=True)
+    WIFI_CONF_BAK.unlink(missing_ok=True)
     DNS_BAK.unlink(missing_ok=True)
     RESOLV_BAK.unlink(missing_ok=True)
     NET_PENDING.unlink(missing_ok=True)
@@ -2456,10 +2711,8 @@ def wifi_connect(ssid: str):
     rfkill_unblock()
     ensure_linkdown_sysctl()
     WIFI_CONF.parent.mkdir(parents=True, exist_ok=True)
-    net = f'network={{\n    ssid="{ssid}"\n    scan_ssid=1\n'
-    net += f'    psk="{psk}"\n' if psk else "    key_mgmt=NONE\n"
-    net += "}\n"
-    WIFI_CONF.write_text("ctrl_interface=/run/wpa_supplicant\nupdate_config=0\n\n" + net)
+    o = wifi_opts()
+    WIFI_CONF.write_text(wifi_conf_text(ssid, psk, o["band"], wifi_country(o)[0]))   # البند 127
     os.chmod(WIFI_CONF, 0o600)
     WIFI_FILE.parent.mkdir(parents=True, exist_ok=True)
     # البند 91: شبكة جديدة = «تلقائي» دائماً (قد تكون عناوينها مختلفة)، ولا رجوع معلّق إلى الشبكة القديمة
@@ -2473,6 +2726,7 @@ def wifi_connect(ssid: str):
             _time.sleep(2)
             dns_apply()
             subprocess.run(["systemctl", "restart", "avahi-daemon"], capture_output=True)
+            wifi_power(wi)   # البند 127
             print(json.dumps({"ok": True, "ip": iface_ipv4(wi)}))
             return
         _time.sleep(1)
@@ -2744,7 +2998,12 @@ def net_fixups():
         pass
     try:
         write_wifi_rules()
+        wifi_hardening()   # البند 127
     except OSError:
+        pass
+    try:
+        wifi_power()   # البند 127: الآن أيضاً دون انتظار إعادة التشغيل
+    except (OSError, subprocess.SubprocessError):
         pass
     try:
         ensure_dns_hook()   # البند 91
@@ -2771,6 +3030,7 @@ def wifi_forget():
     WIFI_FILE.unlink(missing_ok=True)
     WIFI_CONF.unlink(missing_ok=True)
     WIFI_BAK.unlink(missing_ok=True)
+    WIFI_CONF_BAK.unlink(missing_ok=True)
 
 
 # ----------------------------------------------------------------------------- الوقت ووضع بدون إنترنت
@@ -4474,6 +4734,7 @@ def support_report():
     cmd("df", ["df", "-hT", "-x", "tmpfs", "-x", "devtmpfs", "-x", "squashfs"])
     cmd("mdstat", ["cat", "/proc/mdstat"])
     me("net-diag", "net-diag")
+    me("wifi-radio", "wifi-diag")   # البند 127
     me("pad-diag", "pad-diag")
     me("hw-diag", "hw-diag", timeout=90)
     me("memory", "mem-info")   # البند 91: الرامات
@@ -4544,6 +4805,12 @@ def main():
         wifi_scan()
     elif len(a) == 2 and a[0] == "wifi-connect":
         wifi_connect(a[1])
+    elif len(a) in (1, 2) and a[0] == "wifi-power" and (len(a) == 1 or _re.fullmatch(r"[a-z0-9]{1,15}", a[1])):   # البند 127
+        wifi_power(a[1] if len(a) == 2 else None)
+    elif len(a) == 4 and a[0] == "wifi-options":
+        wifi_options(a[1], a[2], a[3])
+    elif a == ["wifi-diag"]:
+        wifi_diag()
     elif a == ["wifi-forget"]:
         wifi_forget()
     elif len(a) == 2 and a[0] == "wifi-hotplug":
