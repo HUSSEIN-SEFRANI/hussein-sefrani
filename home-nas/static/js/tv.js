@@ -1100,21 +1100,69 @@ async function playScreen(t) {
 }
 
 // ============================================================== الفيديو
+// البند 132: تكرار وترتيب عشوائي وحجم الصورة وسرعة التشغيل. الدوال التالية نقية (تُختبر وحدها).
+function shuffleOrder(n, first = -1, last = -1, rnd = Math.random) {
+  const a = [...Array(n).keys()].filter((i) => i !== first);
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  if (first >= 0) return [first, ...a];
+  if (a.length > 1 && a[0] === last) [a[0], a[1]] = [a[1], a[0]];   // لا يتكرر المقطع الأخير متتالياً
+  return a;
+}
+// التالي بعد انتهاء المقطع (manual=false) أو بزر «التالي» (manual=true): رقمه، أو -1 للخروج/البقاء، أو -2 = أعد الخلط وخذ الأول
+function nextIndex(repeat, shuffle, idx, n, order, manual = false) {
+  if (repeat === "one" && !manual) return idx;
+  if (shuffle) {
+    const pos = order.indexOf(idx);
+    if (pos >= 0 && pos + 1 < n) return order[pos + 1];
+    return repeat === "all" ? (n > 1 ? -2 : idx) : -1;
+  }
+  if (idx + 1 < n) return idx + 1;
+  return repeat === "all" ? 0 : -1;
+}
+function prevIndex(shuffle, idx, order) {
+  if (shuffle) { const pos = order.indexOf(idx); return pos > 0 ? order[pos - 1] : -1; }
+  return idx > 0 ? idx - 1 : -1;
+}
+const VID_FITS = [["contain", "ملاءمة"], ["cover", "تقريب"], ["fill", "تمديد"]], VID_SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 function videoScreen(t, paths, idx) {
   stopBg();   // البند 62
+  const ls = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
+  let repeat = ls("hsef-vrep", "none"), shuffle = ls("hsef-vshuf", "0") === "1", fit = ls("hsef-vfit", "contain"), speed = 1, optsOpen = false, optI = 0;
+  if (!["none", "one", "all"].includes(repeat)) repeat = "none";
+  if (!VID_FITS.some((f) => f[0] === fit)) fit = "contain";
+  let order = shuffle ? shuffleOrder(paths.length, idx) : [];
   const el = h(`<div class="player"><video autoplay playsinline></video>${PREP}
     <div class="bigplay" hidden>${A.PAUSE}</div><div class="counter"></div>
     <div class="osd"><div class="tt"></div><div class="bar"><i></i></div><div class="row"><span class="ct">0:00</span><span class="du">0:00</span></div>
-    <div class="keys"><span><b>موافق</b>إيقاف/تشغيل</span><span><b>← →</b>ترجيع/تقديم</span><span><b>↑ ↓</b>الصوت</span><span><b>M</b>كتم</span><span><b>⏮ ⏭</b>السابق/التالي</span><span><b>رجوع</b>خروج</span></div></div></div>`);
+    <div class="vopts" hidden><button type="button" class="js-vrep"></button><button type="button" class="js-vshuf"></button><button type="button" class="js-vfit"></button><button type="button" class="js-vspd"></button></div>
+    <div class="keys"><span><b>موافق</b>إيقاف/تشغيل</span><span><b>← →</b>ترجيع/تقديم</span><span><b>↑ ↓</b>الصوت</span><span><b>M</b>كتم</span><span><b>⏮ ⏭</b>السابق/التالي</span><span><b>${faceIcon("left", 22)}</b>تكرار</span><span><b>${faceIcon("up", 22)}</b>خيارات</span><span><b>رجوع</b>خروج</span></div></div></div>`);
   const v = el.querySelector("video"), osd = el.querySelector(".osd"), bar = el.querySelector(".bar i");
-  const big = el.querySelector(".bigplay"), counter = el.querySelector(".counter");
+  const big = el.querySelector(".bigplay"), counter = el.querySelector(".counter"), opts = el.querySelector(".vopts");
   const fmt = (s) => (isFinite(s) ? `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}` : "0:00");
   let hideT = 0;
   const showOsd = () => {
     osd.classList.remove("hide"); counter.style.opacity = 1;
     clearTimeout(hideT);
-    hideT = setTimeout(() => { if (!v.paused) { osd.classList.add("hide"); counter.style.opacity = 0; } }, 3500);
+    hideT = setTimeout(() => { if (!v.paused && !optsOpen) { osd.classList.add("hide"); counter.style.opacity = 0; } }, 3500);
   };
+  const save = () => { try { localStorage.setItem("hsef-vrep", repeat); localStorage.setItem("hsef-vshuf", shuffle ? "1" : "0"); localStorage.setItem("hsef-vfit", fit); } catch { /* */ } };
+  const btns = [...opts.querySelectorAll("button")];
+  const drawOpts = () => {
+    v.style.objectFit = fit;
+    v.defaultPlaybackRate = speed; v.playbackRate = speed;
+    btns[0].textContent = repeat === "one" ? "🔂 تكرار المقطع" : repeat === "all" ? "🔁 تكرار الكل" : "➡️ بلا تكرار";
+    btns[1].textContent = shuffle ? "🔀 عشوائي" : "🔢 بالتسلسل";
+    btns[2].textContent = `🖼️ ${VID_FITS.find((f) => f[0] === fit)[1]}`;
+    btns[3].textContent = `⏩ ${speed}×`;
+    btns.forEach((b, i) => b.classList.toggle("on", optsOpen && i === optI));
+  };
+  const setRep = () => { repeat = { none: "one", one: "all", all: "none" }[repeat]; save(); drawOpts(); };
+  const setShuf = () => { shuffle = !shuffle; order = shuffle ? shuffleOrder(paths.length, idx) : []; save(); drawOpts(); };
+  const setFit = () => { fit = VID_FITS[(VID_FITS.findIndex((f) => f[0] === fit) + 1) % VID_FITS.length][0]; save(); drawOpts(); };
+  const setSpd = () => { speed = VID_SPEEDS[(VID_SPEEDS.indexOf(speed) + 1) % VID_SPEEDS.length]; drawOpts(); };
+  const acts = [setRep, setShuf, setFit, setSpd];
+  btns.forEach((b, i) => b.addEventListener("click", () => { optI = i; acts[i](); showOsd(); }));
+  const toggleOpts = (on = !optsOpen) => { optsOpen = on; opts.hidden = !on; drawOpts(); showOsd(); };
   let loadTok = 0;
   const load = async (i) => {
     idx = i;
@@ -1125,11 +1173,18 @@ function videoScreen(t, paths, idx) {
     showOsd();
     const src = await videoSource(vinfoUrl(t, paths[i]), fileUrl(t, paths[i]), () => tok === loadTok && el.isConnected, el.querySelector(".prep"));
     if (src === undefined) return;
-    if (!src) { toast("تعذر تجهيز هذا الفيديو للتلفاز"); setTimeout(next, 2500); return; }
+    if (!src) { toast("تعذر تجهيز هذا الفيديو للتلفاز"); setTimeout(() => next(false, true), 2500); return; }
     v.src = src;
+    v.defaultPlaybackRate = speed; v.playbackRate = speed;
     v.play().catch(() => {});
   };
-  const next = () => (idx + 1 < paths.length ? load(idx + 1) : pop());
+  // manual: زر «التالي» لا يكرر المقطع نفسه
+  const next = (manual = false, bad = false) => {
+    let j = nextIndex(bad && repeat === "one" ? "none" : repeat, shuffle, idx, paths.length, order, manual === true);
+    if (j === -2) { order = shuffleOrder(paths.length, -1, idx); j = order[0]; }
+    if (j >= 0) { if (j === idx && !manual) { v.currentTime = 0; v.play().catch(() => {}); } else load(j); }
+    else if (manual) showOsd(); else pop();
+  };
   v.addEventListener("timeupdate", () => {
     bar.style.width = `${(v.currentTime / v.duration) * 100 || 0}%`;
     el.querySelector(".ct").textContent = fmt(v.currentTime);
@@ -1137,8 +1192,8 @@ function videoScreen(t, paths, idx) {
   });
   v.addEventListener("play", () => { big.hidden = true; showOsd(); });
   v.addEventListener("pause", () => { if (!v.ended) { big.hidden = false; showOsd(); } });
-  v.addEventListener("ended", next);
-  v.addEventListener("error", () => { toast("لا يمكن تشغيل هذا الملف على التلفاز"); setTimeout(next, 2500); });
+  v.addEventListener("ended", () => next());
+  v.addEventListener("error", () => { toast("لا يمكن تشغيل هذا الملف على التلفاز"); setTimeout(() => next(false, true), 2500); });
   v.addEventListener("click", () => (v.paused ? v.play() : v.pause()));
   push({
     el,
@@ -1146,16 +1201,25 @@ function videoScreen(t, paths, idx) {
     destroy() { clearTimeout(hideT); v.pause(); v.removeAttribute("src"); v.load(); },
     key(e) {
       const k = e.key;
+      if (optsOpen) {   // صف الخيارات: ← → للتنقل، موافق يغيّر القيمة، رجوع يغلقه
+        const rtl = getComputedStyle(el).direction === "rtl";
+        if (k === "ArrowRight" || k === "ArrowLeft") { optI = (optI + ((k === "ArrowLeft") === rtl ? 1 : -1) + btns.length) % btns.length; drawOpts(); showOsd(); return true; }
+        if (k === "Enter" || k === " ") { acts[optI](); showOsd(); return true; }
+        if (k === "Escape" || k === "ContextMenu" || k === "o" || k === "O") { toggleOpts(false); return true; }
+      }
       if (k === "Enter" || k === " " || k === "MediaPlayPause") { v.paused ? v.play() : v.pause(); return true; }
+      if (k === "F2" || k === "r" || k === "R") { setRep(); toggleOpts(true); return true; }
+      if (k === "ContextMenu" || k === "o" || k === "O") { toggleOpts(true); return true; }
       if (k === "ArrowRight" || k === "MediaFastForward") { v.currentTime = Math.min(v.duration || 0, v.currentTime + 10); showOsd(); return true; }
       if (k === "ArrowLeft" || k === "MediaRewind") { v.currentTime = Math.max(0, v.currentTime - 10); showOsd(); return true; }
       if (k === "ArrowUp") { volUp(); return true; }
       if (k === "ArrowDown") { volDown(); return true; }
-      if (k === "MediaTrackNext" || k === "PageDown") { if (idx + 1 < paths.length) load(idx + 1); else showOsd(); return true; }
-      if (k === "MediaTrackPrevious" || k === "PageUp") { if (idx > 0) load(idx - 1); else { v.currentTime = 0; showOsd(); } return true; }
+      if (k === "MediaTrackNext" || k === "PageDown") { next(true); return true; }
+      if (k === "MediaTrackPrevious" || k === "PageUp") { const j = prevIndex(shuffle, idx, order); if (j >= 0) load(j); else { v.currentTime = 0; showOsd(); } return true; }
       return false;
     },
   });
+  drawOpts();
   load(idx);
 }
 
