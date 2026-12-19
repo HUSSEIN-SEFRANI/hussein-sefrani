@@ -209,15 +209,23 @@ def app_category(app_dir: Path, db, data_paths) -> str:
     """«learn» إن كان التطبيق تعليمياً (يعطي نجمة عند إنهاء الدرس)، وإلا «games» (بلا نجوم).
     المجلد يقرر أولاً: ما في «التعليم» تعليمي، وما في «الألعاب» لعبة. خارجهما يقرر app.json."""
     p = app_dir.resolve()
-    t = (app_cfg().get(p.name) or {}).get("type")   # البند 133: اختيار المدير أولاً
-    if t in ("game", "education"):
-        return "learn" if t == "education" else "games"
+    cfg = app_cfg()
+
+    def chosen(names):   # البند 133: اختيار المدير (المفتاح اسم المجلد الأعلى كما تعرضه اللوحة، ثم اسم مجلد التطبيق نفسه)
+        for n in names:
+            t = (cfg.get(n) or {}).get("type")
+            if t in ("game", "education"):
+                return "learn" if t == "education" else "games"
+        return None
     for kind in ("learn", "games"):
         try:
-            p.relative_to(share_dir(db, data_paths, kind).resolve())
-            return kind
+            rel = p.relative_to(share_dir(db, data_paths, kind).resolve())
         except ValueError:
-            pass
+            continue
+        return chosen([rel.parts[0], p.name] if rel.parts else [p.name]) or kind
+    c = chosen([p.name])
+    if c:
+        return c
     d = p
     while d != d.parent:   # أقرب app.json فوق الملف
         t = app_type(d)

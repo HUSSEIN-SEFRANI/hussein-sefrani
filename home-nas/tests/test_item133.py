@@ -87,6 +87,11 @@ nw = next((x for x in nd.get("learn", []) if x["name"] == "x"), None)
 res.append(ok(nw and nw["new"] and nw["type"] == "game", f"الجديد بعلامة «جديد» ولعبة {r.status_code}"))
 adm.post("/api/admin/tv/apps/config", json={"name": "x", "type": "education"})
 res.append(ok(not row(adm.get("/api/admin/tv/apps").get_json(), "x")["new"], "اختيار المدير يزيل «جديد»"))
+# تطبيق متداخل (مجلد ZIP فيه مجلد التطبيق): اختيار المدير على المجلد الأعلى ينطبق
+(games / "حزمة" / "داخلي").mkdir(parents=True); (games / "حزمة" / "داخلي" / "index.html").write_text("<html></html>")
+adm.post("/api/admin/tv/apps/config", json={"name": "حزمة", "type": "education"})
+with app.test_request_context():
+    res.append(ok(tv.app_category(games / "حزمة" / "داخلي", db, P) == "learn", "تطبيق متداخل يتبع اختيار المجلد الأعلى"))
 # الواجهة
 js = (APP / "static/js/apps/tvadmin.js").read_text(encoding="utf-8")
 res.append(ok("/api/admin/tv/apps/config" in js and "data-ty" in js and "data-ic" in js, "واجهة النوع والرمز"))

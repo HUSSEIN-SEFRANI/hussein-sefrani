@@ -1,6 +1,7 @@
 """البند 115: لغة اللوحة الافتراضية من لغة التنصيب، وتتمة الترجمة (إنجليزي/فرنسي) على مراحل، واختبار لا يسمح بعودة النقص.
 المرحلة 1 (أقسام الأصدقاء): نظرة عامة، الشبكة، المستخدمون، الملفات والمشاركة، النسخ الاحتياطي، الأمان، الدعم.
-المرحلة 2: التلفاز والشاشة والصوت (tvadmin.js وشاشات التلفاز tv.js وtv.py)."""
+المرحلة 2: التلفاز والشاشة والصوت (tvadmin.js وشاشات التلفاز tv.js وtv.py).
+المرحلة 3: الجهاز والتخزين والكاميرات والتطبيقات والعائلة والملفات (i18n-more3.js)."""
 import ast, json, os, re, sys, tempfile
 from pathlib import Path
 
@@ -23,8 +24,9 @@ def keys_of(path):
 
 DICT = keys_of(APP / "static/js/i18n-dict.js")
 MORE = keys_of(APP / "static/js/i18n-more.js")
+MORE3 = keys_of(APP / "static/js/i18n-more3.js")
 MORE4 = keys_of(APP / "static/js/i18n-more4.js")   # البند 133
-KNOWN = set(DICT) | set(MORE) | set(MORE4)
+KNOWN = set(DICT) | set(MORE) | set(MORE3) | set(MORE4)
 
 # ── ١) لغة الجهاز من التنصيب ────────────────────────────────────────────
 res.append(ok(device_lang() == "ar", "بلا install.json ← العربية"))
@@ -46,6 +48,7 @@ res.append(ok("js/i18n-more.js" in html and html.index("i18n-more.js") > html.in
 for t in ("desktop", "share", "auth_base"):
     s = (APP / f"templates/{t}.html").read_text(encoding="utf-8")
     res.append(ok("DEFAULT_LANG" in s and "i18n-more.js" in s, f"قالب {t}: لغة الجهاز والتتمة"))
+    res.append(ok("i18n-more3.js" in s and s.index("i18n-more.js") < s.index("i18n-more3.js") < s.index("js/i18n.js"), f"قالب {t}: i18n-more3.js بعد i18n-more.js وقبل i18n.js"))
 
 js = (APP / "static/js/i18n.js").read_text(encoding="utf-8")
 i_ls, i_ck, i_df = js.index("localStorage.getItem('lang')"), js.index("document.cookie.match"), js.index("window.DEFAULT_LANG")
@@ -137,5 +140,30 @@ for fn in ("tv", "tvvideo"):
         for k in missing(st): pg2[k] = fn
 res.append(ok(not pg2, f"رسائل الخادم للتلفاز (tv.py وtvvideo.py): بلا عبارة ناقصة ({len(pg2)})"))
 for k, w in pg2.items(): print("   ناقص:", w, k)
+
+# ── ٥) المرحلة 3: الجهاز والتخزين والكاميرات والتطبيقات والعائلة والملفات (i18n-more3.js) ─────
+m3 = (APP / "static/js/i18n-more3.js").read_text(encoding="utf-8")
+arr3 = json.loads("{" + m3[m3.index("{\n") + 1: m3.rindex("});")] + "}")
+res.append(ok(len(arr3) > 800, f"i18n-more3.js فيه {len(arr3)} عبارة"))
+res.append(ok(all(isinstance(v, list) and len(v) >= 2 and all(isinstance(x, str) and x.strip() for x in v[:2]) for v in arr3.values()), "المرحلة 3: كل عبارة لها إنجليزية وفرنسية غير فارغتين"))
+res.append(ok(not [k for k in arr3 if re.sub(r"\s+", " ", k) in DICT or re.sub(r"\s+", " ", k) in MORE], "لا تكرار بين i18n-more3.js وبقية القواميس"))
+res.append(ok(not [k for k, v in arr3.items() if LETTER.search(v[0]) or LETTER.search(v[1])], "ترجمات المرحلة 3 بلا حروف عربية"))
+res.append(ok(not [k for k, v in arr3.items() if re.search(r"\S [?:;!»]", v[1])], "المرحلة 3 الفرنسية: مسافة غير منفصلة قبل ؟ : ; ! »"))
+IGNORE3 = {"أإآ"}   # أحرف في تعبير نمطي للبحث لا نص ظاهر
+P3_JS = "apps/device.js apps/system.js apps/cameras.js apps/appstore.js apps/family.js apps/files.js apps/media.js apps/stars.js desktop.js icon-art.js".split()
+for fn in P3_JS:
+    g = [k for k in missing(code_only(APP / "static/js" / fn)) if k not in IGNORE3]
+    res.append(ok(not g, f"المرحلة 3 ({fn}): بلا عبارة ناقصة ({len(g)})"))
+    for k in g[:200]: print("   ناقص:", fn, k)
+# أفعال شريط العمليات (core.js: «جارٍ ال» + فعل)
+core_missing = [f"{a}{v}" for a in ("جارٍ ال", "تم ال", "أُوقف ال", "فشل ال") for v in ("نسخ", "نقل", "حذف") if f"{a}{v}" not in KNOWN]
+res.append(ok(not core_missing and "عملية تعمل على السيرفر" in KNOWN, f"شريط العمليات (core.js): كل الأفعال مترجمة ({len(core_missing)} ناقصة)"))
+for k in core_missing: print("   ناقص: core.js", k)
+pg3 = {}
+for fn in ("storage", "cameras", "appstore", "addons", "hwdb", "stars", "files"):
+    for st in py_strings(APP / f"homenas/{fn}.py"):
+        for k in missing(st): pg3[k] = fn
+res.append(ok(not pg3, f"رسائل الخادم للمرحلة 3 (storage, cameras, appstore, addons, hwdb, stars, files): بلا عبارة ناقصة ({len(pg3)})"))
+for k, w in pg3.items(): print("   ناقص:", w, k)
 
 print(f"\n{sum(res)}/{len(res)} نجح"); sys.exit(0 if all(res) else 1)
