@@ -149,7 +149,7 @@ function ensureVisible(el) {
     else if (r.right > c.right - p) hs.scrollBy({ left: (r.right - c.right + p) / scale, behavior: "smooth" });
     return;
   }
-  const sc = el.closest(".grid-wrap, .list, .opt-list, .dock, .pglass");
+  const sc = el.closest(".grid-wrap, .list, .pglass, .opt-list, .dock");
   if (!sc) return;
   const r = el.getBoundingClientRect(), c = sc.getBoundingClientRect(), p = 34 * scale;
   if (r.top < c.top + p) sc.scrollBy({ top: (r.top - c.top - p) / scale, behavior: "smooth" });
