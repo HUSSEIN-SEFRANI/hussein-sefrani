@@ -128,9 +128,36 @@ def games_share_dir(db, data_paths) -> Path:
     return share_dir(db, data_paths, "games")
 
 
+APP_CFG_KEY = "app_cfg"   # البند 133: {اسم التطبيق: {"type": "game"|"education", "icon": "🎮", "new": true}} يحفظه المدير
+
+
+def app_cfg() -> dict:
+    try:
+        d = json.loads(get_setting(APP_CFG_KEY) or "{}")
+        return d if isinstance(d, dict) else {}
+    except (ValueError, TypeError):
+        return {}
+
+
+def app_cfg_set(name: str, **kw) -> dict:
+    cfg = app_cfg()
+    e = cfg.get(name) if isinstance(cfg.get(name), dict) else {}
+    for k, v in kw.items():
+        if v is None:
+            e.pop(k, None)
+        else:
+            e[k] = v
+    cfg[name] = e
+    set_setting(APP_CFG_KEY, json.dumps(cfg, ensure_ascii=False))
+    return e
+
+
 def app_icon(name: str, d: Path) -> str:
-    """رمز التطبيق في شاشة «الألعاب والتعليم» (البند 129): icon في app.json أولاً، ثم القائمة المرفقة بالاسم، وإلا فارغ."""
+    """رمز التطبيق في شاشة «الألعاب والتعليم» (البند 129): ما اختاره المدير (133)، ثم icon في app.json، ثم القائمة المرفقة بالاسم، وإلا فارغ."""
     from .appicons import APP_ICONS
+    v = (app_cfg().get(name) or {}).get("icon")
+    if isinstance(v, str) and 0 < len(v) <= 8:
+        return v
     try:
         v = json.loads((d / "app.json").read_text(encoding="utf-8")).get("icon")
         if isinstance(v, str) and 0 < len(v) <= 8:
@@ -182,6 +209,9 @@ def app_category(app_dir: Path, db, data_paths) -> str:
     """«learn» إن كان التطبيق تعليمياً (يعطي نجمة عند إنهاء الدرس)، وإلا «games» (بلا نجوم).
     المجلد يقرر أولاً: ما في «التعليم» تعليمي، وما في «الألعاب» لعبة. خارجهما يقرر app.json."""
     p = app_dir.resolve()
+    t = (app_cfg().get(p.name) or {}).get("type")   # البند 133: اختيار المدير أولاً
+    if t in ("game", "education"):
+        return "learn" if t == "education" else "games"
     for kind in ("learn", "games"):
         try:
             p.relative_to(share_dir(db, data_paths, kind).resolve())
@@ -935,7 +965,10 @@ def _apps_in(d: Path) -> list[dict]:
             continue
         sub = _only_sub(x)
         is_app = (x / "index.html").is_file() or bool(sub and (sub[0] / "index.html").is_file())
-        out.append({"name": x.name, "app": is_app, "declared": app_type(x)})
+        c = app_cfg().get(x.name) or {}
+        out.append({"name": x.name, "app": is_app, "declared": app_type(x), "new": bool(c.get("new")),
+                    "type": c.get("type") if c.get("type") in ("game", "education") else None,
+                    "icon": app_icon(x.name, sub[0] if sub and not (x / "index.html").is_file() else x) if is_app else ""})
     return out
 
 
@@ -1033,6 +1066,35 @@ def api_admin_apps_dupes_apply():
     if moved:
         log_action("إزالة الألعاب المكررة", f"{len(moved)} نسخة إلى سلة المحذوفات")
     return jsonify(ok=True, moved=moved, emptied=emptied, apps=api_admin_apps().get_json())
+
+
+APP_TYPES = ("game", "education")
+
+
+@bp.post("/api/admin/tv/apps/config")
+@admin_required
+def api_admin_apps_config():
+    """البند 133: المدير يختار نوع التطبيق (لعبة بلا نجوم / تعليم بنجمة لكل قسم) ورمزه. لا يمس تقدّم الأطفال (يتبع الاسم)."""
+    d = body()
+    name = str(d.get("name") or "")
+    if not name or "/" in name or "\\" in name or name.startswith("."):
+        abort(400)
+    db = get_db()
+    if not any((share_dir(db, paths(), k) / name).is_dir() for k in ("games", "learn")):
+        abort(404, "التطبيق غير موجود")
+    kw = {"new": None}
+    if "type" in d:
+        if d["type"] not in APP_TYPES:
+            abort(400)
+        kw["type"] = d["type"]
+    if "icon" in d:
+        ic = str(d["icon"] or "").strip()
+        if len(ic) > 8:
+            abort(400)
+        kw["icon"] = ic or None
+    app_cfg_set(name, **kw)
+    log_action("تغيير نوع/رمز تطبيق", f"{name}: " + "، ".join(f"{k}={v}" for k, v in kw.items() if k != "new"))
+    return api_admin_apps()
 
 
 @bp.post("/api/admin/tv/apps/move")
@@ -1140,6 +1202,8 @@ def api_admin_apps_upload():
             shutil.rmtree(dst)
         shutil.move(str(app), str(dst))
         set_app_type(dst, "education" if to == "learn" else "game")
+        if not (app_cfg().get(name) or {}).get("type"):   # البند 133: جديد بنوع آمن (لعبة) حتى يختار المدير
+            app_cfg_set(name, type="game", new=True)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     log_action("إضافة تطبيق", f"{name} → {SHARES[to][0]}")
