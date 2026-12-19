@@ -54,12 +54,19 @@
     }
     return PAT;
   };
-  K.tr = (s) => {
-    if (K.lang === "ar" || typeof s !== "string" || !AR.test(s)) return s;
+  const lookup = (s) => {
     const t = s.trim().replace(/\s+/g, " "), v = D[K.lang][t];
     if (typeof v === "string") return s.replace(s.trim(), () => v);
     for (const p of pats()) { const m = p.re.exec(t); if (m) return s.replace(s.trim(), () => p.to.replace(/\{(\w+)\}/g, (x, n) => { const i = p.names.indexOf(n); return i < 0 ? x : K.tr(m[i + 1]); })); }
     return s;
+  };
+  // الأرقام الهندية (٠–٩ و٫) تصير لاتينية في الإنجليزية والفرنسية بعد محاولة المطابقة كما هي
+  const lat = (s) => s.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 1632).replace(/٫/g, ".");
+  K.tr = (s) => {
+    if (K.lang === "ar" || typeof s !== "string" || !AR.test(s)) return s;
+    const r = lookup(s);
+    if (r !== s) return r;
+    return /[٠-٩٫]/.test(s) ? lookup(lat(s)) : s;
   };
   const _strings = K.strings;
   K.strings = (d) => { _strings(d); PAT = null; if (K.lang !== "ar") K.retranslate(); };
@@ -196,6 +203,8 @@
   K.voice = (lang = "ar") => NO_VOICE.test(String(lang)) ? null : (voices().find((v) => v.lang && v.lang.toLowerCase().startsWith(lang)) || null);
   // البند 66: لا صوت آلي من السيرفر (أُلغي البند 58 بطلب صاحب المشروع): القراءة بصوت المتصفح العربي فقط إن وُجد
   K.tts = (text, lang = "ar", rate = 0.85) => {
+    // تطبيق مترجم بلغة غير العربية: النص العربي الذي له ترجمة يُنطق بلغة الشخص (والعربي بلا ترجمة يبقى بصوته العربي)
+    if (lang === "ar" && K.lang !== "ar" && typeof text === "string") { const t = K.tr(text); if (t !== text && !AR.test(t)) { text = t; lang = K.lang; } }
     const v = K.voice(lang);
     if (!v || !text) return false;
     try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = rate; speechSynthesis.speak(u); return true; } catch { return false; }

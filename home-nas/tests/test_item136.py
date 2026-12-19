@@ -3,7 +3,7 @@ from pathlib import Path
 APP = Path(sys.argv[1])
 ok = lambda c, m: print(("✅ " if c else "❌ ") + m) or c
 res = []
-MIN_APPS = 13
+MIN_APPS = 19
 KIT = (APP / "games/_kit/kit.js")
 HARNESS = r'''
 const fs = require("fs");
@@ -36,8 +36,9 @@ out = node('''
 const mk = (l) => { const K = load({ i18n: 1, parentLang: l });
   K.strings({ en: { "ابدأ": "Start", "اللفة {a}/{b}": "Lap {a}/{b}", "الأول · ⭐ {n}": "First · ⭐ {n}", "{a} من {b}": "{a} of {b}" }, fr: { "ابدأ": "Commencer", "اللفة {a}/{b}": "Tour {a}/{b}" } }); return K; };
 const e = mk("en"), f = mk("fr"), a = mk("ar");
-console.log(JSON.stringify([e.tr("ابدأ"), e.tr("  ابدأ "), e.tr("اللفة 2/3"), e.tr("الأول  ·  ⭐ 7"), e.tr("3 من 9"), e.tr("نص مجهول"), f.tr("ابدأ"), f.tr("الأول · ⭐ 7"), a.tr("ابدأ"), e.tr("hello"), e.tr(5)]));''')
-want = ["Start", "  Start ", "Lap 2/3", "First · ⭐ 7", "3 of 9", "نص مجهول", "Commencer", "الأول · ⭐ 7", "ابدأ", "hello", 5]
+e.strings({ en: { "⏱️ {n} ث": "⏱️ {n} s" } });
+console.log(JSON.stringify([e.tr("⏱️ ٠٫٠٣ ث"), e.tr("٢٠ و"), f.tr("٣"), a.tr("٣"), e.tr("ابدأ"), e.tr("  ابدأ "), e.tr("اللفة 2/3"), e.tr("الأول  ·  ⭐ 7"), e.tr("3 من 9"), e.tr("نص مجهول"), f.tr("ابدأ"), f.tr("الأول · ⭐ 7"), a.tr("ابدأ"), e.tr("hello"), e.tr(5)]));''')
+want = ["⏱️ 0.03 s", "20 و", "3", "٣", "Start", "  Start ", "Lap 2/3", "First · ⭐ 7", "3 of 9", "نص مجهول", "Commencer", "الأول · ⭐ 7", "ابدأ", "hello", 5]
 try: got = json.loads(out)
 except Exception: got = out
 res.append(ok(got == want, "K.tr: مطابقة كاملة وبقالب ومسافات زائدة، وعودة للعربية: " + str(got)))
