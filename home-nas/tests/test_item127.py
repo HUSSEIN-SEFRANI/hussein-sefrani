@@ -173,7 +173,8 @@ d = "".join((APP / f"static/js/{f}").read_text(encoding="utf-8") for f in ("i18n
 seg = dev.split("function radioInfo", 1)[1].split("function wifiCard", 1)[0]
 miss = sorted({re.sub(r"\s+", " ", m.group(0)).strip() for m in RUN.finditer(seg)} - {k for k in {re.sub(r"\s+", " ", m.group(0)).strip() for m in RUN.finditer(seg)} if json.dumps(k, ensure_ascii=False) + ":" in d})
 res.append(ok(not miss, f"كل نص جديد له ترجمة إنجليزية وفرنسية {miss[:3]}"))
-cl = (APP / "CHANGELOG.md").read_text(encoding="utf-8").split("## قيد التحضير", 1)[1].split("\n## ", 1)[0]
-res.append(ok("الوايفاي" in cl and "توفير الطاقة" in cl, "سطر في السجل"))
+cl = (APP / "CHANGELOG.md").read_text(encoding="utf-8")
+# السطر يبقى في السجل بعد الإصدار (يتحول عنوانه من «قيد التحضير» إلى رقم الإصدار)، فنبحث في كل الأقسام
+res.append(ok(any(l.startswith("- ") and "الوايفاي" in l and "توفير الطاقة" in l for l in cl.splitlines()), "سطر في السجل"))
 
 print(f"\n{sum(res)}/{len(res)} نجح")

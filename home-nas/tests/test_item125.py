@@ -324,8 +324,8 @@ else:
     res.append(ok(True, "(لا يوجد Playwright هنا: فُحص الخادم والمولّد فقط)"))
 
 cl = (APP / "CHANGELOG.md").read_text(encoding="utf-8")
-m = re.search(r"## قيد التحضير[^\n]*\n(.*?)(?=\n## |\Z)", cl, re.S)
-line = next((l for l in (m.group(1) if m else "").splitlines() if "الكسور" in l), "")
+# السطر يبقى في السجل بعد الإصدار (يتحول عنوانه من «قيد التحضير» إلى رقم الإصدار)، فنبحث في كل الأقسام
+line = next((l for l in cl.splitlines() if l.startswith("- ") and "الكسور" in l), "")
 res.append(ok(bool(line) and len(line) <= 220 and not re.search(r"\.(js|py|html)|البند", line), f"سطر CHANGELOG قصير بلغة المستخدم ({len(line)} حرفاً)"))
 passed = sum(res)
 print(f"{passed}/{len(res)} نجح")
