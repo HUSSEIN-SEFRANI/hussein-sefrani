@@ -1051,6 +1051,13 @@ async function playScreen(t) {
     .map((x) => ({ ...x, tile, kind, key: x.self ? t.title : x.name }));
   const all = [...mk(gl, t, "games"), ...mk(ll, lt, "learn")].filter((x) => !x.self);
   all.sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  // اسم واحد مرة واحدة (نسخة في المجلدين): تبقى نسخة نوعها المكتوب في app.json، وإلا الأولى
+  for (let i = all.length - 1; i > 0; i--) {
+    const a = all[i], b = all[i - 1];
+    if (a.name !== b.name) continue;
+    const want = (x) => x.declared === "education" ? "learn" : x.declared === "game" ? "games" : x.kind;
+    all.splice(want(a) === a.kind && want(b) !== b.kind ? i - 1 : i, 1);
+  }
   const TABS = [["all", "الكل"], ["games", "🍇 ألعاب"], ["learn", "🍃 تعليم"]];
   let tab = "all";
   const el = h(`<div class="bg-play">${header(t, t.title, "")}<div class="pglass"><div class="ptabs"></div><div class="pbody"></div></div>
@@ -1069,9 +1076,10 @@ async function playScreen(t) {
     return n ? `<div class="pn">${st}</div>` : "";
   };
   const thumb = (x, big) => {
-    // رمز لكل تطبيق على خلفية ملوّنة؛ وبلا رمز: غلافه، وإلا أيقونة عامة
-    const inner = x.icon ? `<span class="pem">${esc(x.icon)}</span>`
-      : x.cover ? `<img loading="lazy" src="${fileUrl(x.tile, joinp(x.name, x.cover))}" alt="">` : A.icon(x.type === "game" ? "games" : "folder");
+    // الغلاف أولاً (الأطفال يعرفون اللعبة من صورتها)؛ والرمز لما اختاره المدير، أو إن لم يكن غلاف؛ وإلا أيقونة عامة (البند 138)
+    const img = x.cover ? `<img loading="lazy" src="${fileUrl(x.tile, joinp(x.name, x.cover))}" alt="">` : "";
+    const inner = x.icon && (x.icon_custom || !x.cover) ? `<span class="pem">${esc(x.icon)}</span>`
+      : img || A.icon(x.type === "game" ? "games" : "folder");
     return `<div class="pth ${big ? "pbig" : ""}" style="background:${playGrad(x.name)}">${inner}</div>`;
   };
   const kind = (x) => `<span class="pk ${x.kind === "learn" ? "pe" : "pg"}">${x.kind === "learn" ? "🍃 تعليم" : "🍇 لعبة"}</span>`;
