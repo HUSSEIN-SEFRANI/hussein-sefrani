@@ -8,7 +8,7 @@ css = (APP / "static/css/tv.css").read_text(encoding="utf-8")
 js = (APP / "static/js/tv.js").read_text(encoding="utf-8")
 res.append(ok(re.search(r"\.dock \{[^}]*flex-wrap: wrap[^}]*width: max-content[^}]*max-width: 1220px", css) is not None, "الشريط flex-wrap بعرض max-content وحد 1220"))
 res.append(ok(".dock.two" in css and ".dock.scroll" in css, "أنماط السطرين والتمرير موجودة"))
-res.append(ok('.opt-list, .dock")' in js and "function fitDock" in js and "fitDock(dock)" in js, "ensureVisible يعالج الشريط، وlayoutHome يستدعي fitDock"))
+res.append(ok(re.search(r'\.opt-list, \.dock[,"]', js) is not None and "function fitDock" in js and "fitDock(dock)" in js, "ensureVisible يعالج الشريط، وlayoutHome يستدعي fitDock"))
 res.append(ok("col.y + hh <= limit" in js, "حافة البطاقات تتبع طول الشريط"))
 res.append(ok("## قيد التحضير (الإصدار القادم 2.1.13)" in (APP / "CHANGELOG.md").read_text(encoding="utf-8"), "سطر السجل موجود"))
 
