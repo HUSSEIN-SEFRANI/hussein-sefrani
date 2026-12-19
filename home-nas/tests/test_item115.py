@@ -25,7 +25,8 @@ def keys_of(path):
 DICT = keys_of(APP / "static/js/i18n-dict.js")
 MORE = keys_of(APP / "static/js/i18n-more.js")
 MORE3 = keys_of(APP / "static/js/i18n-more3.js")
-KNOWN = set(DICT) | set(MORE) | set(MORE3)
+MORE4 = keys_of(APP / "static/js/i18n-more4.js")   # البند 133
+KNOWN = set(DICT) | set(MORE) | set(MORE3) | set(MORE4)
 
 # ── ١) لغة الجهاز من التنصيب ────────────────────────────────────────────
 res.append(ok(device_lang() == "ar", "بلا install.json ← العربية"))
