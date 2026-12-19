@@ -127,6 +127,18 @@ def games_share_dir(db, data_paths) -> Path:
     return share_dir(db, data_paths, "games")
 
 
+def app_icon(name: str, d: Path) -> str:
+    """رمز التطبيق في شاشة «الألعاب والتعليم» (البند 129): icon في app.json أولاً، ثم القائمة المرفقة بالاسم، وإلا فارغ."""
+    from .appicons import APP_ICONS
+    try:
+        v = json.loads((d / "app.json").read_text(encoding="utf-8")).get("icon")
+        if isinstance(v, str) and 0 < len(v) <= 8:
+            return v
+    except (OSError, ValueError, AttributeError):
+        pass
+    return APP_ICONS.get(name, "")
+
+
 def app_type(d: Path) -> str | None:
     """النوع المكتوب في app.json داخل مجلد التطبيق: "game" أو "education" (أو None إن لم يوجد)."""
     for f in (d / "app.json", *(x / "app.json" for x in _only_sub(d))):
@@ -1586,7 +1598,7 @@ def api_tv_tile_list(tid):
                 gdir = Path(e.path) / entry if entry else Path(e.path)
                 cover = next((c for c in covers if (gdir / c).is_file()), None)
                 if entry is not None:
-                    items.append({"name": e.name, "type": "game", "entry": entry,
+                    items.append({"name": e.name, "type": "game", "entry": entry, "icon": app_icon(e.name, gdir),
                                   "cover": f"{entry}/{cover}" if (entry and cover) else cover})
                 else:
                     items.append({"name": e.name, "type": "folder", "cover": cover})

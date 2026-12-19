@@ -1046,8 +1046,10 @@ async function playScreen(t) {
     return n ? `<div class="pn">${st}</div>` : "";
   };
   const thumb = (x, big) => {
-    const cover = x.cover ? `<img loading="lazy" src="${fileUrl(x.tile, joinp(x.name, x.cover))}" alt="">` : "";
-    return `<div class="pth ${big ? "pbig" : ""}" style="background:${playGrad(x.name)}">${cover || A.icon(x.type === "game" ? "games" : "folder")}</div>`;
+    // رمز لكل تطبيق على خلفية ملوّنة؛ وبلا رمز: غلافه، وإلا أيقونة عامة
+    const inner = x.icon ? `<span class="pem">${esc(x.icon)}</span>`
+      : x.cover ? `<img loading="lazy" src="${fileUrl(x.tile, joinp(x.name, x.cover))}" alt="">` : A.icon(x.type === "game" ? "games" : "folder");
+    return `<div class="pth ${big ? "pbig" : ""}" style="background:${playGrad(x.name)}">${inner}</div>`;
   };
   const kind = (x) => `<span class="pk ${x.kind === "learn" ? "pe" : "pg"}">${x.kind === "learn" ? "🍃 تعليم" : "🍇 لعبة"}</span>`;
   const render = (focusIdx) => {

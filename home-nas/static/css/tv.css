@@ -916,3 +916,5 @@ svg.face { vertical-align: middle; display: inline-block; }
 .pc.focus, .pcont.focus { transform: scale(1.07); z-index: 1; }
 .pc.focus .pth { box-shadow: 0 0 0 5px #fff, 0 16px 34px rgba(0,0,0,.5); }
 .pcont.focus { background: rgba(255,255,255,.32); box-shadow: 0 0 0 5px #fff, 0 16px 34px rgba(0,0,0,.45); }
+.pem { font-size: 64px; line-height: 1; font-family: "Noto Color Emoji", "Baloo Bhaijaan 2", sans-serif; filter: drop-shadow(0 4px 6px rgba(0,0,0,.35)); }
+.pcont .pem { font-size: 46px; }

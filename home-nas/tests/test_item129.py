@@ -145,4 +145,19 @@ res.append(ok(json.loads((APP / "games/الإنجليزية/app.json").read_text
 js = (APP / "static/js/tv.js").read_text(encoding="utf-8"); css = (APP / "static/css/tv.css").read_text(encoding="utf-8")
 res.append(ok('t.kind === "games" && t.learn_tile) playScreen(t)' in js and "gameScreen(x.tile," in js, "التلفاز يفتح الشاشة المدمجة ويشغّل كل تطبيق من مربع مجلده الأصلي"))
 res.append(ok("backdrop-filter: blur(22px)" in css and ".pglass" in css and ".pbar" in css, "تصميم زجاجي مع شريط تقدّم"))
+
+# رمز لكل تطبيق في الشاشة المدمجة
+from homenas.appicons import APP_ICONS
+names = [p.parent.name for p in (APP / "games").glob("*/app.json")]
+miss = [n for n in names if n not in APP_ICONS]
+res.append(ok(not miss, f"لكل تطبيق مرفق رمز ({len(names)} تطبيقاً)" + (f" ✗ {miss}" if miss else "")))
+res.append(ok(all(0 < len(v) <= 8 for v in APP_ICONS.values()), "كل الرموز قصيرة"))
+db.execute("INSERT INTO tv_tiles(user_id,title,kind,path,icon,color,position,created_at) VALUES (1,'ألعاب','games',?, 'games','#000,#111',0,'x')", (tv.GAMES_PATH,)); db.commit()
+tid = db.execute("SELECT id FROM tv_tiles WHERE kind='games'").fetchone()[0]
+items = c.get(f"/api/tv/tile/{tid}/list?sub=").get_json()["items"]
+ic = {i["name"]: i.get("icon") for i in items}
+res.append(ok(ic.get("لعبة الذاكرة") == "🃏", "قائمة المجلد تعطي رمز كل تطبيق: " + str(ic)))
+(gm / "لعبة جديدة").mkdir(); (gm / "لعبة جديدة/index.html").write_text("x"); (gm / "لعبة جديدة/app.json").write_text(json.dumps({"type": "game", "icon": "🦄"}))
+ic = {i["name"]: i.get("icon") for i in c.get(f"/api/tv/tile/{tid}/list?sub=").get_json()["items"]}
+res.append(ok(ic.get("لعبة جديدة") == "🦄", "icon في app.json لتطبيق جديد يتقدّم على القائمة"))
 print(f"\n{sum(res)}/{len(res)} نجح"); sys.exit(0 if all(res) else 1)
