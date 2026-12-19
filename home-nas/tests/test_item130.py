@@ -10,7 +10,7 @@ res.append(ok(re.search(r"\.dock \{[^}]*flex-wrap: wrap[^}]*width: max-content[^
 res.append(ok(".dock.two" in css and ".dock.scroll" in css, "أنماط السطرين والتمرير موجودة"))
 res.append(ok(re.search(r'\.opt-list, \.dock[,"]', js) is not None and "function fitDock" in js and "fitDock(dock)" in js, "ensureVisible يعالج الشريط، وlayoutHome يستدعي fitDock"))
 res.append(ok("col.y + hh <= limit" in js, "حافة البطاقات تتبع طول الشريط"))
-res.append(ok("## قيد التحضير (الإصدار القادم 2.1.13)" in (APP / "CHANGELOG.md").read_text(encoding="utf-8"), "سطر السجل موجود"))
+res.append(ok("شريط أيقونات التلفاز الرئيسي" in (APP / "CHANGELOG.md").read_text(encoding="utf-8"), "سطر السجل موجود"))
 
 def fn(name):
     m = re.search(r"^function " + name + r"\(.*?^}\n", js, re.S | re.M)
