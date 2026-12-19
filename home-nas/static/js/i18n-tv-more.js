@@ -108,5 +108,10 @@ Object.assign(window.I18N_DICT = window.I18N_DICT || {}, {
 "أسفل": ["down", "bas"],
 "يسار": ["left", "gauche"],
 "يمين": ["right", "droite"],
+"بالتسلسل": ["In order", "Dans l'ordre"],
+"تقريب": ["Zoom", "Zoom"],
+"تمديد": ["Stretch", "Étirer"],
+"خيارات": ["Options", "Options"],
+"ملاءمة": ["Fit", "Ajuster"],
 "افصل اليد وأعد ربطها، ثم «إعداد يد جديدة»": ["Unplug the controller and pair it again, then «Set up a new controller»", "Débranchez la manette et appairez-la à nouveau, puis « Configurer une nouvelle manette »"]
 });
