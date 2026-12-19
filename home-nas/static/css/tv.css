@@ -803,7 +803,6 @@ svg.face { vertical-align: middle; display: inline-block; }
 .pad-test span.on svg.face circle[r="4.8"] { fill: #1e293b; }
 .pad-test span.on svg.face circle:not([r="4.8"]) { fill: rgba(30,41,59,.35); }
 
-<<<<<<< HEAD
 /* البند 63: بطاقات الشاشة الرئيسية الجديدة (التقويم، العائلة، ذكرى من هذا اليوم) */
 .card.hcal, .card.hfam { height: 124px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
 .hcal .lbl, .hfam .lbl { font-size: 14px; font-weight: 700; color: #fde68a; }
@@ -813,7 +812,6 @@ svg.face { vertical-align: middle; display: inline-block; }
 .card.hmem { padding: 0; overflow: hidden; box-sizing: border-box; }
 .hmem img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .hmem .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 16px; font-size: 16px; font-weight: 700; background: linear-gradient(0deg, rgba(0,0,0,.7), transparent); }
-=======
 /* البند 62: إشعار الموسيقى المستمرة في الخلفية */
 .bgmusic { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 80; display: flex; align-items: center; gap: 12px; max-width: 560px;
   padding: 8px 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); background: rgba(15,23,42,.78); backdrop-filter: blur(10px); color: #fff; font: inherit; font-size: 18px; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
@@ -825,7 +823,6 @@ svg.face { vertical-align: middle; display: inline-block; }
 .bgmusic .eq i:nth-child(2) { animation-delay: -.3s; } .bgmusic .eq i:nth-child(3) { animation-delay: -.6s; }
 .bgmusic.paused .eq i { animation: none; height: 5px; background: #fcd34d; }
 @keyframes bgeq { from { height: 4px; } to { height: 18px; } }
->>>>>>> origin/claude/eager-wright-ytkzo1
 
 /* البند 73: «يد التحكم»: قائمة القبضات (أعمدة ثابتة فتتساوى الأزرار)، و«إضافة قبضة»، وصفحة «تعديل» برسم القبضة، ورسالة التأكيد */
 .btn.red { background: #dc2626; color: #fff; }
@@ -896,3 +893,39 @@ svg.face { vertical-align: middle; display: inline-block; }
 .osd .vopts[hidden] { display: none; }
 .osd .vopts button { font: inherit; font-size: 18px; color: #e2e8f0; background: rgba(255,255,255,.12); border: 2px solid transparent; border-radius: 12px; padding: 8px 16px; cursor: pointer; }
 .osd .vopts button.on { border-color: var(--gold); background: rgba(255,255,255,.22); }
+
+/* ------------------------------------------------------------- «الألعاب والتعليم» في مجلد واحد (البند 129) */
+.bg-play { background: radial-gradient(circle at 12% 78%, #f59e0b 0, transparent 30%), radial-gradient(circle at 85% 88%, #22c55e 0, transparent 32%),
+  radial-gradient(circle at 55% 8%, #ec4899 0, transparent 30%), #2e1065; }
+.pglass { position: absolute; top: 92px; bottom: 54px; right: 28px; left: 28px; border-radius: 36px; padding: 18px 26px 26px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+  background: linear-gradient(135deg, rgba(255,255,255,.2), rgba(255,255,255,.06)); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+  border: 2px solid rgba(255,255,255,.26); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.pglass::-webkit-scrollbar { display: none; }
+.ptabs { display: flex; gap: 12px; }
+.ptab { border-radius: 99px; padding: 6px 24px; font-size: 21px; font-weight: 700; background: rgba(255,255,255,.2); border: 1.5px solid rgba(255,255,255,.3); font-family: "Baloo Bhaijaan 2", sans-serif; transition: transform .18s; }
+.ptab.on { background: #fff; color: #4c1d95; }
+.ptab.focus { box-shadow: 0 0 0 4px #fff; transform: scale(1.06); }
+.ptab.on.focus { box-shadow: 0 0 0 4px #fde68a; }
+.ph { margin: 14px 4px 10px; font-family: "Baloo Bhaijaan 2", sans-serif; font-size: 22px; font-weight: 700; color: #e9d5ff; }
+.prec { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; }
+.pcont { display: flex; align-items: center; gap: 14px; text-align: right; border-radius: 24px; padding: 10px; background: rgba(255,255,255,.18); border: 1.5px solid rgba(255,255,255,.3); backdrop-filter: blur(8px); transition: transform .18s; min-width: 0; }
+.pcont .pth { width: 76px; height: 76px; aspect-ratio: 1; flex: none; }
+.ptx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.ptx b { font-family: "Baloo Bhaijaan 2", sans-serif; font-size: 23px; font-weight: 800; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.pk { border-radius: 99px; padding: 0 10px; font-size: 14px; font-weight: 700; }
+.pk.pg { background: #7e22ce; } .pk.pe { background: #15803d; }
+.pgrid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 14px; }
+.pc { display: flex; flex-direction: column; align-items: center; gap: 6px; transition: transform .18s; min-width: 0; }
+.pth { position: relative; width: 100%; aspect-ratio: 5/4; border-radius: 20px; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  box-shadow: inset 0 -6px 14px rgba(0,0,0,.22), 0 8px 18px rgba(0,0,0,.35); }
+.pth img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pth > svg { width: 52%; height: 52%; }
+.pnm { font-family: "Baloo Bhaijaan 2", sans-serif; font-size: 16px; font-weight: 700; line-height: 1.15; text-align: center; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pbar { width: 100%; height: 10px; border-radius: 9px; background: rgba(255,255,255,.22); overflow: hidden; }
+.pbar i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, #fde68a, #f59e0b); }
+.pn { font-size: 14px; color: #e9d5ff; } .pst { color: #fde68a; }
+.pc.focus, .pcont.focus { transform: scale(1.07); z-index: 1; }
+.pc.focus .pth { box-shadow: 0 0 0 5px #fff, 0 16px 34px rgba(0,0,0,.5); }
+.pcont.focus { background: rgba(255,255,255,.32); box-shadow: 0 0 0 5px #fff, 0 16px 34px rgba(0,0,0,.45); }
+.pem { font-size: 44px; line-height: 1; font-family: "Noto Color Emoji", "Baloo Bhaijaan 2", sans-serif; filter: drop-shadow(0 4px 6px rgba(0,0,0,.35)); }
+.pcont .pem { font-size: 40px; }

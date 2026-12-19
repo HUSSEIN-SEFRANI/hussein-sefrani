@@ -65,6 +65,23 @@ def recycle_base(root: Root, target: Path) -> Path:
     return root.path
 
 
+def trash_path(root: Root, target: Path, *, permanent_ok: bool = True) -> None:
+    """ينقل الملف أو المجلد إلى #recycle في جذره؛ وفي البطاقة الخارجية أو من داخل السلة يحذف نهائياً
+    (ما لم يكن permanent_ok=False فيرفع PermissionError دون أي تغيير). مشتركة بين مدير الملفات والتلفاز (البند 131)."""
+    rbase = recycle_base(root, target)
+    recycle = rbase / RECYCLE
+    if root.kind == "removable" or is_within(target.resolve(), recycle.resolve()):
+        if not permanent_ok:
+            raise PermissionError("permanent")
+        # حذف نهائي من البطاقة أو من داخل سلة المحذوفات
+        shutil.rmtree(target) if target.is_dir() and not target.is_symlink() else target.unlink()
+    else:
+        rel = target.resolve().relative_to(rbase.resolve())
+        dest = unique_path(recycle / rel)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(target), dest)
+
+
 @bp.get("/api/files/roots")
 @login_required
 def api_roots():
@@ -171,16 +188,7 @@ def api_delete():
             if not (target.exists() or target.is_symlink()):
                 job["done_files"] += 1
                 continue
-            rbase = recycle_base(root, target)
-            recycle = rbase / RECYCLE
-            if root.kind == "removable" or is_within(target.resolve(), recycle.resolve()):
-                # حذف نهائي من البطاقة أو من داخل سلة المحذوفات
-                shutil.rmtree(target) if target.is_dir() and not target.is_symlink() else target.unlink()
-            else:
-                rel = target.resolve().relative_to(rbase.resolve())
-                dest = unique_path(recycle / rel)
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(target), dest)
+            trash_path(root, target)
             affected.append(target.parent)
             job["count"] += 1
             job["done_files"] += 1

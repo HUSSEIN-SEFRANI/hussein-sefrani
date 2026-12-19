@@ -149,7 +149,7 @@ function ensureVisible(el) {
     else if (r.right > c.right - p) hs.scrollBy({ left: (r.right - c.right + p) / scale, behavior: "smooth" });
     return;
   }
-  const sc = el.closest(".grid-wrap, .list, .opt-list, .dock");
+  const sc = el.closest(".grid-wrap, .list, .opt-list, .dock, .pglass");
   if (!sc) return;
   const r = el.getBoundingClientRect(), c = sc.getBoundingClientRect(), p = 34 * scale;
   if (r.top < c.top + p) sc.scrollBy({ top: (r.top - c.top - p) / scale, behavior: "smooth" });
@@ -930,6 +930,7 @@ function openTile(t) {
   else if (t.kind === "onthisday") onThisDayScreen(t);
   else if (t.kind === "addon") appScreen(`/addons/${t.path}/tv.html`, t.title);   // البند 97: إضافة تلفاز
   else if (t.kind === "messages") appScreen("/tv/letters/", "الرسائل");   // البند 46
+  else if (t.kind === "games" && t.learn_tile) playScreen(t);   // البند 129: الألعاب والتعليم في مجلد واحد
   else browseScreen(t, "");
 }
 const isKid = () => me && me.user.role !== "adult";
@@ -1010,10 +1011,92 @@ async function browseScreen(t, sub) {
       const paths = same.map((y) => joinp(sub, y.name));
       if (x.type === "video") videoScreen(t, paths, idx);
       else if (x.type === "audio") audioScreen(t, paths, idx);
-      else viewerScreen(paths.map((q) => ({ src: fileUrl(t, q), name: q.split("/").pop().replace(/\.[^.]+$/, "") })), idx);
+      else {
+        // البند 131: الحذف للمدير فقط ولمجلد يقبل الكتابة (والسيرفر يتحقق أيضاً)
+        const canDel = !!(d.can_delete && me && me.user && me.user.admin);
+        const delImg = !canDel ? null : async (it) => {
+          try { await api(`/api/tv/tile/${t.id}/delete`, { json: { path: it.path } }); } catch (e) { toast(e.message, 5000); return false; }
+          const k = items.findIndex((y) => y.type === "image" && joinp(sub, y.name) === it.path);
+          if (k >= 0) { items.splice(k, 1); el.querySelectorAll(".it")[k]?.remove(); el.querySelectorAll(".it").forEach((c, n) => { c.dataset.i = n; }); }
+          return true;
+        };
+        viewerScreen(paths.map((q) => ({ path: q, src: fileUrl(t, q), name: q.split("/").pop().replace(/\.[^.]+$/, "") })), idx, false, x.type === "image" ? delImg : null);
+      }
     }
   }));
   push({ el, initial: () => el.querySelector(".it") || el.querySelector(".js-back") });
+}
+
+
+// ============================================================== «الألعاب والتعليم» في مجلد واحد (البند 129)
+// المجلدان المشتركان يبقيان منفصلين على القرص وSMB، والتلفاز يعرضهما معاً: تبويبات، و«أكمل من حيث توقفت»، وشريط تقدّم للتعليم.
+// كل تطبيق يُفتح من مربع مجلده الأصلي، فتبقى قواعد النجوم و«تعلّم ثم العب» ووقت اللعب كما هي.
+const PLAY_GRAD = [["#3b82f6", "#06b6d4"], ["#22c55e", "#15803d"], ["#f97316", "#ef4444"], ["#6366f1", "#3b82f6"], ["#eab308", "#f97316"],
+  ["#ec4899", "#a855f7"], ["#14b8a6", "#2563eb"], ["#f59e0b", "#b45309"], ["#8b5cf6", "#6d28d9"]];
+const playGrad = (name) => { let n = 0; for (const c of name) n = (n * 31 + c.charCodeAt(0)) >>> 0; const g = PLAY_GRAD[n % PLAY_GRAD.length]; return `linear-gradient(135deg,${g[0]},${g[1]})`; };
+const recentKey = () => `hsef-recent-${me?.user?.id ?? 0}`;
+function recentGet() { try { return JSON.parse(localStorage.getItem(recentKey()) || "[]"); } catch { return []; } }
+function recentAdd(kind, name) {
+  try { localStorage.setItem(recentKey(), JSON.stringify([{ kind, name }, ...recentGet().filter((x) => !(x.kind === kind && x.name === name))].slice(0, 6))); } catch { /* */ }
+}
+
+async function playScreen(t) {
+  const lt = { ...t, id: t.learn_tile, kind: "learn" };
+  let gl, ll, info = { done: {}, sections: {} };
+  try {
+    [gl, ll] = await Promise.all([api(`/api/tv/tile/${t.id}/list?sub=`), api(`/api/tv/tile/${lt.id}/list?sub=`)]);
+    try { info = await api("/api/tv/play-info"); } catch { info = { done: {}, sections: {} }; }
+  } catch (e) { toast(e.message); return; }
+  const mk = (d, tile, kind) => (d.items || []).filter((x) => x.type === "game" || x.type === "folder")
+    .map((x) => ({ ...x, tile, kind, key: x.self ? t.title : x.name }));
+  const all = [...mk(gl, t, "games"), ...mk(ll, lt, "learn")].filter((x) => !x.self);
+  all.sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  const TABS = [["all", "الكل"], ["games", "🍇 ألعاب"], ["learn", "🍃 تعليم"]];
+  let tab = "all";
+  const el = h(`<div class="bg-play">${header(t, t.title, "")}<div class="pglass"><div class="ptabs"></div><div class="pbody"></div></div>
+    ${hints([["موافق", "تشغيل"], ["رجوع", "الرئيسية"]])}</div>`);
+  el.querySelector(".js-back").addEventListener("click", pop);
+  const open = (x) => {
+    if (x.type === "folder") { browseScreen(x.tile, x.name); return; }
+    recentAdd(x.kind, x.name);
+    gameScreen(x.tile, joinp(x.name, x.entry || ""));
+  };
+  const prog = (x) => {
+    if (x.kind !== "learn") return "";
+    const n = info.done[x.name] || 0, tot = info.sections[x.name] || 0;
+    const st = n ? `<span class="pst">${"★".repeat(Math.min(n, 5))}${n > 5 ? ` ${n}` : ""}</span>` : "";
+    if (tot) return `<div class="pbar"><i style="width:${Math.min(100, Math.round(n / tot * 100))}%"></i></div><div class="pn"><bdi dir="ltr">${n} / ${tot}</bdi> ${st}</div>`;
+    return n ? `<div class="pn">${st}</div>` : "";
+  };
+  const thumb = (x, big) => {
+    // رمز لكل تطبيق على خلفية ملوّنة؛ وبلا رمز: غلافه، وإلا أيقونة عامة
+    const inner = x.icon ? `<span class="pem">${esc(x.icon)}</span>`
+      : x.cover ? `<img loading="lazy" src="${fileUrl(x.tile, joinp(x.name, x.cover))}" alt="">` : A.icon(x.type === "game" ? "games" : "folder");
+    return `<div class="pth ${big ? "pbig" : ""}" style="background:${playGrad(x.name)}">${inner}</div>`;
+  };
+  const kind = (x) => `<span class="pk ${x.kind === "learn" ? "pe" : "pg"}">${x.kind === "learn" ? "🍃 تعليم" : "🍇 لعبة"}</span>`;
+  const render = (focusIdx) => {
+    const list = all.filter((x) => tab === "all" || x.kind === tab);
+    const rec = tab === "all" ? recentGet().map((r) => all.find((x) => x.kind === r.kind && x.name === r.name)).filter(Boolean).slice(0, 3) : [];
+    el.querySelector(".ptabs").innerHTML = TABS.map(([k, l]) => `<button class="ptab f ${k === tab ? "on" : ""}" data-t="${k}">${l}</button>`).join("");
+    el.querySelector(".pbody").innerHTML = (rec.length ? `<h2 class="ph">▶ أكمل من حيث توقفت</h2><div class="prec">${rec.map((x, i) =>
+      `<button class="pcont f" data-r="${i}">${thumb(x)}<div class="ptx"><b>${esc(x.name)}</b>${kind(x)}${prog(x)}</div></button>`).join("")}</div>` : "")
+      + (list.length ? `<h2 class="ph">${esc(TABS.find((q) => q[0] === tab)[1])}</h2><div class="pgrid">${list.map((x, i) =>
+        `<button class="pc f" data-i="${i}">${thumb(x)}<div class="pnm">${esc(x.name)}</div>${x.kind === "learn" ? prog(x) : ""}</button>`).join("")}</div>`
+        : `<div class="empty"><div>لا يوجد شيء هنا بعد.</div></div>`);
+    el.querySelectorAll(".ptab").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.t; render(); setFocus(el.querySelector(`.ptab[data-t="${tab}"]`) || null); }));
+    el.querySelectorAll(".pcont").forEach((b) => b.addEventListener("click", () => open(rec[+b.dataset.r])));
+    el.querySelectorAll(".pc").forEach((b) => b.addEventListener("click", () => open(list[+b.dataset.i])));
+  };
+  const selOf = (f) => (!f ? null : f.dataset.t ? `.ptab[data-t="${f.dataset.t}"]` : f.dataset.r ? `.pcont[data-r="${f.dataset.r}"]` : f.dataset.i ? `.pc[data-i="${f.dataset.i}"]` : null);
+  // عند الرجوع من تطبيق: نحدّث «أكمل» والتقدّم ونُبقي التركيز على البطاقة نفسها
+  const redraw = () => { const sel = selOf(cur); render(); if (sel) setFocus(el.querySelector(sel) || el.querySelector(".pc") || el.querySelector(".ptab")); };
+  let shown = false;
+  render();
+  push({
+    el, initial: () => el.querySelector(".pcont") || el.querySelector(".pc") || el.querySelector(".ptab"),
+    onShow: () => { if (!shown) { shown = true; return; } redraw(); api("/api/tv/play-info").then((d) => { info = d; if (top()?.el === el) redraw(); }).catch(() => {}); },
+  });
 }
 
 // ============================================================== الفيديو

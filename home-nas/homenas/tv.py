@@ -62,14 +62,15 @@ EDU_APPS = ("حروفي العربية", "الكلمة المفقودة", "جم�
             "التركية", "السويدية", "حفظ القرآن", "الوضوء والصلاة", "قصص الأنبياء", "موسوعة الحيوانات",
             "عالم الحيوان", "سارة والتفكير")
 
+# البند 134: لا مربع «القرآن الكريم» بين مربعات المستخدم الجديد (كان مجلداً فارغاً دائماً)؛ يضيفه المدير يدوياً بأيقونة quran
 DEFAULT_TILES = {
     "kid": [("رسوم متحركة", "media", "cartoon", 0), ("أناشيد", "media", "music", 1), ("عالم الحيوان", "media", "animals", 2),
             ("عالم الرياضيات", "media", "math", 3), ("ألعاب", "games", "games", 4), ("التعليم", "learn", "letters", 2),
-            ("صوري", "photos", "photos", 5), ("فيديوهاتي", "media", "video", 6), ("القرآن الكريم", "media", "quran", 7)],
+            ("صوري", "photos", "photos", 5), ("فيديوهاتي", "media", "video", 6)],
     "little": [("ألعاب", "games", "games", 4), ("التعليم", "learn", "letters", 2), ("رسوم متحركة", "media", "cartoon", 0),
                ("أناشيد", "media", "music", 1), ("عالم الحيوان", "media", "animals", 2)],
     "adult": [("صوري", "photos", "photos", 5), ("الفيديو", "media", "video", 3), ("الأفلام", "media", "film", 9),
-              ("الصوتيات", "media", "music", 2), ("القرآن الكريم", "media", "quran", 7), ("ألعاب", "games", "games", 4),
+              ("الصوتيات", "media", "music", 2), ("ألعاب", "games", "games", 4),
               ("التعليم", "learn", "letters", 2)],
 }
 
@@ -125,6 +126,18 @@ def share_dir(db, data_paths, kind: str = "games") -> Path:
 
 def games_share_dir(db, data_paths) -> Path:
     return share_dir(db, data_paths, "games")
+
+
+def app_icon(name: str, d: Path) -> str:
+    """رمز التطبيق في شاشة «الألعاب والتعليم» (البند 129): icon في app.json أولاً، ثم القائمة المرفقة بالاسم، وإلا فارغ."""
+    from .appicons import APP_ICONS
+    try:
+        v = json.loads((d / "app.json").read_text(encoding="utf-8")).get("icon")
+        if isinstance(v, str) and 0 < len(v) <= 8:
+            return v
+    except (OSError, ValueError, AttributeError):
+        pass
+    return APP_ICONS.get(name, "")
 
 
 def app_type(d: Path) -> str | None:
@@ -500,6 +513,23 @@ def tile_folder(owner, tile) -> Path | None:
     except Exception:
         return None
     return p
+
+
+def tile_write_root(owner, tile):
+    """البند 131: جذر قابل للكتابة لمجلد المربع إن كان صاحبه مديراً وله كتابة عليه (وإلا None)."""
+    if not owner["is_admin"] or not tile["path"] or tile["kind"] in NOFOLDER:
+        return None
+    from .vfs import Root, resolve
+    sp = SHARE_PATH.get(tile["kind"])
+    try:
+        if sp and (tile["path"] == sp or tile["path"].startswith(sp + "/")):
+            from .core import paths
+            base = share_dir(get_db(), paths(), tile["kind"])
+            return Root(sp.strip("/"), sp.strip("/"), base, "rw", "share")
+        root, _p = resolve(owner, tile["path"], need_write=True)
+        return root
+    except Exception:
+        return None
 
 
 def safe_sub(base: Path, sub: str) -> Path:
@@ -1362,6 +1392,28 @@ def api_tv_leave():
     return jsonify(ok=True, lang=tv_lang())
 
 
+@bp.get("/api/tv/play-info")
+def api_tv_play_info():
+    """تقدّم الشخص في تطبيقات التعليم لشاشة «الألعاب والتعليم»: عدد الأقسام المنجزة، وعدد الأقسام الكلي إن ذكره app.json (sections)."""
+    u = tv_user()
+    db = get_db()
+    done = {r["app"]: r["n"] for r in db.execute("SELECT app, COUNT(*) AS n FROM stars_lessons WHERE user_id=? GROUP BY app", (u["id"],))}
+    sections = {}
+    try:
+        for d in share_dir(db, paths(), "learn").iterdir():
+            f = d / "app.json"
+            if d.is_dir() and f.is_file():
+                try:
+                    n = int(json.loads(f.read_text(encoding="utf-8")).get("sections") or 0)
+                except (OSError, ValueError, TypeError, AttributeError):
+                    n = 0
+                if n > 0:
+                    sections[d.name] = n
+    except OSError:
+        pass
+    return jsonify(done=done, sections=sections)
+
+
 @bp.get("/api/tv/home")
 def api_tv_home():
     u = tv_user()
@@ -1378,6 +1430,14 @@ def api_tv_home():
     tiles += extra_tiles(db, u)
     if not islamic_on():   # البند 120: مربع «القرآن الكريم»
         tiles = [t for t in tiles if t.get("icon") != "quran"]
+    # البند 129: «الألعاب» و«التعليم» مجلد واحد على التلفاز (المجلدان يبقيان منفصلين على القرص وSMB)
+    gt = next((t for t in tiles if t["kind"] == "games"), None)
+    lt = next((t for t in tiles if t["kind"] == "learn"), None)
+    if gt and lt:
+        tiles = [t for t in tiles if t is not lt]
+        gt["learn_tile"] = lt["id"]
+        if gt["title"] == "ألعاب":
+            gt["title"] = "الألعاب والتعليم"
     s = tv_settings()
     from . import welcome
     daily = session.get("tv_daily")
@@ -1526,7 +1586,7 @@ def api_tv_tile_list(tid):
         abort(400)
     base = tile_folder(u, t)
     if base is None or not base.is_dir():
-        return jsonify(tile=tile_dict(t), items=[], missing=True)
+        return jsonify(tile=tile_dict(t), items=[], missing=True, can_delete=False)
     folder = safe_sub(base, request.args.get("sub", ""))
     items = []
     covers = ("cover.jpg", "cover.png", "cover.jpeg", "icon.png", "folder.jpg")
@@ -1556,7 +1616,7 @@ def api_tv_tile_list(tid):
                 gdir = Path(e.path) / entry if entry else Path(e.path)
                 cover = next((c for c in covers if (gdir / c).is_file()), None)
                 if entry is not None:
-                    items.append({"name": e.name, "type": "game", "entry": entry,
+                    items.append({"name": e.name, "type": "game", "entry": entry, "icon": app_icon(e.name, gdir),
                                   "cover": f"{entry}/{cover}" if (entry and cover) else cover})
                 else:
                     items.append({"name": e.name, "type": "folder", "cover": cover})
@@ -1574,7 +1634,8 @@ def api_tv_tile_list(tid):
     if vids:
         import threading
         threading.Thread(target=_tvv().prefetch, args=(vids,), daemon=True).start()
-    return jsonify(tile=tile_dict(t), items=items, sub=request.args.get("sub", ""))
+    return jsonify(tile=tile_dict(t), items=items, sub=request.args.get("sub", ""),
+                   can_delete=tile_write_root(u, t) is not None)
 
 
 def tile_file(tid) -> Path:
@@ -1971,6 +2032,34 @@ def api_tv_photo_delete(mid):
     except Exception:
         pass
     log_action("حذف صورة من التلفاز", f"{row['name']} (نُقلت إلى سلة المحذوفات)", u["username"])
+    return jsonify(ok=True)
+
+
+@bp.post("/api/tv/tile/<int:tid>/delete")
+def api_tv_tile_delete(tid):
+    """البند 131: المدير يحذف صورة من مجلد مربع (مشترك أو شخصي)؛ تنتقل إلى سلة المحذوفات دائماً (لا حذف نهائي)."""
+    u, t = my_tile(tid)
+    if not u["is_admin"]:
+        abort(403, "الحذف للمدير فقط")
+    root = tile_write_root(u, t)
+    if root is None:
+        abort(403, "لا تملك صلاحية الكتابة في هذا المجلد")
+    base = tile_folder(u, t)
+    sub = str((body().get("path") or ""))
+    if not sub.strip() or sub.startswith(("/", "\\")):
+        abort(400)
+    p = safe_sub(base, sub)
+    if p == base.resolve() or p.suffix.lower() not in IMAGE_EXT:
+        abort(400, "الحذف للصور فقط")
+    if p.is_symlink() or not p.is_file():
+        abort(404)
+    from .files import trash_path, touched
+    try:
+        trash_path(root, p, permanent_ok=False)
+    except PermissionError:
+        abort(400, "هذا القرص خارجي: لا يُحذف منه من التلفاز")
+    touched(p.parent)
+    log_action("حذف صورة من التلفاز", f"{p.name} (نُقلت إلى سلة المحذوفات)", u["username"])
     return jsonify(ok=True)
 
 
