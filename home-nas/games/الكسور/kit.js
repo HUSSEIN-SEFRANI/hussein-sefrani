@@ -41,9 +41,64 @@
     if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
     return s;
   };
+  // ترجمة تلقائية (البند 136): بعد تحميل قاموس التطبيق (K.strings) تُترجم نصوص الصفحة وخصائصها (placeholder/title/aria-label/alt) ونصوص Canvas
+  // التي يطابق نصّها مفتاحاً في القاموس (كاملاً، أو بقالب فيه {n}). ما لا مفتاح له يبقى عربياً. لا تمسّ document.title ولا الحقول (value).
+  const AR = /[\u0600-\u06FF]/;
+  let PAT = null;
+  const pats = () => {
+    if (PAT) return PAT;
+    PAT = [];
+    for (const k of Object.keys(D[K.lang] || {})) if (/\{\w+\}/.test(k) && typeof D[K.lang][k] === "string") {
+      const names = []; const re = k.split(/(\{\w+\})/).map((p) => { const m = /^\{(\w+)\}$/.exec(p); if (m) { names.push(m[1]); return "([\\s\\S]+?)"; } return p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"); }).join("");
+      PAT.push({ re: new RegExp("^" + re + "$"), names, to: D[K.lang][k] });
+    }
+    return PAT;
+  };
+  const lookup = (s) => {
+    // حرف واحد (مثل «و» أو «ك») قد يكون حرف محتوى تعليمي لا كلمة واجهة: لا يُترجم تلقائياً (K.t الصريح يبقى يعمل)
+    if (s.trim().length < 2) return s;
+    const t = s.trim().replace(/\s+/g, " "), v = D[K.lang][t];
+    if (typeof v === "string") return s.replace(s.trim(), () => v);
+    for (const p of pats()) { const m = p.re.exec(t); if (m) return s.replace(s.trim(), () => p.to.replace(/\{(\w+)\}/g, (x, n) => { const i = p.names.indexOf(n); return i < 0 ? x : K.tr(m[i + 1]); })); }
+    return s;
+  };
+  // الأرقام الهندية (٠–٩ و٫) تصير لاتينية في الإنجليزية والفرنسية بعد محاولة المطابقة كما هي
+  const lat = (s) => s.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 1632).replace(/٫/g, ".");
+  K.tr = (s) => {
+    if (K.lang === "ar" || typeof s !== "string" || !AR.test(s)) return s;
+    const r = lookup(s);
+    if (r !== s) return r;
+    return /[٠-٩٫]/.test(s) ? lookup(lat(s)) : s;
+  };
+  const _strings = K.strings;
+  K.strings = (d) => { _strings(d); PAT = null; if (K.lang !== "ar") K.retranslate(); };
+  const ATTRS = ["placeholder", "title", "aria-label", "alt"];
+  const fixNode = (n) => {
+    if (n.nodeType === 3) { const v = n.nodeValue; if (v && AR.test(v)) { const r = K.tr(v); if (r !== v) n.nodeValue = r; } return; }
+    if (n.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA)$/.test(n.tagName)) return;
+    for (const a of ATTRS) if (n.hasAttribute && n.hasAttribute(a)) { const v = n.getAttribute(a); if (AR.test(v)) { const r = K.tr(v); if (r !== v) n.setAttribute(a, r); } }
+    for (let c = n.firstChild; c; c = c.nextSibling) fixNode(c);
+  };
+  K.retranslate = () => { try { if (document.body) fixNode(document.body); } catch {} };
+  if (K.lang !== "ar") {
+    try {
+      const P = window.CanvasRenderingContext2D && window.CanvasRenderingContext2D.prototype;
+      if (P) for (const f of ["fillText", "strokeText", "measureText"]) { const o = P[f]; if (o) P[f] = function (t, ...r) { return o.call(this, K.tr(String(t)), ...r); }; }
+    } catch {}
+    try {
+      const go = () => { K.retranslate(); new MutationObserver((ms) => { for (const m of ms) { if (m.type === "attributes" || m.type === "characterData") fixNode(m.target); else m.addedNodes.forEach(fixNode); } })
+        .observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS }); };
+      if (document.body) go(); else document.addEventListener("DOMContentLoaded", go);
+    } catch {}
+  }
   K.dir = K.lang === "ar" ? "rtl" : "ltr";
   try { if (document.documentElement.hasAttribute("data-i18n")) { document.documentElement.lang = K.lang; document.documentElement.dir = K.dir; } } catch {}
   K.arrow = () => (K.lang === "ar" ? "←" : "→");   // «التالي»: السهم يتبع اتجاه اللغة
+  // أجزاء سطر المساعدة الشائعة (تظهر عقداً نصية منفصلة بين وسوم <b>) وكلمات عامة
+  K.strings({
+    en: { "الأسهم": "Arrows", "للتنقل ·": "to move ·", "للتنقل": "to move", "أو": "or", "و": "and", "للاختيار ·": "to choose ·", "للاختيار": "to choose", "للرجوع ·": "to go back ·", "للرجوع": "to go back", "للخروج من اللعبة": "to leave the game", "للخروج": "to exit", "رجوع": "Back", "موافق": "OK", "العربية": "Arabic", "نعم": "Yes", "لا": "No" },
+    fr: { "الأسهم": "Flèches", "للتنقل ·": "pour se déplacer ·", "للتنقل": "pour se déplacer", "أو": "ou", "و": "et", "للاختيار ·": "pour choisir ·", "للاختيار": "pour choisir", "للرجوع ·": "pour revenir ·", "للرجوع": "pour revenir", "للخروج من اللعبة": "pour quitter le jeu", "للخروج": "pour quitter", "رجوع": "Retour", "موافق": "OK", "العربية": "Arabe", "نعم": "Oui", "لا": "Non" },
+  });
   K.strings({
     en: {
       "→ رجوع": "← Back", "حاول مرة أخرى 💪": "Try again 💪",
@@ -150,6 +205,8 @@
   K.voice = (lang = "ar") => NO_VOICE.test(String(lang)) ? null : (voices().find((v) => v.lang && v.lang.toLowerCase().startsWith(lang)) || null);
   // البند 66: لا صوت آلي من السيرفر (أُلغي البند 58 بطلب صاحب المشروع): القراءة بصوت المتصفح العربي فقط إن وُجد
   K.tts = (text, lang = "ar", rate = 0.85) => {
+    // تطبيق مترجم بلغة غير العربية: النص العربي الذي له ترجمة يُنطق بلغة الشخص (والعربي بلا ترجمة يبقى بصوته العربي)
+    if (lang === "ar" && K.lang !== "ar" && typeof text === "string") { const t = K.tr(text); if (t !== text && !AR.test(t)) { text = t; lang = K.lang; } }
     const v = K.voice(lang);
     if (!v || !text) return false;
     try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = rate; speechSynthesis.speak(u); return true; } catch { return false; }
