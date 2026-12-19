@@ -62,14 +62,15 @@ EDU_APPS = ("حروفي العربية", "الكلمة المفقودة", "جم�
             "التركية", "السويدية", "حفظ القرآن", "الوضوء والصلاة", "قصص الأنبياء", "موسوعة الحيوانات",
             "عالم الحيوان", "سارة والتفكير")
 
+# البند 134: لا مربع «القرآن الكريم» بين مربعات المستخدم الجديد (كان مجلداً فارغاً دائماً)؛ يضيفه المدير يدوياً بأيقونة quran
 DEFAULT_TILES = {
     "kid": [("رسوم متحركة", "media", "cartoon", 0), ("أناشيد", "media", "music", 1), ("عالم الحيوان", "media", "animals", 2),
             ("عالم الرياضيات", "media", "math", 3), ("ألعاب", "games", "games", 4), ("التعليم", "learn", "letters", 2),
-            ("صوري", "photos", "photos", 5), ("فيديوهاتي", "media", "video", 6), ("القرآن الكريم", "media", "quran", 7)],
+            ("صوري", "photos", "photos", 5), ("فيديوهاتي", "media", "video", 6)],
     "little": [("ألعاب", "games", "games", 4), ("التعليم", "learn", "letters", 2), ("رسوم متحركة", "media", "cartoon", 0),
                ("أناشيد", "media", "music", 1), ("عالم الحيوان", "media", "animals", 2)],
     "adult": [("صوري", "photos", "photos", 5), ("الفيديو", "media", "video", 3), ("الأفلام", "media", "film", 9),
-              ("الصوتيات", "media", "music", 2), ("القرآن الكريم", "media", "quran", 7), ("ألعاب", "games", "games", 4),
+              ("الصوتيات", "media", "music", 2), ("ألعاب", "games", "games", 4),
               ("التعليم", "learn", "letters", 2)],
 }
 
@@ -125,6 +126,18 @@ def share_dir(db, data_paths, kind: str = "games") -> Path:
 
 def games_share_dir(db, data_paths) -> Path:
     return share_dir(db, data_paths, "games")
+
+
+def app_icon(name: str, d: Path) -> str:
+    """رمز التطبيق في شاشة «الألعاب والتعليم» (البند 129): icon في app.json أولاً، ثم القائمة المرفقة بالاسم، وإلا فارغ."""
+    from .appicons import APP_ICONS
+    try:
+        v = json.loads((d / "app.json").read_text(encoding="utf-8")).get("icon")
+        if isinstance(v, str) and 0 < len(v) <= 8:
+            return v
+    except (OSError, ValueError, AttributeError):
+        pass
+    return APP_ICONS.get(name, "")
 
 
 def app_type(d: Path) -> str | None:
@@ -1379,6 +1392,28 @@ def api_tv_leave():
     return jsonify(ok=True, lang=tv_lang())
 
 
+@bp.get("/api/tv/play-info")
+def api_tv_play_info():
+    """تقدّم الشخص في تطبيقات التعليم لشاشة «الألعاب والتعليم»: عدد الأقسام المنجزة، وعدد الأقسام الكلي إن ذكره app.json (sections)."""
+    u = tv_user()
+    db = get_db()
+    done = {r["app"]: r["n"] for r in db.execute("SELECT app, COUNT(*) AS n FROM stars_lessons WHERE user_id=? GROUP BY app", (u["id"],))}
+    sections = {}
+    try:
+        for d in share_dir(db, paths(), "learn").iterdir():
+            f = d / "app.json"
+            if d.is_dir() and f.is_file():
+                try:
+                    n = int(json.loads(f.read_text(encoding="utf-8")).get("sections") or 0)
+                except (OSError, ValueError, TypeError, AttributeError):
+                    n = 0
+                if n > 0:
+                    sections[d.name] = n
+    except OSError:
+        pass
+    return jsonify(done=done, sections=sections)
+
+
 @bp.get("/api/tv/home")
 def api_tv_home():
     u = tv_user()
@@ -1395,6 +1430,14 @@ def api_tv_home():
     tiles += extra_tiles(db, u)
     if not islamic_on():   # البند 120: مربع «القرآن الكريم»
         tiles = [t for t in tiles if t.get("icon") != "quran"]
+    # البند 129: «الألعاب» و«التعليم» مجلد واحد على التلفاز (المجلدان يبقيان منفصلين على القرص وSMB)
+    gt = next((t for t in tiles if t["kind"] == "games"), None)
+    lt = next((t for t in tiles if t["kind"] == "learn"), None)
+    if gt and lt:
+        tiles = [t for t in tiles if t is not lt]
+        gt["learn_tile"] = lt["id"]
+        if gt["title"] == "ألعاب":
+            gt["title"] = "الألعاب والتعليم"
     s = tv_settings()
     from . import welcome
     daily = session.get("tv_daily")
@@ -1573,7 +1616,7 @@ def api_tv_tile_list(tid):
                 gdir = Path(e.path) / entry if entry else Path(e.path)
                 cover = next((c for c in covers if (gdir / c).is_file()), None)
                 if entry is not None:
-                    items.append({"name": e.name, "type": "game", "entry": entry,
+                    items.append({"name": e.name, "type": "game", "entry": entry, "icon": app_icon(e.name, gdir),
                                   "cover": f"{entry}/{cover}" if (entry and cover) else cover})
                 else:
                     items.append({"name": e.name, "type": "folder", "cover": cover})

@@ -1,5 +1,12 @@
 // HOME ANAB (البند 115، المرحلة 2): تتمة ترجمة واجهة التلفاز. [English, Français] — التركية والهولندية تعرضان الإنجليزية.
 Object.assign(window.I18N_DICT = window.I18N_DICT || {}, {
+"أكمل من حيث توقفت": ["Continue where you left off", "Reprends où tu t'es arrêté"],
+"تعليم": ["Learning", "Éducation"],
+"لعبة": ["Game", "Jeu"],
+"🍇 ألعاب": ["🍇 Games", "🍇 Jeux"],
+"🍃 تعليم": ["🍃 Learning", "🍃 Éducation"],
+"🍇 لعبة": ["🍇 Game", "🍇 Jeu"],
+"الألعاب والتعليم": ["Games & Learning", "Jeux et apprentissage"],
 "حذف هذه الصورة؟": ["Delete this photo?", "Supprimer cette photo ?"],
 "ستنتقل إلى سلة المحذوفات": ["It will be moved to the recycle bin", "Elle sera déplacée dans la corbeille"],
 "حذف صورة من التلفاز": ["Photo deleted from the TV", "Photo supprimée depuis la TV"],
