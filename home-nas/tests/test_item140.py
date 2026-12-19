@@ -1,4 +1,4 @@
-"""البند 140: حسابات الأطفال (kid/little) تفتح وضع التلفاز من متصفحها بملفها هي فقط، بلا رفع صلاحية."""
+"""البند 140: حسابات العائلة (بالغ/طفل/صغير، غير المدير) تفتح وضع التلفاز من متصفحها بملفها هي فقط، بلا رفع صلاحية."""
 import sys, tempfile
 from pathlib import Path
 APP = Path(sys.argv[1]).resolve(); sys.path.insert(0, str(APP))
@@ -31,37 +31,40 @@ ok = lambda c, m: print(("✅ " if c else "❌ ") + m) or bool(c)
 res = []
 prof = lambda c: [p["id"] for p in c.get("/api/tv/profiles").get_json()["profiles"]]
 
-for who in ("sara", "lina"):
+for who in ("sara", "lina", "mama"):
     c = client(who)
     res.append(ok(c.get("/tv").status_code == 200, f"{who}: يفتح /tv من متصفحه"))
     j = c.get("/api/tv/profiles").get_json()
     res.append(ok([p["id"] for p in j["profiles"]] == [ID[who]] and j["current"] == ID[who], f"{who}: ملفه وحده ويدخل به مباشرة"))
-c = client("sara")
-res.append(ok(c.post("/api/tv/login", json={"id": ID["admin"]}).status_code == 403, "لا يدخل بملف المدير"))
-res.append(ok(c.post("/api/tv/login", json={"id": ID["lina"]}).status_code == 403, "ولا بملف طفل آخر"))
-res.append(ok(c.post("/api/tv/login", json={"id": ID["sara"]}).status_code == 200, "يدخل بملفه بلا رمز"))
-res.append(ok(c.get("/api/tv/home").status_code == 200, "صفحته الرئيسية تعمل"))
+for who, other in (("sara", "lina"), ("mama", "sara")):
+    c = client(who)
+    res.append(ok(c.post("/api/tv/login", json={"id": ID["admin"]}).status_code == 403, f"{who}: لا يدخل بملف المدير"))
+    res.append(ok(c.post("/api/tv/login", json={"id": ID[other]}).status_code == 403, f"{who}: ولا بملف {other}"))
+    res.append(ok(c.post("/api/tv/login", json={"id": ID[who]}).status_code == 200, f"{who}: يدخل بملفه بلا رمز"))
+    res.append(ok(c.get("/api/tv/home").status_code == 200, f"{who}: صفحته الرئيسية تعمل"))
 
 # جلسة قديمة بملف المدير (كان يعاين في المتصفح نفسه): لا ترفع صلاحية الطفل
-c = client("sara", stale="admin")
-res.append(ok(c.get("/api/tv/admin/net").status_code == 403, "جلسة قديمة بملف المدير ← لا يصل لإجراءات المدير على التلفاز"))
-res.append(ok(c.get("/api/cameras").status_code in (401, 403), "ولا للكاميرات بصفة المدير"))
+for who in ("sara", "mama"):
+    c = client(who, stale="admin")
+    res.append(ok(c.get("/api/tv/admin/net").status_code == 403, f"{who}: جلسة قديمة بملف المدير ← لا يصل لإجراءات المدير على التلفاز"))
+    res.append(ok(c.get("/api/cameras").status_code in (401, 403), f"{who}: ولا للكاميرات بصفة المدير"))
 
 # أدوات الجهاز الحقيقي
-c = client("sara")
-res.append(ok(c.post("/api/tv/padmaps", json={"id": "x", "map": None}).status_code == 403, "لا يغيّر ترتيب قبضات التلفاز"))
-res.append(ok(c.post("/api/tv/pads/off", json={}).status_code == 403, "ولا يطفئ قبضات التلفاز"))
+for who in ("sara", "mama"):
+    c = client(who)
+    res.append(ok(c.post("/api/tv/padmaps", json={"id": "x", "map": None}).status_code == 403, f"{who}: لا يغيّر ترتيب قبضات التلفاز"))
+    res.append(ok(c.post("/api/tv/pads/off", json={}).status_code == 403, f"{who}: ولا يطفئ قبضات التلفاز"))
 
 # من لا يشملهم البند
-for who, why in (("mama", "بالغ غير مدير"), ("guest", "بلا دور في التلفاز"), ("gone", "حساب معطّل")):
+for who, why in (("guest", "بلا دور في التلفاز"), ("gone", "حساب معطّل")):
     res.append(ok(client(who).get("/tv").status_code == 403, f"{why} ← يبقى ممنوعاً"))
 res.append(ok(client().get("/tv").status_code == 403, "زائر بلا دخول ← ممنوع"))
 
 # بقية الأحوال كما كانت
 tvs = sorted([ID["admin"], ID["sara"], ID["lina"], ID["mama"]])
 res.append(ok(sorted(prof(client(addr="127.0.0.1"))) == tvs, "شاشة التلفاز نفسها: كل الملفات كما كانت"))
-res.append(ok(sorted(prof(client("sara", addr="127.0.0.1"))) == tvs, "ومن التلفاز نفسه لا يتغير شيء حتى لو سُجّل دخول طفل"))
+res.append(ok(sorted(prof(client("sara", addr="127.0.0.1"))) == tvs and sorted(prof(client("mama", addr="127.0.0.1"))) == tvs, "ومن التلفاز نفسه لا يتغير شيء حتى لو سُجّل دخول فرد"))
 a = client("admin")
 res.append(ok(sorted(prof(a)) == tvs and a.post("/api/tv/login", json={"id": ID["sara"]}).status_code == 200, "معاينة المدير: كل الملفات كما كانت"))
-res.append(ok("**وضع التلفاز للأطفال:**" in (APP / "CHANGELOG.md").read_text(encoding="utf-8"), "سطر في سجل التعديلات"))
+res.append(ok("**وضع التلفاز من جهازك:**" in (APP / "CHANGELOG.md").read_text(encoding="utf-8"), "سطر في سجل التعديلات"))
 print(f"{sum(res)}/{len(res)} نجح")
