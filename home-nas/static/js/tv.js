@@ -549,6 +549,24 @@ function fitDock(dock) {
   };
   if (rows() > 1) { dock.classList.add("two"); if (rows() > 2) dock.classList.add("scroll"); }
 }
+// البند 137: يُعاد تخطيط البطاقات كلما تغيّر حجم الشريط أو حُمّلت الخطوط
+function watchHome(el) {
+  const box = el.querySelector(".cards"), dock = el.querySelector(".dock");
+  if (!box) return;
+  let busy = false, last = "";
+  const run = () => {
+    if (busy || !box.isConnected) return;
+    busy = true;
+    requestAnimationFrame(() => {
+      busy = false;
+      const sig = dock ? `${dock.offsetWidth}x${dock.offsetHeight}` : "";
+      if (sig === last) return;
+      last = sig; layoutHome(box);
+    });
+  };
+  if (typeof ResizeObserver === "function" && dock) new ResizeObserver(run).observe(dock);
+  document.fonts?.ready?.then(() => { last = ""; run(); });
+}
 function layoutHome(box) {
   if (!box || !box.isConnected || box.closest("[hidden]")) return;
   const dock = box.parentElement?.querySelector(".dock");
@@ -835,6 +853,7 @@ function adultHome(d) {
   if (wp === "photos") photoWallpaper(el.querySelector(".photolayer"), scr);
   requestAnimationFrame(() => layoutHome(el.querySelector(".cards")));
   setTimeout(() => layoutHome(el.querySelector(".cards")), 300);   // بعد تحميل الخطوط
+  watchHome(el);   // البند 137: كبر الشريط لاحقاً (شارات، خطوط) فأعد التخطيط كي لا تغطي البطاقات
   return scr;
 }
 
