@@ -167,6 +167,12 @@ def app_icon(name: str, d: Path) -> str:
     return APP_ICONS.get(name, "")
 
 
+def app_icon_custom(name: str) -> bool:
+    """البند 138: هل اختار المدير رمز هذا التطبيق صراحة من اللوحة؟ (وإلا فالرمز افتراضي ويتأخر عن الغلاف)."""
+    v = (app_cfg().get(name) or {}).get("icon")
+    return isinstance(v, str) and 0 < len(v) <= 8
+
+
 def app_type(d: Path) -> str | None:
     """النوع المكتوب في app.json داخل مجلد التطبيق: "game" أو "education" (أو None إن لم يوجد)."""
     for f in (d / "app.json", *(x / "app.json" for x in _only_sub(d))):
@@ -976,7 +982,8 @@ def _apps_in(d: Path) -> list[dict]:
         c = app_cfg().get(x.name) or {}
         out.append({"name": x.name, "app": is_app, "declared": app_type(x), "new": bool(c.get("new")),
                     "type": c.get("type") if c.get("type") in ("game", "education") else None,
-                    "icon": app_icon(x.name, sub[0] if sub and not (x / "index.html").is_file() else x) if is_app else ""})
+                    "icon": app_icon(x.name, sub[0] if sub and not (x / "index.html").is_file() else x) if is_app else "",
+                    "icon_custom": app_icon_custom(x.name) if is_app else False})
     return out
 
 
@@ -1688,7 +1695,8 @@ def api_tv_tile_list(tid):
                 gdir = Path(e.path) / entry if entry else Path(e.path)
                 cover = next((c for c in covers if (gdir / c).is_file()), None)
                 if entry is not None:
-                    items.append({"name": e.name, "type": "game", "entry": entry, "icon": app_icon(e.name, gdir),
+                    items.append({"name": e.name, "type": "game", "entry": entry, "icon": app_icon(e.name, gdir), "icon_custom": app_icon_custom(e.name),
+                                  "declared": app_type(gdir),
                                   "cover": f"{entry}/{cover}" if (entry and cover) else cover})
                 else:
                     items.append({"name": e.name, "type": "folder", "cover": cover})
