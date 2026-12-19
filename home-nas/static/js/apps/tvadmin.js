@@ -117,14 +117,31 @@ function appsCard() {
     send(false);
   }));
   const col = (kind, title, list, other) => `<div class="tv-appcol"><b>${title} <span class="muted" translate="no">(${list.filter((x) => x.app).length})</span></b>
-    ${list.length ? `<ul>${list.map((x) => `<li><span translate="no">${esc(x.name)}</span>
-      ${!x.app ? '<span class="badge">مجلد</span>' : ''}
-      ${x.declared && x.declared !== (kind === 'learn' ? 'education' : 'game') ? `<span class="badge warn" title="app.json">يقول إنه ${x.declared === 'education' ? 'تعليمي' : 'لعبة'}</span>` : ''}
-      ${x.app ? `<button class="btn ghost sm" data-mv="${esc(x.name)}" data-to="${other}">نقل إلى ${other === 'learn' ? '📚 التعليم' : '🎮 الألعاب'}</button>` : ''}</li>`).join('')}</ul>`
+    ${list.length ? `<ul>${list.map((x) => { const ty = x.type || (kind === 'learn' ? 'education' : 'game'); return `<li><span translate="no">${esc(x.icon || '')} ${esc(x.name)}</span>
+      ${!x.app ? '<span class="badge">مجلد</span>' : ''}${x.new ? '<span class="badge warn">جديد</span>' : ''}
+      ${x.declared && !x.type && x.declared !== (kind === 'learn' ? 'education' : 'game') ? `<span class="badge warn" title="app.json">يقول إنه ${x.declared === 'education' ? 'تعليمي' : 'لعبة'}</span>` : ''}
+      ${x.app ? `<select class="sm" data-ty="${esc(x.name)}" title="نوع التطبيق"><option value="game"${ty === 'game' ? ' selected' : ''}>🎮 لعبة (بلا نجوم)</option><option value="education"${ty === 'education' ? ' selected' : ''}>📚 تعليم (نجمة لكل قسم)</option></select>
+      <button class="btn ghost sm" data-ic="${esc(x.name)}">رمز التطبيق</button>
+      <button class="btn ghost sm" data-mv="${esc(x.name)}" data-to="${other}">نقل إلى ${other === 'learn' ? '📚 التعليم' : '🎮 الألعاب'}</button>` : ''}</li>`; }).join('')}</ul>`
       : '<p class="muted small">فارغ</p>'}</div>`;
+  const APP_EMOJI = ['🎮', '🧩', '🎯', '🏎️', '⚽', '🐍', '🚂', '✈️', '🎨', '🃏', '🏆', '🌟', '📚', '🔤', '➕', '🧮', '🔬', '🌍', '🧠', '📖', '🕌', '🍎', '🐾', '🤖', '🎵', '🚜', '🍳', '🏠'];
+  const setCfg = async (name, patch) => {
+    const r = await guard(() => api.post('/api/admin/tv/apps/config', { name, ...patch }));
+    if (r) { toast('حُفظ ✓', 'ok'); draw(r); }
+  };
   const draw = (d) => {
     box.classList.remove('muted');
     box.innerHTML = `<div class="tv-appcols">${col('games', '🎮 الألعاب', d.games, 'learn')}${col('learn', '📚 التعليم', d.learn, 'games')}</div>`;
+    $$('[data-ty]', box).forEach((sel) => (sel.onchange = () => setCfg(sel.dataset.ty, { type: sel.value })));
+    $$('[data-ic]', box).forEach((b) => (b.onclick = async () => {
+      const name = b.dataset.ic;
+      const v = await modal({ title: `رمز «${name}»`, body: `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${APP_EMOJI.map((e) => `<button class="btn sm" data-e="${e}" style="font-size:1.4em">${e}</button>`).join('')}</div>
+        <input class="input" data-icin maxlength="8" placeholder="أو اكتب رمزاً واحداً" style="width:100%">`,
+        buttons: [{ label: 'إلغاء', value: null }, { label: 'الرمز الافتراضي', value: '' }, { label: 'حفظ', cls: 'primary', value: (m) => $('[data-icin]', m).value.trim() }],
+        onOpen: (m) => $$('[data-e]', m).forEach((x) => (x.onclick = () => { $('[data-icin]', m).value = x.dataset.e; })) });
+      if (v === null || v === undefined) return;
+      setCfg(name, { icon: v });
+    }));
     $$('[data-mv]', box).forEach((b) => (b.onclick = async () => {
       const r = await guard(() => api.post('/api/admin/tv/apps/move', { name: b.dataset.mv, to: b.dataset.to }));
       if (r) { toast(`نُقل «${b.dataset.mv}»`, 'ok'); draw(r); }
