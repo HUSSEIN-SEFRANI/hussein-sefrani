@@ -101,7 +101,8 @@ for g, rxs in DYN.items():
     res.append(ok(len(items) >= 4 and not miss, f"«{g}»: النصوص الديناميكية ({len(items)}) كلها مترجمة" + (f" ✗ {miss[:5]}" if miss else "")))
 
 # ما لم يُحوَّل لا يتغيّر: لا data-i18n في أي لعبة غير المحوّلة
-others = [p.parent.name for p in (APP / "games").glob("*/index.html") if "data-i18n" in p.read_text(encoding="utf-8")]
+# (البند 136 حوّل تطبيقات أخرى بقاموس lang.js، وهي مفحوصة في test_item136)
+others = [p.parent.name for p in (APP / "games").glob("*/index.html") if "data-i18n" in p.read_text(encoding="utf-8") and not (p.parent / "lang.js").exists()]
 res.append(ok(sorted(others) == sorted(CONVERTED), "غير المحوّلة بلا data-i18n (تبقى عربية كما هي): " + str(others)))
 
 # النسخ متطابقة
