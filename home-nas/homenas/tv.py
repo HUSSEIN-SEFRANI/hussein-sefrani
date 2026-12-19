@@ -1362,6 +1362,28 @@ def api_tv_leave():
     return jsonify(ok=True, lang=tv_lang())
 
 
+@bp.get("/api/tv/play-info")
+def api_tv_play_info():
+    """تقدّم الشخص في تطبيقات التعليم لشاشة «الألعاب والتعليم»: عدد الأقسام المنجزة، وعدد الأقسام الكلي إن ذكره app.json (sections)."""
+    u = tv_user()
+    db = get_db()
+    done = {r["app"]: r["n"] for r in db.execute("SELECT app, COUNT(*) AS n FROM stars_lessons WHERE user_id=? GROUP BY app", (u["id"],))}
+    sections = {}
+    try:
+        for d in share_dir(db, paths(), "learn").iterdir():
+            f = d / "app.json"
+            if d.is_dir() and f.is_file():
+                try:
+                    n = int(json.loads(f.read_text(encoding="utf-8")).get("sections") or 0)
+                except (OSError, ValueError, TypeError, AttributeError):
+                    n = 0
+                if n > 0:
+                    sections[d.name] = n
+    except OSError:
+        pass
+    return jsonify(done=done, sections=sections)
+
+
 @bp.get("/api/tv/home")
 def api_tv_home():
     u = tv_user()
@@ -1378,6 +1400,14 @@ def api_tv_home():
     tiles += extra_tiles(db, u)
     if not islamic_on():   # البند 120: مربع «القرآن الكريم»
         tiles = [t for t in tiles if t.get("icon") != "quran"]
+    # البند 129: «الألعاب» و«التعليم» مجلد واحد على التلفاز (المجلدان يبقيان منفصلين على القرص وSMB)
+    gt = next((t for t in tiles if t["kind"] == "games"), None)
+    lt = next((t for t in tiles if t["kind"] == "learn"), None)
+    if gt and lt:
+        tiles = [t for t in tiles if t is not lt]
+        gt["learn_tile"] = lt["id"]
+        if gt["title"] == "ألعاب":
+            gt["title"] = "الألعاب والتعليم"
     s = tv_settings()
     from . import welcome
     daily = session.get("tv_daily")

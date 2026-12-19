@@ -113,4 +113,36 @@ res.append(ok(not bad, "نسخة kit.js في كل مجلد لعبة مطابقة
 src = kit.decode("utf-8")
 res.append(ok('lesson: String(key || reason)' in src and 'r.key || r.title || "الدرس"' in src and 'K.t(r.key' not in src and 'K.t(key' not in src, "lessonDone/resultScreen: مفتاح القسم لا يمرّ بالترجمة"))
 res.append(ok('game: document.title || "تطبيق"' in src, "اسم اللعبة في سجل النجوم لا يُترجم"))
+
+# ---- الألعاب والتعليم في مجلد واحد على التلفاز (المجلدان يبقيان على القرص)
+sys.path.insert(0, str(APP))
+import shutil
+from homenas import create_app, tv
+from homenas.core import connect, Paths
+from werkzeug.security import generate_password_hash
+tmp = Path(tempfile.mkdtemp()); cfg = {"secret_key": "t", "data_dir": str(tmp / "d"), "port": 1, "host": "127.0.0.1", "max_upload_gb": 1}
+app = create_app(cfg, start_indexer=False); P = Paths(cfg["data_dir"]); db = connect(P.db)
+db.execute("INSERT INTO users(username,password_hash,is_admin,created_at,tv_role) VALUES ('kid',?,0,'x','kid')", (generate_password_hash("x"),))
+db.execute("INSERT INTO tv_tiles(user_id,title,kind,path,icon,color,position,created_at) VALUES (1,'ألعاب','games',?, 'games','#000,#111',0,'x')", (tv.GAMES_PATH,))
+db.execute("INSERT INTO tv_tiles(user_id,title,kind,path,icon,color,position,created_at) VALUES (1,'التعليم','learn',?, 'letters','#000,#111',1,'x')", (tv.EDU_PATH,))
+db.commit()
+edu = tv.share_dir(db, P, "learn"); gm = tv.share_dir(db, P, "games")
+for n in ("الإنجليزية", "الكسور"): shutil.copytree(APP / "games" / n, edu / n, dirs_exist_ok=True)
+shutil.copytree(APP / "games/لعبة الذاكرة", gm / "لعبة الذاكرة", dirs_exist_ok=True)
+db.execute("INSERT INTO stars_lessons(user_id,app,lesson,ts) VALUES (1,'الإنجليزية','قسم:a','x'),(1,'الإنجليزية','قسم:b','x')"); db.commit()
+c = app.test_client(); c.post("/api/tv/login", json={"id": 1})
+home = c.get("/api/tv/home").get_json()
+kinds = [t["kind"] for t in home["tiles"]]
+gt = next((t for t in home["tiles"] if t["kind"] == "games"), {})
+res.append(ok("learn" not in kinds and gt.get("learn_tile") == 2 and gt.get("title") == "الألعاب والتعليم", "الرئيسية: مربع واحد «الألعاب والتعليم» ومربع التعليم مخفي (معرّفه في learn_tile)"))
+res.append(ok(c.get("/api/tv/tile/2/list?sub=").status_code == 200 and c.get("/api/tv/tile/1/list?sub=").status_code == 200, "المجلدان ما زالا قائمين ولكل منهما قائمته"))
+pi = c.get("/api/tv/play-info").get_json()
+res.append(ok(pi["done"].get("الإنجليزية") == 2 and pi["sections"].get("الإنجليزية") == 17 and pi["sections"].get("الكسور") == 9, "play-info: تقدّم الشخص وعدد الأقسام من app.json: " + str(pi)))
+db.execute("DELETE FROM tv_tiles WHERE kind='games'"); db.commit()
+kinds = [t["kind"] for t in c.get("/api/tv/home").get_json()["tiles"]]
+res.append(ok("learn" in kinds, "من ليس له مربع ألعاب يبقى له مربع التعليم كما هو"))
+res.append(ok(json.loads((APP / "games/الإنجليزية/app.json").read_text(encoding="utf-8")).get("type") == "education", "app.json يبقى بنوعه (النجوم تتبع النوع لا الشاشة)"))
+js = (APP / "static/js/tv.js").read_text(encoding="utf-8"); css = (APP / "static/css/tv.css").read_text(encoding="utf-8")
+res.append(ok('t.kind === "games" && t.learn_tile) playScreen(t)' in js and "gameScreen(x.tile," in js, "التلفاز يفتح الشاشة المدمجة ويشغّل كل تطبيق من مربع مجلده الأصلي"))
+res.append(ok("backdrop-filter: blur(22px)" in css and ".pglass" in css and ".pbar" in css, "تصميم زجاجي مع شريط تقدّم"))
 print(f"\n{sum(res)}/{len(res)} نجح"); sys.exit(0 if all(res) else 1)
