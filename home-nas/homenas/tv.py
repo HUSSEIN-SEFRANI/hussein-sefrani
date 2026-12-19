@@ -515,6 +515,23 @@ def tile_folder(owner, tile) -> Path | None:
     return p
 
 
+def tile_write_root(owner, tile):
+    """البند 131: جذر قابل للكتابة لمجلد المربع إن كان صاحبه مديراً وله كتابة عليه (وإلا None)."""
+    if not owner["is_admin"] or not tile["path"] or tile["kind"] in NOFOLDER:
+        return None
+    from .vfs import Root, resolve
+    sp = SHARE_PATH.get(tile["kind"])
+    try:
+        if sp and (tile["path"] == sp or tile["path"].startswith(sp + "/")):
+            from .core import paths
+            base = share_dir(get_db(), paths(), tile["kind"])
+            return Root(sp.strip("/"), sp.strip("/"), base, "rw", "share")
+        root, _p = resolve(owner, tile["path"], need_write=True)
+        return root
+    except Exception:
+        return None
+
+
 def safe_sub(base: Path, sub: str) -> Path:
     parts = [p for p in (sub or "").replace("\\", "/").split("/") if p not in ("", ".")]
     if any(p == ".." or p == RECYCLE for p in parts):
@@ -1569,7 +1586,7 @@ def api_tv_tile_list(tid):
         abort(400)
     base = tile_folder(u, t)
     if base is None or not base.is_dir():
-        return jsonify(tile=tile_dict(t), items=[], missing=True)
+        return jsonify(tile=tile_dict(t), items=[], missing=True, can_delete=False)
     folder = safe_sub(base, request.args.get("sub", ""))
     items = []
     covers = ("cover.jpg", "cover.png", "cover.jpeg", "icon.png", "folder.jpg")
@@ -1617,7 +1634,8 @@ def api_tv_tile_list(tid):
     if vids:
         import threading
         threading.Thread(target=_tvv().prefetch, args=(vids,), daemon=True).start()
-    return jsonify(tile=tile_dict(t), items=items, sub=request.args.get("sub", ""))
+    return jsonify(tile=tile_dict(t), items=items, sub=request.args.get("sub", ""),
+                   can_delete=tile_write_root(u, t) is not None)
 
 
 def tile_file(tid) -> Path:
@@ -2014,6 +2032,34 @@ def api_tv_photo_delete(mid):
     except Exception:
         pass
     log_action("حذف صورة من التلفاز", f"{row['name']} (نُقلت إلى سلة المحذوفات)", u["username"])
+    return jsonify(ok=True)
+
+
+@bp.post("/api/tv/tile/<int:tid>/delete")
+def api_tv_tile_delete(tid):
+    """البند 131: المدير يحذف صورة من مجلد مربع (مشترك أو شخصي)؛ تنتقل إلى سلة المحذوفات دائماً (لا حذف نهائي)."""
+    u, t = my_tile(tid)
+    if not u["is_admin"]:
+        abort(403, "الحذف للمدير فقط")
+    root = tile_write_root(u, t)
+    if root is None:
+        abort(403, "لا تملك صلاحية الكتابة في هذا المجلد")
+    base = tile_folder(u, t)
+    sub = str((body().get("path") or ""))
+    if not sub.strip() or sub.startswith(("/", "\\")):
+        abort(400)
+    p = safe_sub(base, sub)
+    if p == base.resolve() or p.suffix.lower() not in IMAGE_EXT:
+        abort(400, "الحذف للصور فقط")
+    if p.is_symlink() or not p.is_file():
+        abort(404)
+    from .files import trash_path, touched
+    try:
+        trash_path(root, p, permanent_ok=False)
+    except PermissionError:
+        abort(400, "هذا القرص خارجي: لا يُحذف منه من التلفاز")
+    touched(p.parent)
+    log_action("حذف صورة من التلفاز", f"{p.name} (نُقلت إلى سلة المحذوفات)", u["username"])
     return jsonify(ok=True)
 
 

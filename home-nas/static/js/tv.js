@@ -1011,7 +1011,17 @@ async function browseScreen(t, sub) {
       const paths = same.map((y) => joinp(sub, y.name));
       if (x.type === "video") videoScreen(t, paths, idx);
       else if (x.type === "audio") audioScreen(t, paths, idx);
-      else viewerScreen(paths.map((q) => ({ src: fileUrl(t, q), name: q.split("/").pop().replace(/\.[^.]+$/, "") })), idx);
+      else {
+        // البند 131: الحذف للمدير فقط ولمجلد يقبل الكتابة (والسيرفر يتحقق أيضاً)
+        const canDel = !!(d.can_delete && me && me.user && me.user.admin);
+        const delImg = !canDel ? null : async (it) => {
+          try { await api(`/api/tv/tile/${t.id}/delete`, { json: { path: it.path } }); } catch (e) { toast(e.message, 5000); return false; }
+          const k = items.findIndex((y) => y.type === "image" && joinp(sub, y.name) === it.path);
+          if (k >= 0) { items.splice(k, 1); el.querySelectorAll(".it")[k]?.remove(); el.querySelectorAll(".it").forEach((c, n) => { c.dataset.i = n; }); }
+          return true;
+        };
+        viewerScreen(paths.map((q) => ({ path: q, src: fileUrl(t, q), name: q.split("/").pop().replace(/\.[^.]+$/, "") })), idx, false, x.type === "image" ? delImg : null);
+      }
     }
   }));
   push({ el, initial: () => el.querySelector(".it") || el.querySelector(".js-back") });
