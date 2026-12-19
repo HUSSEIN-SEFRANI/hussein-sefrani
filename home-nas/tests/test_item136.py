@@ -3,7 +3,7 @@ from pathlib import Path
 APP = Path(sys.argv[1])
 ok = lambda c, m: print(("✅ " if c else "❌ ") + m) or c
 res = []
-MIN_APPS = 19
+MIN_APPS = 28
 KIT = (APP / "games/_kit/kit.js")
 HARNESS = r'''
 const fs = require("fs");
@@ -81,4 +81,25 @@ src = KIT.read_text(encoding="utf-8")
 stale = [d.name for d in apps if (d / "kit.js").exists() and (d / "kit.js").read_text(encoding="utf-8") != src]
 res.append(ok(not stale, "نسخ kit.js في التطبيقات المحوَّلة مطابقة للأصل" + (f" ✗ {stale[:3]}" if stale else "")))
 res.append(ok((APP / "static/kit/kit.js").read_text(encoding="utf-8") == src, "static/kit/kit.js مطابق للأصل"))
+
+# «الكسور»: الأسئلة والتلميحات المولَّدة بقوالب نحوية لكل لغة، والعربية كما هي، وصفحات «تعلّم» لها en وfr
+gen = APP / "games/الكسور/fractions-gen.js"
+out = subprocess.run(["node", "-e", f'''
+const G = require({json.dumps(str(gen.resolve()))}); const AR = /[\\u0600-\\u06FF]/; const r = {{}};
+for (const lang of ["ar", "en", "fr"]) {{ G.lang = lang; let n = 0, bad = 0, kinds = new Set();
+  for (let seed = 1; seed <= 25; seed++) for (const s of G.SECTIONS) for (const L of [1, 2, 3]) for (const q of G.practice(s.id, L, seed)) {{ n++; kinds.add(q.kind);
+    const parts = [q.text, q.sub, q.hint, ...(q.opts || []).filter((o) => o.t === "s").map((o) => o.s)].filter(Boolean);
+    if (lang === "ar" ? !parts.some((t) => AR.test(t)) && q.kind !== "eqNum" && q.kind !== "eqDen" && q.kind !== "missingTerm" : parts.some((t) => AR.test(t))) bad++; }}
+  r[lang] = [n, bad, kinds.size, G.SECTIONS.map((s) => s.title).every((t) => AR.test(t) === (lang === "ar")), G.fracWord(3, 4), G.fracWord(1, 2)]; }}
+G.lang = "xx"; r.fallback = G.lang;
+console.log(JSON.stringify(r));'''], capture_output=True, text=True)
+try: r = json.loads(out.stdout)
+except Exception: r = {}; print(out.stdout, out.stderr[-300:])
+res.append(ok(all(r.get(l, [0, 1])[1] == 0 and r[l][2] >= 30 and r[l][3] for l in ("ar", "en", "fr")) and r.get("fallback") == "ar", "الكسور: ar/en/fr بلا عربية في en وfr، وكل الأنواع، والعناوين، واللغة غير المعروفة ← عربية: " + str({k: v[:4] if isinstance(v, list) else v for k, v in r.items()})))
+res.append(ok(r.get("en", [0] * 6)[4:] == ["three quarters", "one half"] and r.get("fr", [0] * 6)[4:] == ["trois quarts", "un demi"] and r.get("ar", [0] * 6)[4:] == ["ثلاثة أرباع", "نصف"], "كلمات الكسور نحوياً في اللغات الثلاث"))
+gs = (APP / "games/الكسور/game.js").read_text(encoding="utf-8")
+m = re.search(r"const LEARN = \{(.*?)\n  \};", gs, re.S)
+pages = re.findall(r'\["((?:[^"\\]|\\.)*)",', m.group(1)) if m else []
+miss = [p[:30] for p in pages if gs.count(json.dumps(p, ensure_ascii=False)) < 3]
+res.append(ok(len(pages) == 18 and not miss and "G.lang = K.lang" in gs and "rich(K.t(t))" in gs, f"صفحات «تعلّم» ({len(pages)}) لها ترجمتان في game.js" + (f" ✗ {miss[:2]}" if miss else "")))
 print(f"\n{sum(res)}/{len(res)} نجح"); sys.exit(0 if all(res) else 1)

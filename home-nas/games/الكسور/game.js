@@ -5,6 +5,7 @@
   "use strict";
   const G = window.FractionsGen;
   const save = K.store("fractions", { passed: {}, best: {} });
+  G.lang = K.lang;   // البند 136: نصوص الأسئلة والتلميحات المولَّدة بلغة الشخص
   // البند 129: واجهة التطبيق (القوائم والأزرار والرسائل) بلغة الشخص. نصوص الدروس والأسئلة المولَّدة تبقى بالعربية حالياً.
   K.strings({
     en: {
@@ -26,6 +27,49 @@
       "تحتاج {n} من {total} لتأخذ النجمة. راجع «تعلّم» وحاول مرة أخرى 💪": "Il faut {n} sur {total} pour gagner l'étoile. Revois « Apprendre » et réessaie 💪",
       "هذا تمرين للتدرّب. النجمة في «اختبار القسم».": "C'est un entraînement. L'étoile est dans le « Test de la section ».",
       "التمرين التالي": "Exercice suivant", "القسم التالي": "Section suivante",
+    },
+  });
+  // البند 136: صفحات «تعلّم» (المفتاح هو نص الصفحة العربي كما في LEARN)
+  K.strings({
+    en: {
+      "الكسر يعني **جزءاً من كل**: نقسم الشكل إلى أجزاء متساوية ونأخذ بعضها. هنا قُسمت البيتزا إلى 4 أجزاء وأخذنا جزءاً واحداً: ⟦1/4⟧ (ربع).": "A fraction means **a part of a whole**: we split the shape into equal parts and take some of them. Here the pizza is split into 4 parts and we took one part: ⟦1/4⟧ (one quarter).",
+      "**المقام** (تحت الخط) = عدد الأجزاء كلها. **البسط** (فوق الخط) = عدد الأجزاء التي أخذناها. هنا ⟦3/5⟧: أخذنا 3 من 5.": "The **denominator** (below the line) = the number of all the parts. The **numerator** (above the line) = the number of parts we took. Here ⟦3/5⟧: we took 3 out of 5.",
+      "نقرأ الكسر بالكلمات: ⟦1/2⟧ نصف · ⟦1/3⟧ ثلث · ⟦1/4⟧ ربع · ⟦1/5⟧ خمس · ⟦1/6⟧ سدس.": "We read fractions in words: ⟦1/2⟧ one half · ⟦1/3⟧ one third · ⟦1/4⟧ one quarter · ⟦1/5⟧ one fifth · ⟦1/6⟧ one sixth.",
+      "إذا زاد البسط نقول: ⟦2/3⟧ ثلثان · ⟦3/4⟧ ثلاثة أرباع · ⟦5/8⟧ خمسة أثمان.": "When the numerator grows we say: ⟦2/3⟧ two thirds · ⟦3/4⟧ three quarters · ⟦5/8⟧ five eighths.",
+      "**المقام نفسه**: الكسر الأكبر هو الذي بسطه أكبر. ⟦5/8⟧ أكبر من ⟦3/8⟧.": "**Same denominator**: the bigger fraction is the one with the bigger numerator. ⟦5/8⟧ is bigger than ⟦3/8⟧.",
+      "**البسط نفسه**: كلما كبر المقام صارت القطع أصغر. ⟦1/2⟧ أكبر من ⟦1/4⟧.": "**Same numerator**: the bigger the denominator, the smaller the pieces. ⟦1/2⟧ is bigger than ⟦1/4⟧.",
+      "نضرب البسط والمقام في العدد نفسه فيبقى الكسر بالقيمة نفسها: ⟦1/2⟧ = ⟦2/4⟧ (× 2).": "We multiply the numerator and denominator by the same number and the fraction keeps the same value: ⟦1/2⟧ = ⟦2/4⟧ (× 2).",
+      "وللاختصار نقسم البسط والمقام على العدد نفسه: ⟦4/8⟧ = ⟦1/2⟧ (÷ 4).": "To simplify, we divide the numerator and denominator by the same number: ⟦4/8⟧ = ⟦1/2⟧ (÷ 4).",
+      "**المقام نفسه**: نجمع البسطين ونترك المقام كما هو. ⟦1/5⟧ + ⟦2/5⟧ = ⟦3/5⟧.": "**Same denominator**: we add the numerators and keep the denominator as it is. ⟦1/5⟧ + ⟦2/5⟧ = ⟦3/5⟧.",
+      "والطرح مثله: ⟦4/5⟧ − ⟦1/5⟧ = ⟦3/5⟧. وإن صار البسط أكبر من المقام فالجواب أكبر من واحد صحيح.": "Subtraction works the same way: ⟦4/5⟧ − ⟦1/5⟧ = ⟦3/5⟧. And if the numerator becomes bigger than the denominator, the answer is more than one whole.",
+      "المقامان مختلفان؟ نوحّد المقام أولاً بالضرب: ⟦1/2⟧ = ⟦2/4⟧.": "Different denominators? First we make them the same by multiplying: ⟦1/2⟧ = ⟦2/4⟧.",
+      "الآن المقام واحد: ⟦1/2⟧ + ⟦1/4⟧ = ⟦2/4⟧ + ⟦1/4⟧ = ⟦3/4⟧. ثم نختصر إن أمكن.": "Now the denominator is the same: ⟦1/2⟧ + ⟦1/4⟧ = ⟦2/4⟧ + ⟦1/4⟧ = ⟦3/4⟧. Then we simplify if we can.",
+      "لإيجاد ⟦1/4⟧ من 12 نقسم 12 على 4 فيصير 3.": "To find ⟦1/4⟧ of 12 we divide 12 by 4 and get 3.",
+      "ولإيجاد ⟦3/4⟧ من 12 نأخذ ⟦1/4⟧ = 3 ثم نضربها في 3 فتصير 9.": "To find ⟦3/4⟧ of 12 we take ⟦1/4⟧ = 3 and multiply it by 3 to get 9.",
+      "⟦1/2⟧ = 0.5 = 50%  ·  ⟦1/4⟧ = 0.25 = 25%  ·  ⟦3/4⟧ = 0.75 = 75%.": "⟦1/2⟧ = 0.5 = 50%  ·  ⟦1/4⟧ = 0.25 = 25%  ·  ⟦3/4⟧ = 0.75 = 75%.",
+      "النسبة المئوية هي الكسر من 100: ⟦1/10⟧ = 0.1 = 10%، و ⟦1/5⟧ = 0.2 = 20%.": "A percentage is the fraction out of 100: ⟦1/10⟧ = 0.1 = 10%, and ⟦1/5⟧ = 0.2 = 20%.",
+      "في المسألة الكلامية: حدّد **الكل** و**الكسر**. كسر من عدد = نقسم على المقام ثم نضرب في البسط.": "In a word problem: find the **whole** and the **fraction**. A fraction of a number = divide by the denominator, then multiply by the numerator.",
+      "الباقي = الكل − ما أُخذ. وللمقارنة نوحّد المقام أو ننظر إلى الأشرطة.": "What is left = the whole − what was taken. To compare, we make the denominators the same or look at the bars.",
+    },
+    fr: {
+      "الكسر يعني **جزءاً من كل**: نقسم الشكل إلى أجزاء متساوية ونأخذ بعضها. هنا قُسمت البيتزا إلى 4 أجزاء وأخذنا جزءاً واحداً: ⟦1/4⟧ (ربع).": "Une fraction, c'est **une partie d'un tout** : on partage la forme en parts égales et on en prend quelques-unes. Ici, la pizza est partagée en 4 parts et on en a pris une : ⟦1/4⟧ (un quart).",
+      "**المقام** (تحت الخط) = عدد الأجزاء كلها. **البسط** (فوق الخط) = عدد الأجزاء التي أخذناها. هنا ⟦3/5⟧: أخذنا 3 من 5.": "Le **dénominateur** (sous la barre) = le nombre de toutes les parts. Le **numérateur** (au-dessus de la barre) = le nombre de parts prises. Ici ⟦3/5⟧ : on en a pris 3 sur 5.",
+      "نقرأ الكسر بالكلمات: ⟦1/2⟧ نصف · ⟦1/3⟧ ثلث · ⟦1/4⟧ ربع · ⟦1/5⟧ خمس · ⟦1/6⟧ سدس.": "On lit les fractions avec des mots : ⟦1/2⟧ un demi · ⟦1/3⟧ un tiers · ⟦1/4⟧ un quart · ⟦1/5⟧ un cinquième · ⟦1/6⟧ un sixième.",
+      "إذا زاد البسط نقول: ⟦2/3⟧ ثلثان · ⟦3/4⟧ ثلاثة أرباع · ⟦5/8⟧ خمسة أثمان.": "Quand le numérateur augmente, on dit : ⟦2/3⟧ deux tiers · ⟦3/4⟧ trois quarts · ⟦5/8⟧ cinq huitièmes.",
+      "**المقام نفسه**: الكسر الأكبر هو الذي بسطه أكبر. ⟦5/8⟧ أكبر من ⟦3/8⟧.": "**Même dénominateur** : la plus grande fraction est celle qui a le plus grand numérateur. ⟦5/8⟧ est plus grand que ⟦3/8⟧.",
+      "**البسط نفسه**: كلما كبر المقام صارت القطع أصغر. ⟦1/2⟧ أكبر من ⟦1/4⟧.": "**Même numérateur** : plus le dénominateur est grand, plus les parts sont petites. ⟦1/2⟧ est plus grand que ⟦1/4⟧.",
+      "نضرب البسط والمقام في العدد نفسه فيبقى الكسر بالقيمة نفسها: ⟦1/2⟧ = ⟦2/4⟧ (× 2).": "On multiplie le numérateur et le dénominateur par le même nombre et la fraction garde la même valeur : ⟦1/2⟧ = ⟦2/4⟧ (× 2).",
+      "وللاختصار نقسم البسط والمقام على العدد نفسه: ⟦4/8⟧ = ⟦1/2⟧ (÷ 4).": "Pour simplifier, on divise le numérateur et le dénominateur par le même nombre : ⟦4/8⟧ = ⟦1/2⟧ (÷ 4).",
+      "**المقام نفسه**: نجمع البسطين ونترك المقام كما هو. ⟦1/5⟧ + ⟦2/5⟧ = ⟦3/5⟧.": "**Même dénominateur** : on additionne les numérateurs et on garde le dénominateur. ⟦1/5⟧ + ⟦2/5⟧ = ⟦3/5⟧.",
+      "والطرح مثله: ⟦4/5⟧ − ⟦1/5⟧ = ⟦3/5⟧. وإن صار البسط أكبر من المقام فالجواب أكبر من واحد صحيح.": "La soustraction fonctionne pareil : ⟦4/5⟧ − ⟦1/5⟧ = ⟦3/5⟧. Et si le numérateur devient plus grand que le dénominateur, la réponse est supérieure à un entier.",
+      "المقامان مختلفان؟ نوحّد المقام أولاً بالضرب: ⟦1/2⟧ = ⟦2/4⟧.": "Dénominateurs différents ? On les met d'abord en commun en multipliant : ⟦1/2⟧ = ⟦2/4⟧.",
+      "الآن المقام واحد: ⟦1/2⟧ + ⟦1/4⟧ = ⟦2/4⟧ + ⟦1/4⟧ = ⟦3/4⟧. ثم نختصر إن أمكن.": "Maintenant le dénominateur est le même : ⟦1/2⟧ + ⟦1/4⟧ = ⟦2/4⟧ + ⟦1/4⟧ = ⟦3/4⟧. Puis on simplifie si possible.",
+      "لإيجاد ⟦1/4⟧ من 12 نقسم 12 على 4 فيصير 3.": "Pour trouver ⟦1/4⟧ de 12, on divise 12 par 4 et on obtient 3.",
+      "ولإيجاد ⟦3/4⟧ من 12 نأخذ ⟦1/4⟧ = 3 ثم نضربها في 3 فتصير 9.": "Pour trouver ⟦3/4⟧ de 12, on prend ⟦1/4⟧ = 3 puis on le multiplie par 3 pour obtenir 9.",
+      "⟦1/2⟧ = 0.5 = 50%  ·  ⟦1/4⟧ = 0.25 = 25%  ·  ⟦3/4⟧ = 0.75 = 75%.": "⟦1/2⟧ = 0,5 = 50 %  ·  ⟦1/4⟧ = 0,25 = 25 %  ·  ⟦3/4⟧ = 0,75 = 75 %.",
+      "النسبة المئوية هي الكسر من 100: ⟦1/10⟧ = 0.1 = 10%، و ⟦1/5⟧ = 0.2 = 20%.": "Un pourcentage est la fraction sur 100 : ⟦1/10⟧ = 0,1 = 10 %, et ⟦1/5⟧ = 0,2 = 20 %.",
+      "في المسألة الكلامية: حدّد **الكل** و**الكسر**. كسر من عدد = نقسم على المقام ثم نضرب في البسط.": "Dans un problème : repère le **tout** et la **fraction**. Une fraction d'un nombre = on divise par le dénominateur puis on multiplie par le numérateur.",
+      "الباقي = الكل − ما أُخذ. وللمقارنة نوحّد المقام أو ننظر إلى الأشرطة.": "Le reste = le tout − ce qui a été pris. Pour comparer, on met les dénominateurs en commun ou on regarde les barres.",
     },
   });
   const secOf = (id) => G.SECTIONS.find((s) => s.id === id);
@@ -146,7 +190,7 @@
     K.begin();
     const s = secOf(id), pages = LEARN[id], [t, v] = pages[i];
     K.paint(`<div class="top">${K.backBtn()}<h2 class="ttl2" style="color:${s.color}"><span class="emo">${s.icon}</span> ${s.title}</h2><span class="pill"><bdi dir="ltr">${i + 1} / ${pages.length}</bdi></span></div>
-      <div class="prompt qcol"><div class="q learn">${rich(t)}</div>${visHtml(v)}</div>
+      <div class="prompt qcol"><div class="q learn">${rich(K.t(t))}</div>${visHtml(v)}</div>
       <div class="nav">
         ${i + 1 < pages.length ? `<button class="btn f go" ${K.act("n", () => K.replace(learnScreen, id, i + 1))}>${K.t("التالي ←")}</button>`
           : `<button class="btn f go" ${K.act("n", () => K.replace(playPractice, id, 1))}>${K.t("جرّب تمريناً ←")}</button>`}
