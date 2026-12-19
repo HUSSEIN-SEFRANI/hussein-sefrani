@@ -149,7 +149,7 @@ function ensureVisible(el) {
     else if (r.right > c.right - p) hs.scrollBy({ left: (r.right - c.right + p) / scale, behavior: "smooth" });
     return;
   }
-  const sc = el.closest(".grid-wrap, .list, .opt-list, .pglass");
+  const sc = el.closest(".grid-wrap, .list, .opt-list, .dock, .pglass");
   if (!sc) return;
   const r = el.getBoundingClientRect(), c = sc.getBoundingClientRect(), p = 34 * scale;
   if (r.top < c.top + p) sc.scrollBy({ top: (r.top - c.top - p) / scale, behavior: "smooth" });
@@ -539,8 +539,21 @@ function homeCards(d, hasPrayer) {
   return list.map((k) => (one[k] ? one[k]() : "").replace(/^<div class="/, `<div data-hk="${k}" style="visibility:hidden" class="`)).join("");
 }
 // الأماكن تُحسب بعد العرض من الطول الحقيقي لكل بطاقة: عمود أيسر وأوسط، وتحت الساعة مكان لبطاقة صغيرة
+// البند 130: شريط الأيقونات: سطر واحد كما كان، وإن لم تتسع المربعات انتقل الفائض إلى سطر ثانٍ، وفوق سطرين يُمرَّر
+function fitDock(dock) {
+  if (!dock) return;
+  dock.classList.remove("two", "scroll");
+  const rows = () => {   // عدد الأسطر: الفرق بين قيعان الأسطر كبير، وداخل السطر لا يتجاوز بضع نقاط
+    const b = [...dock.querySelectorAll(".dk")].map((e) => e.offsetTop + e.offsetHeight).sort((x, y) => x - y);
+    return b.length ? 1 + b.slice(1).filter((v, i) => v - b[i] > 20).length : 0;
+  };
+  if (rows() > 1) { dock.classList.add("two"); if (rows() > 2) dock.classList.add("scroll"); }
+}
 function layoutHome(box) {
   if (!box || !box.isConnected || box.closest("[hidden]")) return;
+  const dock = box.parentElement?.querySelector(".dock");
+  fitDock(dock);
+  const limit = dock ? Math.min(525, 720 - 26 - dock.offsetHeight - 36) : 525;   // الشريط الأطول يرفع حافة البطاقات
   const cols = { L: { x: 48, w: 340, y: 112, max: 999 }, C: { x: 404, w: 460, y: 112, max: 999 }, R: { x: 884, w: 350, y: 346, max: 150 } };
   for (const c of box.querySelectorAll("[data-hk]")) {
     const k = c.dataset.hk, pref = k === "text" ? ["C", "L"] : k === "memory" ? ["C", "L", "R"] : ["L", "C", "R"];
@@ -552,7 +565,7 @@ function layoutHome(box) {
       c.style.left = `${col.x}px`; c.style.width = `${col.w}px`; c.style.top = `${col.y}px`;
       if (k === "memory") c.style.height = n === "C" ? "224px" : n === "L" ? "200px" : "150px";
       const hh = c.offsetHeight;
-      if (hh <= col.max && col.y + hh <= 525) { col.y += hh + 14; done = true; break; }
+      if (hh <= col.max && col.y + hh <= limit) { col.y += hh + 14; done = true; break; }
     }
     c.style.visibility = done ? "" : "hidden";
     c.style.display = done ? "" : "none";
