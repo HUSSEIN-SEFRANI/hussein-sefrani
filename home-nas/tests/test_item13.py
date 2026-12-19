@@ -44,7 +44,7 @@ res.append(ok(db.execute("SELECT COUNT(*) FROM tv_tiles WHERE user_id=2 AND kind
 c = app.test_client()
 r = c.post("/api/tv/login", json={"id": 2}); res.append(ok(r.status_code == 200, "دخول الطفل على التلفاز"))
 home = c.get("/api/tv/home").get_json()
-res.append(ok(any(t["kind"] == "learn" for t in home["tiles"]), "مربع التعليم يظهر في الصفحة الرئيسية"))
+res.append(ok(any(t["kind"] == "games" and t.get("learn_tile") for t in home["tiles"]) or any(t["kind"] == "learn" for t in home["tiles"]), "مربع التعليم يظهر في الصفحة الرئيسية (مدمجاً مع الألعاب منذ البند 129)"))
 lst = c.get(f"/api/tv/tile/{lid}/list").get_json()
 res.append(ok(sorted(x["name"] for x in lst["items"]) == ["جدول الضرب", "جغرافيا"], f"قائمة التعليم: {[x['name'] for x in lst['items']]}"))
 r = c.get(f"/tv/game/{lid}/جدول الضرب/index.html"); res.append(ok(r.status_code == 200, "فتح تطبيق تعليمي"))
