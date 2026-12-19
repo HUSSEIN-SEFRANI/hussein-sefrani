@@ -1382,12 +1382,34 @@ def audio_set(d) -> tuple[bool, str]:
 
 # ----------------------------------------------------------------------------- واجهة التلفاز
 
+def web_kid():
+    """البند 140: طفل (kid/little) سجّل دخوله من متصفح جهازه لا من شاشة التلفاز: يفتح وضع التلفاز بملفه هو فقط."""
+    if request.remote_addr in ("127.0.0.1", "::1"):
+        return None
+    u = current_user()
+    if u and not u["is_admin"] and not u["disabled"] and (u["tv_role"] or "none") in ("kid", "little"):
+        return u
+    return None
+
+
+def tv_uid():
+    """رقم الشخص على التلفاز: الطفل من متصفحه هو نفسه دائماً (لا يتأثر بما بقي في الجلسة)، وغيره من الجلسة."""
+    k = web_kid()
+    return k["id"] if k else session.get("tv_uid")
+
+
 def tv_allowed() -> bool:
-    """التلفاز نفسه (متصفح على نفس الجهاز)، أو مدير مسجّل يعاين من كمبيوتره."""
+    """التلفاز نفسه (متصفح على نفس الجهاز)، أو مدير مسجّل يعاين من كمبيوتره، أو طفل يفتحه بحسابه (البند 140)."""
     if request.remote_addr in ("127.0.0.1", "::1"):
         return True
     u = current_user()
-    return bool(u and u["is_admin"])
+    return bool(u and u["is_admin"]) or web_kid() is not None
+
+
+def tv_device_guard():
+    """إجراءات تمسّ قبضات التلفاز الحقيقية لا تُنفَّذ من متصفح طفل بعيد."""
+    if web_kid() is not None:
+        abort(403, "هذا من شاشة التلفاز نفسها")
 
 
 def tv_guard():
@@ -1397,7 +1419,7 @@ def tv_guard():
 
 def tv_user():
     tv_guard()
-    uid = session.get("tv_uid")
+    uid = tv_uid()
     u = user_row(uid) if uid else None
     if not u or u["disabled"] or (u["tv_role"] or "none") == "none":
         abort(401, "اختر المستخدم")
@@ -1428,6 +1450,10 @@ def api_tv_profiles():
     order = {"adult": 0, "kid": 1, "little": 2}
     rows = [u for u in db.execute("SELECT * FROM users WHERE disabled=0") if (u["tv_role"] or "none") != "none"]
     rows.sort(key=lambda u: (order.get(u["tv_role"], 9), u["id"]))
+    kid = web_kid()
+    if kid is not None:   # البند 140: الطفل من متصفحه يرى ملفه فقط ويدخل به مباشرة بلا اختيار ولا رمز
+        rows = [u for u in rows if u["id"] == kid["id"]]
+        session["tv_uid"] = kid["id"]
     setup = None
     if not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
         from flask import current_app
@@ -1444,7 +1470,7 @@ def api_tv_profiles():
     notice = None   # تنبيه صغير على شاشة «من يشاهد؟»: قبل الانتهاء بـ7 أيام، وبعده
     if setup is None and (act["state"] == "expired" or (act["warn"] and (act["days_left"] or 99) <= 7)):
         notice = {"state": act["state"], "days_left": act["days_left"], "was": act.get("was")}
-    return jsonify(profiles=profiles, settings=tv_settings_session(), current=session.get("tv_uid"), setup=setup, activation=notice)
+    return jsonify(profiles=profiles, settings=tv_settings_session(), current=tv_uid(), setup=setup, activation=notice)
 
 
 @bp.post("/api/tv/login")
@@ -1454,8 +1480,11 @@ def api_tv_login():
     u = user_row(int(d.get("id") or 0))
     if not u or u["disabled"] or (u["tv_role"] or "none") == "none":
         abort(404)
-    # الرمز عند الدخول فقط (لمن له رمز)، والخروج حر للجميع
-    if u["tv_pin"] and not check_password_hash(u["tv_pin"], str(d.get("pin") or "")):
+    kid = web_kid()
+    if kid is not None and u["id"] != kid["id"]:   # البند 140: لا يدخل الطفل من متصفحه بملف غيره
+        abort(403, "حسابك فقط")
+    # الرمز عند الدخول فقط (لمن له رمز)، والخروج حر للجميع؛ والطفل من متصفحه دخل بكلمة مروره فلا رمز
+    if kid is None and u["tv_pin"] and not check_password_hash(u["tv_pin"], str(d.get("pin") or "")):
         abort(403, "الرمز غير صحيح")
     session["tv_uid"] = u["id"]
     from . import welcome
@@ -1562,7 +1591,7 @@ def user_lang(u) -> str:
 def effective_lang(u=None) -> str:
     """لغة الواجهة الآن: لغة الشخص المسجَّل إن اختارها، وإلا لغة التلفاز العامة."""
     if u is None:
-        uid = session.get("tv_uid")
+        uid = tv_uid()
         u = user_row(uid) if uid else None
         if u is not None and (u["disabled"] or (u["tv_role"] or "none") == "none"):
             u = None
@@ -1571,7 +1600,7 @@ def effective_lang(u=None) -> str:
 
 def tv_settings_session() -> dict:
     s = tv_settings()
-    uid = session.get("tv_uid")
+    uid = tv_uid()
     u = user_row(uid) if uid else None
     s["lang_eff"] = effective_lang(u) if u is not None else tv_lang()
     s["lang_user"] = user_lang(u)
@@ -1608,6 +1637,7 @@ def api_tv_padmaps():
 @bp.post("/api/tv/padmaps")
 def api_tv_padmaps_set():
     tv_guard()
+    tv_device_guard()
     d = body()
     pid = str(d.get("id") or "").strip()[:200]
     if not pid:
@@ -2362,6 +2392,7 @@ def api_tv_admin_audio_set():
 def api_tv_pads_off():
     """البند 65: إطفاء القبضات الموصولة بالبلوتوث (بعد مدة بلا لعب، أو بزر «أطفئ القبضات»). لا يحتاج رمز المدير، لكن يحتاج فرداً مختاراً على التلفاز."""
     tv_user()
+    tv_device_guard()
     from .sysadmin import available, helper
     if not available():
         return jsonify(off=[])

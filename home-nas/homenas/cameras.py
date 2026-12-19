@@ -652,9 +652,9 @@ def web_viewer():
 def tv_viewer():
     """على التلفاز: المدير ومن يختارهم، ومن أُضيف له مربع «الكاميرات»."""
     from . import tv
-    if not tv.tv_allowed() or not session.get("tv_uid"):
+    uid = tv.tv_uid()
+    if not tv.tv_allowed() or not uid:
         return None
-    uid = session["tv_uid"]
     u = get_db().execute("SELECT is_admin FROM users WHERE id=? AND disabled=0", (uid,)).fetchone()
     if u and (u["is_admin"] or uid in viewers()):
         return uid
