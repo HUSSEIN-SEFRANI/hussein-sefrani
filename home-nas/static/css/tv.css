@@ -882,3 +882,7 @@ svg.face { vertical-align: middle; display: inline-block; }
 .about-qr .tv-qr { width: 150px; height: 150px; flex: none; background: #fff; border-radius: 12px; padding: 6px; }
 .about-qr b { font-size: 1.15em; }
 .about-qr p { margin: 6px 0 0; opacity: .85; }
+.osd .vopts { display: flex; gap: 14px; justify-content: center; margin-top: 12px; }
+.osd .vopts[hidden] { display: none; }
+.osd .vopts button { font: inherit; font-size: 18px; color: #e2e8f0; background: rgba(255,255,255,.12); border: 2px solid transparent; border-radius: 12px; padding: 8px 16px; cursor: pointer; }
+.osd .vopts button.on { border-color: var(--gold); background: rgba(255,255,255,.22); }
