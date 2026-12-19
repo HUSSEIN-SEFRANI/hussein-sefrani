@@ -359,9 +359,8 @@ def api_remove(addon_id):
 
 def tv_session_ok(meta) -> bool:
     """إضافة تعلن «tv: true» في addon.json تعمل على التلفاز: الشخص الذي اختار نفسه (tv_uid) على الشاشة نفسها."""
-    from flask import session
-    from .tv import tv_allowed
-    return bool(meta.get("tv") and session.get("tv_uid") and tv_allowed())
+    from .tv import tv_allowed, tv_uid
+    return bool(meta.get("tv") and tv_uid() and tv_allowed())
 
 
 def _gate(addon_id):
