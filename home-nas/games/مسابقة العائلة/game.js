@@ -5,7 +5,9 @@
   "use strict";
   const GAME = "مسابقة العائلة";
   const save = K.store("family-quiz", { level: "k", cats: ["din", "geo", "sci", "ani", "lng", "gen"], seen: {}, games: 0 });
-  const QB = window.QB, PICS = window.PICS;
+  // البند 136: بالإنجليزية والفرنسية تُخفى فئة «الدين» وفئة «لغات» (أسئلتهما عن العربية ونصوص دينية) وصور فئة «الدين»؛ ويبقى حفظ اختيار الفئات المخفية
+  const SKIP = K.lang === "ar" ? [] : ["din", "lng"];
+  const QB = window.QB, PICS = window.PICS.filter((p) => !SKIP.includes(p.c));
 
   const CATS = [
     { id: "din", name: "الدين", icon: "🕌", c: "#0f766e" },
@@ -15,6 +17,7 @@
     { id: "lng", name: "لغات", icon: "🔤", c: "#db2777" },
     { id: "gen", name: "معلومات عامة", icon: "💡", c: "#ca8a04" },
   ];
+  CATS.splice(0, CATS.length, ...CATS.filter((c) => !SKIP.includes(c.id)));
   const CAT = Object.fromEntries(CATS.map((c) => [c.id, c]));
   const LV = {
     s: { name: "صغار", icon: "🧸", sub: "حتى 6 سنوات", time: 20 },
@@ -278,7 +281,7 @@
       <div class="cats">${CATS.map((c) => `
         <button class="cat f ${sel.has(c.id) ? "on" : ""}" style="--c:${c.c}" ${K.act("c" + c.id, (el) => {
           if (sel.has(c.id)) { if (sel.size > 1) sel.delete(c.id); } else sel.add(c.id);
-          el.classList.toggle("on", sel.has(c.id)); save.cats = [...sel]; save.save(); K.sfx.pop();
+          el.classList.toggle("on", sel.has(c.id)); save.cats = [...sel, ...save.cats.filter((c) => SKIP.includes(c))]; save.save(); K.sfx.pop();
         })}><span class="emo">${c.icon}</span><b>${c.name}</b><i class="ck">✓</i></button>`).join("")}</div>
       <div class="nav"><button class="btn f go big" ${K.act("go", () => K.show(gameScreen, { ...cfg, level: save.level, cats: [...sel] }))}>▶ ابدؤوا المسابقة</button></div>
       ${K.HELP}`, "go");

@@ -2,11 +2,16 @@
 // القطع والخيارات في stories.js. القصص المكتملة تُحفظ في «قصصي» (آخر 30 قصة لكل طفل).
 (() => {
   "use strict";
-  const HEROES = window.HEROES, STEPS = window.STEPS;
+  // البند 136: بالإنجليزية والفرنسية تُستبدل نصوص stories.js بنصوص stories-l.js (نفس الترتيب)؛ العربية كما هي
+  const L = (window.STORY_L || {})[K.lang];
+  const HEROES = L ? window.HEROES.map((h, i) => ({ ...h, t: L.H[i][0], short: L.H[i][1] })) : window.HEROES;
+  const STEPS = L ? window.STEPS.map((st, i) => ({ ...st, ps: L.S[i][0], o: st.o.map((o, j) => ({ ...o, t: L.S[i][1][j] })) })) : window.STEPS;
+  const TOK = { he: ["he", "she"], He: ["He", "She"], his: ["his", "her"], him: ["him", "her"], il: ["il", "elle"], Il: ["Il", "Elle"], e: ["", "e"] };
+  const tok = (t, g) => (L ? t.replace(/\{(\w+)\}/g, (m, k) => (TOK[k] ? TOK[k][g === "f" ? 1 : 0] : m)) : t);
   const save = K.store("rahaf67", { stories: [] });
   const TOTAL = STEPS.length + 1; // اختيار البطل + خطوات القصة
-  const pick = (v, g) => (Array.isArray(v) ? v[g === "f" ? 1 : 0] : v || "");
-  const fmtDay = (ts) => { try { return new Date(ts).toLocaleDateString("ar-SY-u-nu-latn", { day: "numeric", month: "long" }); } catch { return ""; } };
+  const pick = (v, g) => tok(Array.isArray(v) ? v[g === "f" ? 1 : 0] : v || "", g);
+  const fmtDay = (ts) => { try { return new Date(ts).toLocaleDateString(K.lang === "ar" ? "ar-SY-u-nu-latn" : K.lang, { day: "numeric", month: "long" }); } catch { return ""; } };
 
   // ---------------------------------------------------------------- القائمة
   function home() {
@@ -39,7 +44,7 @@
     function ask() {
       K.begin();
       const opts = options();
-      const prefix = S.step === 0 ? "كان يا ما كان، كان هناك " : " " + pick(S.ps[S.step - 1], S.hero.g);
+      const prefix = S.step === 0 ? (K.t("كان يا ما كان، كان هناك") + " ") : " " + pick(S.ps[S.step - 1], S.hero.g);
       const dots = Array.from({ length: TOTAL }, (_, k) => `<i class="${k < S.step ? "ok" : k === S.step ? "now" : ""}"></i>`).join("");
       K.paint(`<div class="top">${K.backBtn()}<div class="dots">${dots}</div><span class="pill" dir="ltr">RAHAF 67</span></div>
         <div class="page"><div class="txt">${storyHtml(`<span class="pend">${K.esc(prefix)}<b class="hole">…</b></span>`)}</div></div>
@@ -55,7 +60,7 @@
       K.sfx.pop();
       if (S.step === 0) {
         S.hero = o.hero;
-        S.parts.push(`كان يا ما كان، ${S.hero.g === "f" ? "كانت" : "كان"} هناك ${o.text}`);
+        S.parts.push(L ? `${(K.t("كان يا ما كان، كان هناك") + " ")}${o.text}.` : `كان يا ما كان، ${S.hero.g === "f" ? "كانت" : "كان"} هناك ${o.text}`);
       } else {
         const st = STEPS[S.step - 1];
         S.parts.push(` ${pick(S.ps[S.step - 1], S.hero.g)}${o.text}${st.end}`);
@@ -66,7 +71,7 @@
     }
     function finish() {
       const text = S.parts.join("").trim();
-      const story = { title: `قصة ${S.hero.short}`, e: S.hero.e, text, ts: Date.now() };
+      const story = { title: L ? K.t("قصة {n}", { n: S.hero.short }) : `قصة ${S.hero.short}`, e: S.hero.e, text, ts: Date.now() };
       save.stories.unshift(story);
       save.stories = save.stories.slice(0, 30);
       save.save();
@@ -87,7 +92,7 @@
   // ---------------------------------------------------------------- قراءة القصة
   function readScreen(story, fresh) {
     K.begin();
-    const say = K.voice("ar") ? `<button class="btn f" ${K.act("say", () => K.tts(story.text, "ar", 0.85))}><span class="emo">🔊</span> اقرأها لي</button>` : "";
+    const say = K.voice(K.lang) ? `<button class="btn f" ${K.act("say", () => K.tts(story.text, K.lang, 0.85))}><span class="emo">🔊</span> اقرأها لي</button>` : "";
     K.paint(`<div class="top">${K.backBtn()}<span></span><span class="pill">${fmtDay(story.ts)}</span></div>
       <h2 class="stitle"><span class="emo">${story.e}</span> ${K.esc(story.title)}</h2>
       <div class="page book"><div class="txt">${K.esc(story.text)}</div><div class="end">— النهاية —</div></div>
