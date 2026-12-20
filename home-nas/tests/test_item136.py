@@ -3,7 +3,7 @@ from pathlib import Path
 APP = Path(sys.argv[1])
 ok = lambda c, m: print(("✅ " if c else "❌ ") + m) or c
 res = []
-MIN_APPS = 42
+MIN_APPS = 43
 KIT = (APP / "games/_kit/kit.js")
 HARNESS = r'''
 const fs = require("fs");
@@ -191,6 +191,11 @@ miss = node_json(f'''global.window = {{}}; require({json.dumps(str((G / "الك�
 const walk = (o) => {{ if (typeof o === "string") {{ if (AR.test(o)) k.add(o.trim()); }} else if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === "object") Object.values(o).forEach(walk); }}; walk(window.KIMIA);
 console.log(JSON.stringify([...k]));''') or []
 res.append(ok(len(miss) > 500 and all(x in en and x in fr for x in miss), f"الكيمياء: العناصر الـ118 وفئاتها واستعمالاتها والدروس والأسئلة والجزيئات مترجمة ({len(miss)} نصاً)"))
+en, fr = lang_keys("تعلم الفيزياء")
+miss = node_json(f'''global.window = {{}}; require({json.dumps(str((G / "تعلم الفيزياء/data.js").resolve()))}); const k = new Set(), AR = /[\\u0600-\\u06FF]/;
+const walk = (o) => {{ if (typeof o === "string") {{ if (AR.test(o)) k.add(o.trim()); }} else if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === "object") Object.values(o).forEach(walk); }}; walk(window.PHYS);
+console.log(JSON.stringify([...k]));''') or []
+res.append(ok(len(miss) > 250 and all(x in en and x in fr for x in miss) and "المستوى {a}" in en, f"تعلم الفيزياء: كل أسئلة المستويات وتجارب المختبر وتلميحاتها مترجمة ({len(miss)} نصاً)"))
 o = node('''const K = load({ i18n: 1, parentLang: "en" }); console.log(JSON.stringify([K.tr("٥"), K.tr("و"), K.tr("٣٦٥ يوم")]));''')
 res.append(ok(json.loads(o)[:2] == ["5", "و"], "الرقم الهندي المفرد يتحوّل إلى لاتيني، والحرف «و» يبقى: " + o))
 o = node('''const K = load({ i18n: 1, parentLang: "en" }); K.strings({ en: { "العالِم": "Scientist", "كل المهن مهمة": "Every job matters", "مكسور": "broken", "{a} راكباً": "{a} passengers", "أوصلت {a} من {b} راكباً": "Delivered {a} of {b}", "{num1} من {num2}": "{num1} of {num2}" } }); console.log(JSON.stringify([K.tr("🔬 العالِم"), K.tr("5 · العالِم"), K.tr("العالِم. كل المهن مهمة 💚"), K.tr("مكسور، مكسور"), K.tr("أوصلت 3 من 5 راكباً"), K.tr("3 من 5"), K.tr("؟")]));''')
