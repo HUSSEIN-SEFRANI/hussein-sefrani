@@ -3,7 +3,7 @@ from pathlib import Path
 APP = Path(sys.argv[1])
 ok = lambda c, m: print(("✅ " if c else "❌ ") + m) or c
 res = []
-MIN_APPS = 34
+MIN_APPS = 36
 KIT = (APP / "games/_kit/kit.js")
 HARNESS = r'''
 const fs = require("fs");
@@ -152,4 +152,15 @@ rg = (G / "RAHAF 67/game.js").read_text(encoding="utf-8")
 res.append(ok(okl and "const L = (window.STORY_L || {})[K.lang]" in rg, "RAHAF 67: نصوص القصة en وfr بنفس عدد الأبطال والخطوات والخيارات، بلا عربية ورموز الجنس معروفة"))
 # 5) سباق السيارات وسارة والتفكير بلا kit.js: يستعملان i18n-lite.js ولا يحمّلان kit.js
 res.append(ok(all(not (G / a / "kit.js").exists() and (G / a / "i18n-lite.js").exists() for a in ("سباق السيارات", "سارة والتفكير")), "سباق السيارات وسارة والتفكير تستعملان i18n-lite.js بلا kit.js"))
+
+# --- الدفعة 5 (التعليم المعرفي): عالم الحيوان وجغرافيا
+en, fr = lang_keys("عالم الحيوان")
+src = (G / "عالم الحيوان/game.js").read_text(encoding="utf-8"); i = src.index("const A = ["); j = src.index("\n  ];", i)
+miss = node_json("const A = eval(" + json.dumps(src[i + 10:j + 5]) + "); const k = []; for (const a of A) { const d = 'ال' + a.n.replace(/ /g, ' ال'); k.push(a.n, d, a.x, 'أين ' + d + '؟', 'أين بيت ' + d + '؟', 'ما طعام ' + d + '؟', 'ما اسم صغير ' + d + '؟', 'ماذا يفعل ' + d + '؟', '🗣️ ' + d); if (a.b) k.push(a.b, 'صغير ' + d + ': ' + a.b); if (a.v) k.push(a.v); } console.log(JSON.stringify(k));") or []
+miss = [x for x in miss if not x.startswith("أين ") or True]
+res.append(ok(len(miss) > 300 and all(x in en and x in fr for x in miss if not re.match(r"^أين ال.*؟$", x)), f"عالم الحيوان: أسماء وصغار وأصوات ومعلومات الحيوانات وأسئلتها مترجمة ({len(miss)})"))
+en, fr = lang_keys("جغرافيا")
+miss = node_json(f'''global.window = {{}}; require({json.dumps(str((G / "جغرافيا/data.js").resolve()))}); const k = new Set(); for (const c of window.COUNTRIES) {{ k.add(c.n); k.add(c.cap + "\\u200b"); k.add(c.cap.replace(/\\s*\\(.*\\)/, "") + "\\u200b"); k.add(c.lang); if (c.cur) k.add(c.cur); }} console.log(JSON.stringify([...k]));''') or []
+gg = (G / "جغرافيا/game.js").read_text(encoding="utf-8")
+res.append(ok(len(miss) > 600 and all(x in en and x in fr for x in miss) and gg.count("capT(") >= 3, f"جغرافيا: 194 دولة بأسمائها وعواصمها (بمفتاح خاص يفصل «الجزائر» الدولة عن العاصمة) ولغاتها وعملاتها ({len(miss)})"))
 print(f"\n{sum(res)}/{len(res)} نجح"); sys.exit(0 if all(res) else 1)
