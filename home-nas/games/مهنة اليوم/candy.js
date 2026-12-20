@@ -22,7 +22,7 @@
       <ul>
         <li>اقرأ طلب الزبون، وضع الحلوى في <b>الكيس</b> 🛍️ من الرفوف.</li>
         ${v.loose ? `<li>⚖️ الملبّس يُباع <b>بالوزن</b>: كل ضغطة ${v.step} غرام. انظر إلى الميزان!</li>` : ""}
-        <li>اضغط <b>«سلّم الكيس»</b>، ثم احسب <b>الحساب</b> 🧾${v.change ? " و<b>الباقي</b>" : ""}.</li>
+        <li>اضغط <b>«سلّم الكيس»</b>، ثم احسب <b>الحساب</b> 🧾${v.change ? `${K.lang === "ar" ? " و" : ` ${K.t("و")} `}<b>الباقي</b>` : ""}.</li>
         ${v.offer ? `<li>🏷️ انتبه لعرض اليوم!</li>` : ""}
         <li>📦 إذا فرغ رف املأه من <b>المخزن</b>.</li>
       </ul>
@@ -64,7 +64,7 @@
     }
     function drawBag() {
       const parts = Object.entries(bag).filter(([, n]) => n).map(([e, n]) => `<span><b>${n}×</b><span class="emo">${e}</span></span>`);
-      if (grams) parts.push(`<span class="scale">⚖️ <b>${grams}</b> غ <span class="emo">🍬</span></span>`);
+      if (grams) parts.push(`<span class="scale">⚖️ <b>${grams}</b> ${K.t("غ")} <span class="emo">🍬</span></span>`);
       $("#bag").innerHTML = parts.length ? parts.join("") : `<small>الكيس فارغ 🛍️</small>`;
     }
     function drawCust() {
