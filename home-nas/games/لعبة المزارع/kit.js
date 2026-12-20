@@ -49,18 +49,45 @@
     if (PAT) return PAT;
     PAT = [];
     for (const k of Object.keys(D[K.lang] || {})) if (/\{\w+\}/.test(k) && typeof D[K.lang][k] === "string") {
-      const names = []; const re = k.split(/(\{\w+\})/).map((p) => { const m = /^\{(\w+)\}$/.exec(p); if (m) { names.push(m[1]); return "([\\s\\S]+?)"; } return p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"); }).join("");
-      PAT.push({ re: new RegExp("^" + re + "$"), names, to: D[K.lang][k] });
+      const names = []; const re = k.split(/(\{\w+\})/).map((p) => { const m = /^\{(\w+)\}$/.exec(p); if (m) { names.push(m[1]); return /^num/.test(m[1]) ? "(\\d+(?:[.,]\\d+)?)" : "([\\s\\S]+?)"; } return p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"); }).join("");
+      PAT.push({ re: new RegExp("^" + re + "$"), names, to: D[K.lang][k], lit: k.replace(/\{\w+\}/g, "").length });
     }
+    PAT.sort((a, b) => b.lit - a.lit);
     return PAT;
+  };
+  const hit = (t) => {
+    const v = D[K.lang][t];
+    if (typeof v === "string") return v;
+    for (const p of pats()) { const m = p.re.exec(t); if (m) return p.to.replace(/\{(\w+)\}/g, (x, n) => { const i = p.names.indexOf(n); return i < 0 ? x : K.tr(m[i + 1]); }); }
+    return null;
+  };
+  // نص بلا مطابقة كاملة: نجرّب بعد نزع الرموز والأرقام حول الجزء العربي (🔬 العالِم · 5 {·} الملعب)
+  const one = (t) => {
+    const r = hit(t); if (r !== null) return r;
+    const cm = (x) => x.replace(/،/g, ",");
+    const m = /^([^\u0600-\u06FF]|[\u060C\u061B])*/.exec(t), lead = m ? m[0] : "", rest = t.slice(lead.length);
+    const m2 = /^([\s\S]*[\u0600-\u060B\u060D-\u061A\u061C-\u06FF])([^\u0600-\u06FF]|[\u060C\u061B])*$/.exec(rest), core = m2 ? m2[1] : rest, trail = rest.slice(core.length);
+    if (rest.length > 1 && lead) { const c = hit(rest); if (c !== null) return cm(lead) + c; }
+    if (core.length > 1 && trail) { const c = hit(lead ? rest.slice(0, core.length) : core); if (c !== null) return cm(lead) + c + cm(trail); }
+    if (core.length > 1 && (lead || trail)) { const c = hit(core); if (c !== null) return cm(lead) + c + cm(trail); }
+    return null;
   };
   const lookup = (s) => {
     // حرف واحد (مثل «و» أو «ك») قد يكون حرف محتوى تعليمي لا كلمة واجهة: لا يُترجم تلقائياً (K.t الصريح يبقى يعمل)
-    if (s.trim().length < 2) return /^[٠-٩]$/.test(s.trim()) ? lat(s) : s;
-    const t = s.trim().replace(/\s+/g, " "), v = D[K.lang][t];
-    if (typeof v === "string") return s.replace(s.trim(), () => v);
-    for (const p of pats()) { const m = p.re.exec(t); if (m) return s.replace(s.trim(), () => p.to.replace(/\{(\w+)\}/g, (x, n) => { const i = p.names.indexOf(n); return i < 0 ? x : K.tr(m[i + 1]); })); }
-    return s;
+    if (s.trim().length < 2) return /^[٠-٩]$/.test(s.trim()) ? lat(s) : s.trim() === "؟" ? s.replace("؟", "?") : s;
+    const t = s.trim().replace(/\s+/g, " ");
+    let r = one(t);
+    if (r === null) {
+      // جمل متتابعة في نص واحد: نترجم كل جملة وحدها
+      const parts = t.split(/(?<=[.!؟?])\s+/);
+      if (parts.length > 1) { let any = false; const out = parts.map((p) => { const x = one(p); if (x === null) return p; any = true; return x; }); if (any) r = out.join(" "); }
+    }
+    if (r === null) {
+      // قائمة بفواصل عربية (مكسور، باهت): نترجم كل عنصر ونجمعها بفاصلة لاتينية
+      const items = t.split(/\s*،\s*/);
+      if (items.length > 1) { let any = false; const out = items.map((p) => { const x = one(p); if (x === null) return p; any = true; return x; }); if (any) r = out.join(", "); }
+    }
+    return r === null ? s : s.replace(s.trim(), () => r);
   };
   // الأرقام الهندية (٠–٩ و٫) تصير لاتينية في الإنجليزية والفرنسية بعد محاولة المطابقة كما هي
   const lat = (s) => s.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 1632).replace(/٫/g, ".");
