@@ -3,7 +3,7 @@ from pathlib import Path
 APP = Path(sys.argv[1])
 ok = lambda c, m: print(("✅ " if c else "❌ ") + m) or c
 res = []
-MIN_APPS = 39
+MIN_APPS = 40
 KIT = (APP / "games/_kit/kit.js")
 HARNESS = r'''
 const fs = require("fs");
@@ -180,6 +180,9 @@ en, fr = lang_keys("مهنة اليوم")
 spot = ["مهنة اليوم", "أنت سائق سيارة أجرة 🚕 في المدينة. اذهب إلى الراكب 🧍، ثم أوصله إلى المكان الذي يطلبه.", "أوصلت {a} من {b} راكباً", "{num1} من {num2}", "العطل في {a}", "و", "غ", "مربع طول ضلعه {a} م. ما مساحته؟ (م²)", "امتحان {a}", "اطبع(ضاعف(ضاعف({num1})))"]
 jj = {d: (G / "مهنة اليوم" / n).read_text(encoding="utf-8") for d, n in (("c", "candy.js"), ("e", "engineer.js"), ("s", "scientist.js"))}
 res.append(ok(len(en) > 1200 and all(x in en and x in fr for x in spot) and all('K.lang === "ar"' in jj[k] for k in "ces"), f"مهنة اليوم: كل المهن السبع عشرة (عبارات وقوالب بأرقام وأكواد البرمجة) مترجمة ({len(en)} مفتاحاً)، و«و» لا تتغير بالعربية"))
+en, fr = lang_keys("الساعة والتقويم")
+spot = ["الساعة والتقويم", "{a} والربع", "{a} إلا ربعاً", "{a} و{num1} دقائق", "الفجر", "محرّم", "الأحد", "يناير", "ما الشهر رقم {a} في السنة {b}؟", "{a}: {b}", "م", "ص"]
+res.append(ok(len(en) > 200 and all(x in en and x in fr for x in spot) and 'K.t(A.pm ? "م" : "ص")' in (G / "الساعة والتقويم/game.js").read_text(encoding="utf-8"), f"الساعة والتقويم: الساعات والأيام والأشهر الميلادية والهجرية والفصول والصلوات وقوالب الوقت مترجمة ({len(en)} مفتاحاً)"))
 o = node('''const K = load({ i18n: 1, parentLang: "en" }); console.log(JSON.stringify([K.tr("٥"), K.tr("و"), K.tr("٣٦٥ يوم")]));''')
 res.append(ok(json.loads(o)[:2] == ["5", "و"], "الرقم الهندي المفرد يتحوّل إلى لاتيني، والحرف «و» يبقى: " + o))
 o = node('''const K = load({ i18n: 1, parentLang: "en" }); K.strings({ en: { "العالِم": "Scientist", "كل المهن مهمة": "Every job matters", "مكسور": "broken", "{a} راكباً": "{a} passengers", "أوصلت {a} من {b} راكباً": "Delivered {a} of {b}", "{num1} من {num2}": "{num1} of {num2}" } }); console.log(JSON.stringify([K.tr("🔬 العالِم"), K.tr("5 · العالِم"), K.tr("العالِم. كل المهن مهمة 💚"), K.tr("مكسور، مكسور"), K.tr("أوصلت 3 من 5 راكباً"), K.tr("3 من 5"), K.tr("؟")]));''')

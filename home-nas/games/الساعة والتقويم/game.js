@@ -197,7 +197,7 @@
     }
     if (r < 0.8) {
       const others = K.shuffle(ACTS.filter((x) => x.pm !== A.pm || Math.abs(x.t - A.t) > 120)).slice(0, 2), list = K.shuffle([A, ...others]);
-      return { text: `الساعة ${M(dig(A.t))} ${apw}. ماذا نفعل؟`, vis: `<div class="lcdbox">${lcd(A.t, A.pm ? "م" : "ص")}</div>`, opts: list.map((x) => `<span class="ac"><span class="emo">${x.e}</span>${x.x}</span>`), ans: list.indexOf(A),
+      return { text: `الساعة ${M(dig(A.t))} ${apw}. ماذا نفعل؟`, vis: `<div class="lcdbox">${lcd(A.t, K.t(A.pm ? "م" : "ص"))}</div>`, opts: list.map((x) => `<span class="ac"><span class="emo">${x.e}</span>${x.x}</span>`), ans: list.indexOf(A),
         topic: `${dig(A.t)} ${apw}`, sayQ: `الساعة ${words(A.t)} ${apw}، ماذا نفعل؟`, optCls: "txt wide3" };
     }
     const h = R(1, 11) + 12, t = (h - 12) * 60, list = K.shuffle([[t, "مساءً"], [t, "صباحاً"], [norm(t + 120), "مساءً"]]);
