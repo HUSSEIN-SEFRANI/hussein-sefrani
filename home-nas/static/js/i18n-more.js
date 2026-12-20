@@ -1,6 +1,8 @@
 // HOME ANAB (البند 115): تتمة الترجمة بالإنجليزية والفرنسية على مراحل. [English, Français] — التركية والهولندية تعرضان الإنجليزية.
 Object.assign(window.I18N_DICT = window.I18N_DICT || {}, {
 "ملغى": ["Cancelled", "Annulé"],
+"هذا من شاشة التلفاز نفسها": ["This can only be done from the TV screen itself", "Cela se fait uniquement depuis l'écran du téléviseur"],
+"حسابك فقط": ["Your own account only", "Votre compte uniquement"],
 "المحتوى الإسلامي": ["Islamic content", "Contenu islamique"],
 "المحتوى الإسلامي (مواقيت الصلاة والأذان والقرآن والتطبيقات الإسلامية)": ["Islamic content (prayer times, adhan, Quran and Islamic apps)", "Contenu islamique (heures de prière, adhan, Coran et applications islamiques)"],
 "نعم، مع المحتوى الإسلامي": ["Yes, with Islamic content", "Oui, avec le contenu islamique"],
