@@ -44,19 +44,20 @@
     if (core.length > 1 && (lead || trail)) { const c = hit(core); if (c !== null) return cm(lead) + c + cm(trail); }
     return null;
   };
+  // نص بلا مطابقة كاملة: جمل متتابعة ثم قوائم بفواصل عربية (، أو ·)، وكل جزء يُترجم بالطريقة نفسها
+  const full = (t) => {
+    let r = one(t); if (r !== null) return r;
+    const each = (items, sep) => { let any = false; const out = items.map((q) => { const y = full(q); if (y === null) return q; any = true; return y; }); return any ? out.join(sep) : null; };
+    const parts = t.split(/(?<=[.!؟?])\s+/);
+    if (parts.length > 1) { r = each(parts, " "); if (r !== null) return r; }
+    for (const [re, sep] of [[/\s*،\s*/, ", "], [/\s*·\s*/, " · "]]) {
+      const items = t.split(re);
+      if (items.length > 1) { r = each(items, sep); if (r !== null) return r; }
+    }
+    return null;
+  };
   const lookup = (s) => {
-    const t = s.trim().replace(/\s+/g, " ");
-    let r = one(t);
-    if (r === null) {
-      // جمل متتابعة في نص واحد: نترجم كل جملة وحدها
-      const parts = t.split(/(?<=[.!؟?])\s+/);
-      if (parts.length > 1) { let any = false; const out = parts.map((p) => { const x = one(p); if (x === null) return p; any = true; return x; }); if (any) r = out.join(" "); }
-    }
-    if (r === null) {
-      // قائمة بفواصل عربية (مكسور، باهت): نترجم كل عنصر ونجمعها بفاصلة لاتينية
-      const items = t.split(/\s*،\s*/);
-      if (items.length > 1) { let any = false; const out = items.map((p) => { const x = one(p); if (x === null) return p; any = true; return x; }); if (any) r = out.join(", "); }
-    }
+    const r = full(s.trim().replace(/\s+/g, " "));
     return r === null ? s : s.replace(s.trim(), () => r);
   };
   const lat = (s) => s.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 1632).replace(/٫/g, ".");
