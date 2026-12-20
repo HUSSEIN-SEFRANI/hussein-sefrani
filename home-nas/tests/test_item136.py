@@ -3,7 +3,7 @@ from pathlib import Path
 APP = Path(sys.argv[1])
 ok = lambda c, m: print(("✅ " if c else "❌ ") + m) or c
 res = []
-MIN_APPS = 28
+MIN_APPS = 34
 KIT = (APP / "games/_kit/kit.js")
 HARNESS = r'''
 const fs = require("fs");
@@ -51,12 +51,15 @@ bad = []
 for d in apps:
     html = (d / "index.html").read_text(encoding="utf-8"); js = d / "lang.js"
     if not re.search(r"<html[^>]*\bdata-i18n\b", html): bad.append((d.name, "data-i18n")); continue
-    if not re.search(r'<script src="kit\.js"></script>\s*<script src="lang\.js"></script>', html): bad.append((d.name, "ترتيب lang.js")); continue
+    lite = not (d / "kit.js").exists()
+    if lite:
+        if not re.search(r'<script src="i18n-lite\.js"></script>\s*<script src="lang\.js"></script>', html) or (d / "i18n-lite.js").read_text(encoding="utf-8") != (APP / "games/_kit/i18n-lite.js").read_text(encoding="utf-8"): bad.append((d.name, "i18n-lite.js")); continue
+    elif not re.search(r'<script src="kit\.js"></script>\s*<script src="lang\.js"></script>', html): bad.append((d.name, "ترتيب lang.js")); continue
     if (d / "app.json").exists() and json.loads((d / "app.json").read_text(encoding="utf-8")).get("type") not in ("game", "education"): bad.append((d.name, "app.json")); continue
     o = node(f'''
 const K = load({{ i18n: 1, parentLang: "en" }});
 const out = {{}}; const real = K.strings; K.strings = (d) => {{ out.d = d; }};
-new Function("K", require("fs").readFileSync({json.dumps(str(js))}, "utf8"))(K);
+new Function("K", "I18N", require("fs").readFileSync({json.dumps(str(js))}, "utf8"))(K, K);
 const d = out.d, ke = Object.keys(d.en), kf = Object.keys(d.fr), vars = (s) => (s.match(/\\{{\\w+\\}}/g) || []).sort().join();
 const p = [];
 if (ke.join("|") !== kf.join("|")) p.push("مفاتيح en وfr مختلفة");
@@ -102,4 +105,51 @@ m = re.search(r"const LEARN = \{(.*?)\n  \};", gs, re.S)
 pages = re.findall(r'\["((?:[^"\\]|\\.)*)",', m.group(1)) if m else []
 miss = [p[:30] for p in pages if gs.count(json.dumps(p, ensure_ascii=False)) < 3]
 res.append(ok(len(pages) == 18 and not miss and "G.lang = K.lang" in gs and "rich(K.t(t))" in gs, f"صفحات «تعلّم» ({len(pages)}) لها ترجمتان في game.js" + (f" ✗ {miss[:2]}" if miss else "")))
+
+# تغطية كاملة لمحتوى التطبيقات الستة (الدفعة 4): كل نص عربي في بياناتها له en وfr
+def lang_keys(app):
+    o = node(f'''
+const K = load({{ i18n: 1, parentLang: "en" }}); let d = null; K.strings = (x) => {{ d = x; }};
+new Function("K", "I18N", require("fs").readFileSync({json.dumps(str((APP / "games" / app / "lang.js").resolve()))}, "utf8"))(K, K);
+console.log(JSON.stringify([Object.keys(d.en), Object.keys(d.fr)]));''')
+    try: return [set(x) for x in json.loads(o)]
+    except Exception: return [set(), set()]
+def node_json(code):
+    r = subprocess.run(["node", "-e", code], capture_output=True, text=True)
+    try: return json.loads(r.stdout)
+    except Exception: return None
+G = APP / "games"
+AR_RE = re.compile(r"[\u0600-\u06FF]")
+# 1) حديقتي: حقول الأزهار والأنواع والإضاءة
+en, fr = lang_keys("حديقتي")
+miss = node_json(f'''global.window = {{}}; require({json.dumps(str((G / "حديقتي/data.js").resolve()))}); const F = window.FLOWERS, k = new Set();
+for (const f of F) for (const x of ["n", "plant", "bloom", "height", "water", "care", "kinds", "fact"]) {{ k.add(f[x]); if (x === "n") k.add(f[x].replace(/\\s*\\(.*\\)/, "")); }}
+for (const t of Object.values(window.TYPES)) t.forEach((x) => k.add(x)); for (const t of Object.values(window.LIGHT)) k.add(t[1]);
+console.log(JSON.stringify([...k]));''') or []
+res.append(ok(miss and all(x in en and x in fr for x in miss), f"حديقتي: كل حقول الأزهار الـ24 والأنواع مترجمة ({len(miss or [])} نصاً)"))
+# 2) قصة قبل النوم: العناوين والعِبر والصفحات
+en, fr = lang_keys("قصة قبل النوم")
+src = (G / "قصة قبل النوم/game.js").read_text(encoding="utf-8"); i = src.index("const ST = ["); j = src.index("\n  ];", i)
+miss = node_json("const ST = eval(" + json.dumps(src[i + 11:j + 5]) + "); const k = []; for (const s of ST) { k.push(s.t); if (s.m) k.push(s.m); s.pages.forEach((p) => k.push(p[0])); } console.log(JSON.stringify(k));") or []
+res.append(ok(len(miss) == 74 and all(x in en and x in fr for x in miss), f"قصة قبل النوم: 10 عناوين و4 عِبر و60 صفحة مترجمة ({len(miss)})"))
+# 3) مسابقة العائلة: أسئلة ما عدا الدين واللغات + الصور؛ وإخفاء الفئتين بغير العربية
+en, fr = lang_keys("مسابقة العائلة")
+miss = node_json(f'''global.window = {{}}; require({json.dumps(str((G / "مسابقة العائلة/questions.js").resolve()))}); const k = new Set(), AR = /[\\u0600-\\u06FF]/;
+for (const c of ["geo", "sci", "ani", "gen"]) for (const l in window.QB[c]) for (const line of window.QB[c][l]) line.split("|").forEach((x) => AR.test(x) && k.add(x.trim()));
+for (const p of window.PICS) if (p.c !== "din" && p.c !== "lng") [p.a, ...(p.w || [])].forEach((x) => typeof x === "string" && AR.test(x) && k.add(x.trim()));
+console.log(JSON.stringify([...k]));''') or []
+qs = (G / "مسابقة العائلة/game.js").read_text(encoding="utf-8")
+res.append(ok(len(miss) > 900 and all(x in en and x in fr for x in miss) and 'const SKIP = K.lang === "ar" ? [] : ["din", "lng"]' in qs and "PICS.filter((p) => !SKIP.includes(p.c))" in qs, f"مسابقة العائلة: {len(miss)} نصاً من الأسئلة والصور مترجمة، وفئتا الدين واللغات تُخفيان بغير العربية"))
+# 4) RAHAF 67: stories-l.js بنفس شكل stories.js وبلا عربية، ورموز الجنس معروفة
+shape = node_json(f'''global.window = {{}}; require({json.dumps(str((G / "RAHAF 67/stories.js").resolve()))}); console.log(JSON.stringify([window.HEROES.length, window.STEPS.map((s) => [s.ps.length, s.o.length])]));''')
+sl = json.loads((G / "RAHAF 67/stories-l.js").read_text(encoding="utf-8").split("window.STORY_L = ", 1)[1].rstrip().rstrip(";"))
+okl = bool(shape)
+for lg in ("en", "fr"):
+    L = sl[lg]; flat = json.dumps(L, ensure_ascii=False)
+    okl = okl and len(L["H"]) == shape[0] and [[len(a), len(b)] for a, b in L["S"]] == shape[1] and not AR_RE.search(flat) \
+        and set(re.findall(r"\{(\w+)\}", flat)) <= {"he", "He", "his", "him", "il", "Il", "e"}
+rg = (G / "RAHAF 67/game.js").read_text(encoding="utf-8")
+res.append(ok(okl and "const L = (window.STORY_L || {})[K.lang]" in rg, "RAHAF 67: نصوص القصة en وfr بنفس عدد الأبطال والخطوات والخيارات، بلا عربية ورموز الجنس معروفة"))
+# 5) سباق السيارات وسارة والتفكير بلا kit.js: يستعملان i18n-lite.js ولا يحمّلان kit.js
+res.append(ok(all(not (G / a / "kit.js").exists() and (G / a / "i18n-lite.js").exists() for a in ("سباق السيارات", "سارة والتفكير")), "سباق السيارات وسارة والتفكير تستعملان i18n-lite.js بلا kit.js"))
 print(f"\n{sum(res)}/{len(res)} نجح"); sys.exit(0 if all(res) else 1)
