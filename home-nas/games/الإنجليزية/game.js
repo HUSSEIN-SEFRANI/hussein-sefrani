@@ -15,7 +15,10 @@
       "ابدأ ببطاقات التعلّم، ثم جرّب التمارين، وفي النهاية «اختبار القسم» يعطيك نجمة ⭐": "Start with the learning cards, then try the exercises. The «Section test» at the end earns you a star ⭐",
       "→ السابق": "← Previous", "اسمع": "Listen", "تم ✓": "Done ✓", "التالي ←": "Next →",
       "وصّل كل كلمة بما يناسبها": "Match each word with its pair", "↩ تراجع": "↩ Undo",
-      "اقتربت! أعد الاختبار لتأخذ نجمة القسم 💪": "Almost! Retake the test to earn the section star 💪",
+      "تحتاج 60% لتأخذ النجمة، حاول مرة أخرى 💪": "You need 60% to earn the star. Try again 💪",
+      "النجمة من اختبار نهاية القسم (60% فأكثر)": "The star comes from the end-of-section test (60% or more)",
+      "لم تُنجَز": "Not done yet", "نجمة القسم": "Section star", "⭐ أخذتَ نجمة هذا القسم": "⭐ You earned this section's star",
+      "لم تأخذ نجمة هذا القسم بعد": "You haven't earned this section's star yet",
       "GOOD2": ["Well done! 👏", "Great! 🌟", "Excellent! 🎉", "Correct! ✅"],
     },
     fr: {
@@ -27,7 +30,10 @@
       "ابدأ ببطاقات التعلّم، ثم جرّب التمارين، وفي النهاية «اختبار القسم» يعطيك نجمة ⭐": "Commence par les cartes, puis essaie les exercices. Le « Test de la section » à la fin te donne une étoile ⭐",
       "→ السابق": "← Précédent", "اسمع": "Écouter", "تم ✓": "Terminé ✓", "التالي ←": "Suivant →",
       "وصّل كل كلمة بما يناسبها": "Relie chaque mot à son pendant", "↩ تراجع": "↩ Annuler",
-      "اقتربت! أعد الاختبار لتأخذ نجمة القسم 💪": "Presque ! Refais le test pour gagner l'étoile de la section 💪",
+      "تحتاج 60% لتأخذ النجمة، حاول مرة أخرى 💪": "Il faut 60 % pour gagner l'étoile. Réessaie 💪",
+      "النجمة من اختبار نهاية القسم (60% فأكثر)": "L'étoile vient du test de fin de section (60 % ou plus)",
+      "لم تُنجَز": "Pas encore fait", "نجمة القسم": "Étoile de la section", "⭐ أخذتَ نجمة هذا القسم": "⭐ Tu as gagné l'étoile de cette section",
+      "لم تأخذ نجمة هذا القسم بعد": "Tu n'as pas encore l'étoile de cette section",
       "GOOD2": ["Bravo ! 👏", "Super ! 🌟", "Excellent ! 🎉", "Correct ! ✅"],
     },
   });
@@ -36,12 +42,15 @@
   const esc = K.esc;
   const PRACTICE = "__practice";
   const secKey = (t) => "قسم:" + t.id;
+  // البند 141: «أخذ النجمة» = أنهى اختبار القسم بـ60% فأكثر (best يُحفظ لكل شخص في السيرفر؛ 1 = رسب، 2–3 = نجح)
+  const earned = (t) => (save.best[t.id] || 0) >= 2;
+  const starMark = (t) => (earned(t) ? `<span class="emo">⭐</span>` : `<small class="nostar">${K.t("لم تُنجَز")}</small>`);
 
   // نجمة القسم تُعطى فقط عند إنهاء «اختبار القسم» بنتيجة 60% فأكثر؛ والتدريب لا يعطي نجوماً أبداً
   const rs = K.resultScreen;
   K.resultScreen = (r) => {
     if (r.key === PRACTICE) return rs({ ...r, learn: false });
-    if (/^قسم:/.test(r.key || "") && r.s < 2) return rs({ ...r, learn: false, msg: K.t("اقتربت! أعد الاختبار لتأخذ نجمة القسم 💪") });
+    if (/^قسم:/.test(r.key || "") && r.s < 2) return rs({ ...r, s: 0, learn: false, msg: K.t("تحتاج 60% لتأخذ النجمة، حاول مرة أخرى 💪") });
     return rs(r);
   };
 
@@ -153,7 +162,7 @@
     K.begin();
     const cards = T.map((t, i) => `
       <button class="mode f" style="background:${t.bg}" ${K.act("t" + i, () => K.show(topicScreen, i))}>
-        <span class="big emo">${t.icon}</span><b>${tn(t)}</b><small dir="ltr">${K.lang === "ar" ? t.en : ""}</small><span class="st">${K.starsHtml(save.best[t.id] || 0)}</span></button>`).join("");
+        <span class="big emo">${t.icon}</span><b>${tn(t)}</b><small dir="ltr">${K.lang === "ar" ? t.en : ""}</small><span class="st">${starMark(t)}</span></button>`).join("");
     K.paint(`
       <div class="title"><span class="mascot emo">🇬🇧</span><div><h1 dir="ltr">English</h1><div class="sub">${K.t("نتعلّم الإنجليزية خطوة خطوة")}</div></div></div>
       <div class="modes sm6">${cards}</div>
@@ -165,10 +174,11 @@
     const t = T[ti];
     const cards = modesOf(t).map((m) => `
       <button class="mode f" style="background:${t.bg}" ${K.act(m.id, () => open(ti, m))}>
-        <span class="big emo">${m.icon}</span><b>${K.t(m.title)}</b><small dir="ltr">${K.lang === "ar" ? m.en : ""}</small>${m.id === "test" ? `<span class="st">${K.starsHtml(save.best[t.id] || 0)}</span>` : ""}</button>`).join("");
+        <span class="big emo">${m.icon}</span><b>${K.t(m.title)}</b><small dir="ltr">${K.lang === "ar" ? m.en : ""}</small>${m.id === "test" ? `<span class="st">${starMark(t)}</span>` : ""}</button>`).join("");
     K.paint(`
       <div class="top">${K.backBtn()}<h2><span class="emo">${t.icon}</span> ${tn(t)}${K.lang === "ar" ? ` · <span dir="ltr">${t.en}</span>` : ""}</h2><span class="pill">${t.items.length} ${K.t(t.items.length > 10 ? "عنصراً" : "عناصر")}</span></div>
       <div class="modes sm4">${cards}</div>
+      <div class="starnote${earned(t) ? " got" : ""}">${K.t("النجمة من اختبار نهاية القسم (60% فأكثر)")} · ${K.t(earned(t) ? "⭐ أخذتَ نجمة هذا القسم" : "لم تأخذ نجمة هذا القسم بعد")}</div>
       <div class="sub tip">${K.t("ابدأ ببطاقات التعلّم، ثم جرّب التمارين، وفي النهاية «اختبار القسم» يعطيك نجمة ⭐")}</div>
       ${K.HELP}`, "cards");
   }

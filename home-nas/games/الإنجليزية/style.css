@@ -64,3 +64,6 @@
 .prompt.col .pic { font-size: 12vh; }
 .prompt.col .pic .dot.big { width: 12vh; height: 12vh; }
 .prompt.col .pic .digit { font-size: 12vh; }
+.nostar { font-size: 2vh; opacity: .85; }
+.starnote { margin-top: 2vh; padding: 1.2vh 2vw; border-radius: 2vh; background: rgba(255,255,255,.22); font-size: 2.6vh; font-weight: 700; text-align: center; }
+.starnote.got { background: rgba(250,204,21,.35); }
