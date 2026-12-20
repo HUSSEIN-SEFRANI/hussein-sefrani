@@ -3,7 +3,7 @@ from pathlib import Path
 APP = Path(sys.argv[1])
 ok = lambda c, m: print(("✅ " if c else "❌ ") + m) or c
 res = []
-MIN_APPS = 37
+MIN_APPS = 38
 KIT = (APP / "games/_kit/kit.js")
 HARNESS = r'''
 const fs = require("fs");
@@ -170,6 +170,12 @@ for (const b of window.SCIENCE) {{ add(b.n); add(b.sub); for (const l of b.lesso
 const walk = (o) => {{ if (typeof o === "string") add(o); else if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === "object") Object.values(o).forEach(walk); }}; walk(window.SORTS);
 console.log(JSON.stringify([...k]));''') or []
 res.append(ok(len(miss) > 650 and all(x in en and x in fr for x in miss), f"العلوم الطبيعية: كل دروس العلوم والأسئلة والتصنيفات مترجمة ({len(miss)} نصاً)"))
+en, fr = lang_keys("موسوعة الحيوانات")
+miss = node_json(f'''global.window = {{}}; require({json.dumps(str((G / "موسوعة الحيوانات/data.js").resolve()))}); const k = new Set(), AR = /[\\u0600-\\u06FF]/, add = (s) => typeof s === "string" && AR.test(s) && k.add(s.trim());
+window.ZOO_CATS.forEach((c) => {{ add(c.name); add(c.desc); }}); window.ZOO.forEach((a) => ["n", "baby", "size", "home", "food", "repro", "life", "fact"].forEach((f) => add(a[f])));
+console.log(JSON.stringify([...k]));''') or []
+zg = (G / "موسوعة الحيوانات/game.js").read_text(encoding="utf-8")
+res.append(ok(len(miss) > 500 and all(x in en and x in fr for x in miss) and 'K.lang !== "ar"' in zg, f"موسوعة الحيوانات: كل الحيوانات ومعلوماتها وأسئلتها مترجمة ({len(miss)} نصاً)"))
 o = node('''const K = load({ i18n: 1, parentLang: "en" }); console.log(JSON.stringify([K.tr("٥"), K.tr("و"), K.tr("٣٦٥ يوم")]));''')
 res.append(ok(json.loads(o)[:2] == ["5", "و"], "الرقم الهندي المفرد يتحوّل إلى لاتيني، والحرف «و» يبقى: " + o))
 print(f"\n{sum(res)}/{len(res)} نجح"); sys.exit(0 if all(res) else 1)
