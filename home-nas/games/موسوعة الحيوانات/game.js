@@ -67,7 +67,7 @@
     K.paint(`<div class="top">${K.backBtn()}<span class="pill"><span class="emo">${c.icon}</span> ${c.name}</span>${say}
         <span class="pill">${i + 1} / ${list.length}</span></div>
       <div class="page">
-        <div class="hero" style="background:${c.bg}">${gallery(a)}<h2>${a.n}</h2><div class="fr" dir="ltr">${a.fr}</div></div>
+        <div class="hero" style="background:${c.bg}">${gallery(a)}<h2>${a.n}</h2>${K.lang && K.lang !== "ar" ? "" : `<div class="fr" dir="ltr">${a.fr}</div>`}</div>
         <div class="info ${len > 520 ? "dense" : ""}">${rows}</div>
       </div>
       <div class="nav"><button class="btn f" ${K.act("prev", go(-1))}>→ السابق</button><button class="btn f go" ${K.act("next", go(1))}>التالي ←</button></div>`, "next");
