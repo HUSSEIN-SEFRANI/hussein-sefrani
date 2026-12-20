@@ -10,6 +10,8 @@
     if (m >= 0.001) return `نحو ${Math.round(m * 1000).toLocaleString("ar-SY-u-nu-latn")} ألف نسمة`;
     return `نحو ${Math.round(m * 1e6)} نسمة فقط`;
   };
+  // البند 136: أسماء العواصم تتعارض أحياناً مع أسماء الدول («الجزائر»)، فتُترجم بمفتاح خاص (علامة U+200B في آخره) بغير العربية
+  const capT = (t) => (K.lang === "ar" ? t : K.t(t + "\u200b"));
   const GROUPS = [
     { id: "arab", name: "الدول العربية", icon: "🕌", bg: "linear-gradient(135deg,#22c55e,#15803d)", list: ALL.filter((c) => c.arab) },
     ...Object.entries(CONT).map(([id, [name, icon]], k) => ({ id, name, icon, list: ALL.filter((c) => c.c === id),
@@ -55,7 +57,7 @@
       <div class="page">
         <div class="hero"><span class="bigflag emo">${flag(c.code)}</span><h2>${c.n}</h2></div>
         <div class="info">
-          ${row("🏛️", "العاصمة", c.cap)}
+          ${row("🏛️", "العاصمة", capT(c.cap))}
           ${row("🗣️", c.lang.includes(" و") || c.lang.includes("،") ? "اللغات الرسمية" : "اللغة الرسمية", c.lang)}
           ${row("👨‍👩‍👧", "عدد السكان", fmtPop(c.pop))}
           ${row(CONT[c.c][1], "القارة", CONT[c.c][0] + (c.arab ? " · من الدول العربية" : ""))}
@@ -84,7 +86,7 @@
             qs.push({ prompt: `<span class="qflag emo">${flag(c.code)}</span><div class="q">علم أي دولة هذا؟</div>`, opts: o.map((x) => x.n), answer: o.indexOf(c), optsCls: "txt" });
           } else if (t === "cap") {
             const o = K.options(c, near, 3, (a, b) => a.cap === b.cap);
-            qs.push({ prompt: `<span class="qflag sm emo">${flag(c.code)}</span><div class="q">ما عاصمة ${c.n}؟</div>`, opts: o.map((x) => x.cap.replace(/\s*\(.*\)/, "")), answer: o.indexOf(c), optsCls: "txt" });
+            qs.push({ prompt: `<span class="qflag sm emo">${flag(c.code)}</span><div class="q">ما عاصمة ${c.n}؟</div>`, opts: o.map((x) => capT(x.cap.replace(/\s*\(.*\)/, ""))), answer: o.indexOf(c), optsCls: "txt" });
           } else {
             const o = K.options(c, near, 3, (a, b) => a.code === b.code);
             qs.push({ prompt: `<div class="q big">أين علم ${c.n}؟</div>`, opts: o.map((x) => `<span class="emo">${flag(x.code)}</span>`), answer: o.indexOf(c), optsCls: "flagopts" });
@@ -155,7 +157,7 @@
 
   // بطاقة معلومات صغيرة للدولة
   const card = (c) => `<div class="mc-h"><span class="emo">${flag(c.code)}</span><b>${c.n}</b></div>
-    <div class="mc-r"><span class="emo">🏛️</span> العاصمة: <b>${c.cap}</b></div>
+    <div class="mc-r"><span class="emo">🏛️</span> العاصمة: <b>${capT(c.cap)}</b></div>
     <div class="mc-r"><span class="emo">👨‍👩‍👧</span> السكان: <b>${fmtPop(c.pop)}</b></div>
     <div class="mc-r"><span class="emo">💰</span> العملة: <b>${c.cur}</b></div>`;
 

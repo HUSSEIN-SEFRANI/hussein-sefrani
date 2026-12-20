@@ -112,7 +112,7 @@
       make() {
         if (m.id === "find") return K.shuffle(A).slice(0, 8).map((a) => {
           const o = K.options(a, A, 4, (x, y) => x.n === y.n);
-          return { prompt: `<div class="q big">أين <b>${def(a.n)}</b>؟</div>`,
+          return { prompt: `<div class="q big">${K.t("أين")} <b>${def(a.n)}</b>${K.t("؟")}</div>`,
             opts: o.map((x) => ani(x)), answer: o.indexOf(a), say: () => K.tts(a.n) };
         });
         const key = { home: "h", food: "f", baby: "b", voice: "v" }[m.id];
