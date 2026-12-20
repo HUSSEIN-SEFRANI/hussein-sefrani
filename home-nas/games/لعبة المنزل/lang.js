@@ -252,7 +252,13 @@ K.strings({
    "سيُمسح البيت والأغراض، ونبدأ من جديد 🌱": "The house and items will be erased and we'll start over 🌱",
    "لا، ارجع": "No, go back",
    "نعم، عالم جديد": "Yes, new world",
-   "انتهيت": "Done"
+   "انتهيت": "Done",
+   "افعل شيئاً بما أمامك: اقطع الشجرة 🌳، اكسر الصخرة 🪨، اقطف الثمار 🍎، التقط الأشياء، ربّت على الحيوان 🐰": "Do something with what's in front of you: chop the tree 🌳, break the rock 🪨, pick the fruit 🍎, pick up things, pat the animal 🐰",
+   "{a}: نصنع به أشياء في 🔨 الصنع": "{a}: we make things with it in 🔨 Crafting",
+   "{a} جديد! ✨": "New {a}! ✨",
+   "لذيذ! 😋": "Yummy! 😋",
+   "ينقصنا": "We're missing",
+   "{a} جديد ×{b}! ✨": "New {a} ×{b}! ✨"
 },
   fr: {
    "لعبة المنزل": "Le jeu de la maison",
@@ -506,6 +512,12 @@ K.strings({
    "سيُمسح البيت والأغراض، ونبدأ من جديد 🌱": "La maison et les objets seront effacés et on recommence 🌱",
    "لا، ارجع": "Non, retour",
    "نعم، عالم جديد": "Oui, nouveau monde",
-   "انتهيت": "Terminé"
+   "انتهيت": "Terminé",
+   "افعل شيئاً بما أمامك: اقطع الشجرة 🌳، اكسر الصخرة 🪨، اقطف الثمار 🍎، التقط الأشياء، ربّت على الحيوان 🐰": "Fais quelque chose avec ce qui est devant toi : coupe l'arbre 🌳, casse la roche 🪨, cueille les fruits 🍎, ramasse les objets, caresse l'animal 🐰",
+   "{a}: نصنع به أشياء في 🔨 الصنع": "{a} : on fabrique des choses avec dans 🔨 l'Atelier",
+   "{a} جديد! ✨": "Nouveau : {a} ! ✨",
+   "لذيذ! 😋": "Délicieux ! 😋",
+   "ينقصنا": "Il nous manque",
+   "{a} جديد ×{b}! ✨": "Nouveau : {a} ×{b} ! ✨"
 },
 });

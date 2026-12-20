@@ -53,7 +53,9 @@ K.strings({
    "أتقنها": "Mastered",
    "· متقدم": "· advanced",
    "مجموعة واحدة، في كل مجموعة {n}": "One group, with {n} in it",
-   "صحيح {a} من {b}": "{a} of {b} correct"
+   "صحيح {a} من {b}": "{a} of {b} correct",
+   "عُدّ بالمجاميع": "count by groups",
+   "في كل مجموعة {a}": "in each group {a}"
 },
   fr: {
    "جدول الضرب": "Tables de multiplication",
@@ -108,6 +110,8 @@ K.strings({
    "أتقنها": "Maîtrisé",
    "· متقدم": "· avancé",
    "مجموعة واحدة، في كل مجموعة {n}": "Un groupe, avec {n} dedans",
-   "صحيح {a} من {b}": "{a} bonnes réponses sur {b}"
+   "صحيح {a} من {b}": "{a} bonnes réponses sur {b}",
+   "عُدّ بالمجاميع": "compte par groupes",
+   "في كل مجموعة {a}": "dans chaque groupe {a}"
 },
 });

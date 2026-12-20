@@ -20,7 +20,8 @@ K.strings({
    "الأزرق": "Blue",
    "البرتقالي": "Orange",
    "لا توجد يد تحكم": "No controller found",
-   "✕ أو Enter: سباق جديد · ○ أو Backspace: القائمة": "✕ or Enter: new race · ○ or Backspace: menu"
+   "✕ أو Enter: سباق جديد · ○ أو Backspace: القائمة": "✕ or Enter: new race · ○ or Backspace: menu",
+   "و": "and"
 },
   fr: {
    "سباق لشخصين": "Course à deux",
@@ -42,6 +43,7 @@ K.strings({
    "الأزرق": "Bleu",
    "البرتقالي": "Orange",
    "لا توجد يد تحكم": "Aucune manette",
-   "✕ أو Enter: سباق جديد · ○ أو Backspace: القائمة": "✕ ou Entrée : nouvelle course · ○ ou Retour : menu"
+   "✕ أو Enter: سباق جديد · ○ أو Backspace: القائمة": "✕ ou Entrée : nouvelle course · ○ ou Retour : menu",
+   "و": "et"
 },
 });

@@ -224,7 +224,11 @@ K.strings({
    "سارة": "Sara",
    "سارة {n}": "Sara {n}",
    "اياد": "Ayad",
-   "اياد {n}": "Ayad {n}"
+   "اياد {n}": "Ayad {n}",
+   "إعداد المباراة": "Match setup",
+   "{a}: {b} (غير متوفر — اجمع الصناديق 📦)": "{a}: {b} (not available — collect crates 📦)",
+   "ديناميت: ضعه واهرب! ينفجر بعد {a} ثوانٍ": "Dynamite: place it and run! It explodes after {a} seconds",
+   "مظلة: تنزل ببطء بلا ضرر السقوط": "Parachute: you float down slowly with no fall damage"
 },
   fr: {
    "حرب الديدان": "La guerre des vers",
@@ -450,6 +454,10 @@ K.strings({
    "سارة": "Sara",
    "سارة {n}": "Sara {n}",
    "اياد": "Ayad",
-   "اياد {n}": "Ayad {n}"
+   "اياد {n}": "Ayad {n}",
+   "إعداد المباراة": "Préparation du match",
+   "{a}: {b} (غير متوفر — اجمع الصناديق 📦)": "{a} : {b} (indisponible — ramasse des caisses 📦)",
+   "ديناميت: ضعه واهرب! ينفجر بعد {a} ثوانٍ": "Dynamite : pose-la et cours ! Elle explose après {a} secondes",
+   "مظلة: تنزل ببطء بلا ضرر السقوط": "Parachute : tu descends lentement sans dégâts de chute"
 },
 });

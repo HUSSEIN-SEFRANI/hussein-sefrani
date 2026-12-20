@@ -777,7 +777,9 @@ K.strings({
    "نكتشف الطبيعة من حولنا · أنهيت {a} من {b} درساً": "We discover the nature around us · you finished {a} of {b} lessons",
    "{x} · {a}/{b}": "{x} · {a}/{b}",
    "الزر السفلي": "the bottom button",
-   "الزر الأيمن": "the right button"
+   "الزر الأيمن": "the right button",
+   "اليوم {a}": "Day {a}",
+   "{a} مواد": "{a} materials"
 },
   fr: {
    "علم الأحياء": "La biologie",
@@ -1556,6 +1558,8 @@ K.strings({
    "نكتشف الطبيعة من حولنا · أنهيت {a} من {b} درساً": "On découvre la nature autour de nous · tu as terminé {a} leçons sur {b}",
    "{x} · {a}/{b}": "{x} · {a}/{b}",
    "الزر السفلي": "le bouton du bas",
-   "الزر الأيمن": "le bouton de droite"
+   "الزر الأيمن": "le bouton de droite",
+   "اليوم {a}": "Jour {a}",
+   "{a} مواد": "{a} matériaux"
 },
 });

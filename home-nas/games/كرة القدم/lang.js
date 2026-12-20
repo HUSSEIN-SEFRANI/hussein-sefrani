@@ -118,7 +118,12 @@ K.strings({
    "🔁 مباراة جديدة": "🔁 New match",
    "🏠 القائمة": "🏠 Menu",
    "✕ أو Enter: مباراة جديدة · ○ أو Backspace: القائمة": "✕ or Enter: new match · ○ or Backspace: menu",
-   "الفريق السماوي": "Sky-blue team"
+   "الفريق السماوي": "Sky-blue team",
+   "العلم: {a}": "Flag: {a}",
+   "⏱️ الوقت: {a} دقائق": "⏱️ Time: {a} minutes",
+   "⏱️ الوقت: {a} دقيقة": "⏱️ Time: {a} minutes",
+   "⏱️ الوقت: دقيقة واحدة": "⏱️ Time: 1 minute",
+   "اللون: {a}": "Color: {a}"
 },
   fr: {
    "كرة القدم": "Football",
@@ -238,6 +243,11 @@ K.strings({
    "🔁 مباراة جديدة": "🔁 Nouveau match",
    "🏠 القائمة": "🏠 Menu",
    "✕ أو Enter: مباراة جديدة · ○ أو Backspace: القائمة": "✕ ou Entrée : nouveau match · ○ ou Retour : menu",
-   "الفريق السماوي": "Équipe bleu ciel"
+   "الفريق السماوي": "Équipe bleu ciel",
+   "العلم: {a}": "Drapeau : {a}",
+   "⏱️ الوقت: {a} دقائق": "⏱️ Durée : {a} minutes",
+   "⏱️ الوقت: {a} دقيقة": "⏱️ Durée : {a} minutes",
+   "⏱️ الوقت: دقيقة واحدة": "⏱️ Durée : 1 minute",
+   "اللون: {a}": "Couleur : {a}"
 },
 });
