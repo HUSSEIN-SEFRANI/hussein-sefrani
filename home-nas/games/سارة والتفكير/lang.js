@@ -43,7 +43,8 @@ I18N.strings({
    "إعادة المستوى": "Retry the level",
    "القائمة": "Menu",
    "💡 الجواب يبدأ بـ «{x}»": "💡 The answer starts with “{x}”",
-   "💡 في الجواب الصحيح كلمة «{x}»": "💡 The right answer contains the word “{x}”"
+   "💡 في الجواب الصحيح كلمة «{x}»": "💡 The right answer contains the word “{x}”",
+   "أكملي {a} سؤالاً بخطأ واحد فقط": "Complete {a} questions with only one mistake"
 },
   fr: {
    "سارة والتفكير": "Sara et la réflexion",
@@ -88,6 +89,7 @@ I18N.strings({
    "إعادة المستوى": "Refaire le niveau",
    "القائمة": "Menu",
    "💡 الجواب يبدأ بـ «{x}»": "💡 La réponse commence par « {x} »",
-   "💡 في الجواب الصحيح كلمة «{x}»": "💡 La bonne réponse contient le mot « {x} »"
+   "💡 في الجواب الصحيح كلمة «{x}»": "💡 La bonne réponse contient le mot « {x} »",
+   "أكملي {a} سؤالاً بخطأ واحد فقط": "Termine {a} questions avec une seule erreur"
 },
 });

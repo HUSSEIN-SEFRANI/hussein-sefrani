@@ -199,7 +199,9 @@ K.strings({
    "نتبادل المساعدة": "We help each other",
    "أولاً يساعد الصغير من الأعلى، ثم يساعد الكبير أخاه": "First the little one helps from above, then the big one helps his brother",
    "البيت الكبير": "The big house",
-   "المرحلة الأخيرة! كل ما تعلّمتماه معاً. ادخلا البيت الكبير 🏠": "The last level! Everything you learned together. Enter the big house 🏠"
+   "المرحلة الأخيرة! كل ما تعلّمتماه معاً. ادخلا البيت الكبير 🏠": "The last level! Everything you learned together. Enter the big house 🏠",
+   "المرحلة {a}": "Level {a}",
+   "و": "and"
 },
   fr: {
    "الإخوة +": "Frères +",
@@ -400,6 +402,8 @@ K.strings({
    "نتبادل المساعدة": "On s'entraide",
    "أولاً يساعد الصغير من الأعلى، ثم يساعد الكبير أخاه": "D'abord le petit aide d'en haut, puis le grand aide son frère",
    "البيت الكبير": "La grande maison",
-   "المرحلة الأخيرة! كل ما تعلّمتماه معاً. ادخلا البيت الكبير 🏠": "Le dernier niveau ! Tout ce que vous avez appris ensemble. Entrez dans la grande maison 🏠"
+   "المرحلة الأخيرة! كل ما تعلّمتماه معاً. ادخلا البيت الكبير 🏠": "Le dernier niveau ! Tout ce que vous avez appris ensemble. Entrez dans la grande maison 🏠",
+   "المرحلة {a}": "Niveau {a}",
+   "و": "et"
 },
 });

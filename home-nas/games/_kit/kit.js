@@ -86,6 +86,8 @@
   };
   const lookup = (s) => {
     // حرف واحد (مثل «و» أو «ك») قد يكون حرف محتوى تعليمي لا كلمة واجهة: لا يُترجم تلقائياً (K.t الصريح يبقى يعمل)
+    // «و» محاطة بمسافات (بين عنصرين) حرف عطف لا حرف محتوى: تُترجم إن وُجد لها مفتاح
+    if (s.trim() === "و" && s !== s.trim() && typeof D[K.lang]["و"] === "string") return s.replace("و", D[K.lang]["و"]);
     if (s.trim().length < 2) return /^[٠-٩]$/.test(s.trim()) ? lat(s) : s.trim() === "؟" ? s.replace("؟", "?") : s;
     const r = full(s.trim().replace(/\s+/g, " "));
     return r === null ? s : s.replace(s.trim(), () => r);

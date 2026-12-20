@@ -169,7 +169,8 @@ K.strings({
    "جواز سفري {a} / {b}": "My passport {a} / {b}",
    "رحلة جديدة ✨": "New flight ✨",
    "طِر من بلد إلى بلد، واهبط في المطار، وتعرّف على العلم والمَعلم · في آخر كل رحلة أسئلة صغيرة": "Fly from country to country, land at the airport, and learn the flag and landmark · small questions at the end of each flight",
-   "رحلة إلى {x}! ✈️": "Flight to {x}! ✈️"
+   "رحلة إلى {x}! ✈️": "Flight to {x}! ✈️",
+   "{a}: {num1} طرود 📦": "{a}: {num1} parcels 📦"
 },
   fr: {
    "الطائرات": "Avions",
@@ -340,6 +341,7 @@ K.strings({
    "جواز سفري {a} / {b}": "Mon passeport {a} / {b}",
    "رحلة جديدة ✨": "Nouveau vol ✨",
    "طِر من بلد إلى بلد، واهبط في المطار، وتعرّف على العلم والمَعلم · في آخر كل رحلة أسئلة صغيرة": "Vole de pays en pays, atterris à l'aéroport et découvre le drapeau et le monument · de petites questions à la fin de chaque vol",
-   "رحلة إلى {x}! ✈️": "Vol vers {x} ! ✈️"
+   "رحلة إلى {x}! ✈️": "Vol vers {x} ! ✈️",
+   "{a}: {num1} طرود 📦": "{a} : {num1} colis 📦"
 },
 });

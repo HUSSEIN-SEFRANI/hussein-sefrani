@@ -162,7 +162,10 @@ K.strings({
    "ما ميدالية المركز {x}؟": "Which medal is for {x} place?",
    "الأول": "first",
    "الثاني": "second",
-   "الثالث": "third"
+   "الثالث": "third",
+   "بلدك: {a}": "Your country: {a}",
+   "الريح هادئة": "The wind is calm",
+   "الريح {a}": "Wind {a}"
 },
   fr: {
    "الألعاب الأولمبية": "Jeux olympiques",
@@ -326,6 +329,9 @@ K.strings({
    "ما ميدالية المركز {x}؟": "Quelle médaille est pour la {x} place ?",
    "الأول": "première",
    "الثاني": "deuxième",
-   "الثالث": "troisième"
+   "الثالث": "troisième",
+   "بلدك: {a}": "Ton pays : {a}",
+   "الريح هادئة": "Le vent est calme",
+   "الريح {a}": "Vent {a}"
 },
 });

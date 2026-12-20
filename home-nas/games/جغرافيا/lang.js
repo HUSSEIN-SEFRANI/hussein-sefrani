@@ -693,7 +693,9 @@ K.strings({
    "هذه ليست {x}، حاول مرة أخرى 💪": "That's not {x}, try again 💪",
    "ما اسم الدولة {x}؟": "What is the name of the {x} country?",
    "الحمراء": "red",
-   "أين الدولة؟ · {x}": "Where is the country? · {x}"
+   "أين الدولة؟ · {x}": "Where is the country? · {x}",
+   "السكان": "Population",
+   "ما اسم الدولة": "What is the name of the country"
 },
   fr: {
    "الجزائر": "Algérie",
@@ -1388,6 +1390,8 @@ K.strings({
    "هذه ليست {x}، حاول مرة أخرى 💪": "Ce n'est pas {x}, réessaie 💪",
    "ما اسم الدولة {x}؟": "Comment s'appelle le pays {x} ?",
    "الحمراء": "rouge",
-   "أين الدولة؟ · {x}": "Où est le pays ? · {x}"
+   "أين الدولة؟ · {x}": "Où est le pays ? · {x}",
+   "السكان": "Population",
+   "ما اسم الدولة": "Comment s'appelle le pays"
 },
 });
