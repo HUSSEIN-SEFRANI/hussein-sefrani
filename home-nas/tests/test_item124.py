@@ -149,7 +149,7 @@ const PORT = 'http://127.0.0.1:9';   // مضيف وهمي: كل شيء يُخد�
   out.test1 = { key: r1.key, n: r1.n, earned: out.earn.slice(before), result: /مرة أخرى/.test(r1.txt) };
   const before2 = out.earn.length;
   const r2 = await runTest('colors', ti, false);       // كل الأسئلة بخطأ أول ← بلا نجمة
-  out.test2 = { earned: out.earn.slice(before2).length, txt: /اقتربت/.test(r2.txt) };
+  out.test2 = { earned: out.earn.slice(before2).length, txt: /60%/.test(r2.txt) };
 
   // ---- 3) التوصيل (صور وعربي)
   const solveMatch = async (tid, withPics) => {
