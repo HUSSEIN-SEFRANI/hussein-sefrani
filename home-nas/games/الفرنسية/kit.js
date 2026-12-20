@@ -56,7 +56,7 @@
   };
   const lookup = (s) => {
     // حرف واحد (مثل «و» أو «ك») قد يكون حرف محتوى تعليمي لا كلمة واجهة: لا يُترجم تلقائياً (K.t الصريح يبقى يعمل)
-    if (s.trim().length < 2) return s;
+    if (s.trim().length < 2) return /^[٠-٩]$/.test(s.trim()) ? lat(s) : s;
     const t = s.trim().replace(/\s+/g, " "), v = D[K.lang][t];
     if (typeof v === "string") return s.replace(s.trim(), () => v);
     for (const p of pats()) { const m = p.re.exec(t); if (m) return s.replace(s.trim(), () => p.to.replace(/\{(\w+)\}/g, (x, n) => { const i = p.names.indexOf(n); return i < 0 ? x : K.tr(m[i + 1]); })); }
