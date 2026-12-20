@@ -3,7 +3,7 @@ from pathlib import Path
 APP = Path(sys.argv[1])
 ok = lambda c, m: print(("✅ " if c else "❌ ") + m) or c
 res = []
-MIN_APPS = 36
+MIN_APPS = 37
 KIT = (APP / "games/_kit/kit.js")
 HARNESS = r'''
 const fs = require("fs");
@@ -163,4 +163,13 @@ en, fr = lang_keys("جغرافيا")
 miss = node_json(f'''global.window = {{}}; require({json.dumps(str((G / "جغرافيا/data.js").resolve()))}); const k = new Set(); for (const c of window.COUNTRIES) {{ k.add(c.n); k.add(c.cap + "\\u200b"); k.add(c.cap.replace(/\\s*\\(.*\\)/, "") + "\\u200b"); k.add(c.lang); if (c.cur) k.add(c.cur); }} console.log(JSON.stringify([...k]));''') or []
 gg = (G / "جغرافيا/game.js").read_text(encoding="utf-8")
 res.append(ok(len(miss) > 600 and all(x in en and x in fr for x in miss) and gg.count("capT(") >= 3, f"جغرافيا: 194 دولة بأسمائها وعواصمها (بمفتاح خاص يفصل «الجزائر» الدولة عن العاصمة) ولغاتها وعملاتها ({len(miss)})"))
+
+en, fr = lang_keys("العلوم الطبيعية")
+miss = node_json(f'''global.window = {{}}; require({json.dumps(str((G / "العلوم الطبيعية/data.js").resolve()))}); const k = new Set(), AR = /[\\u0600-\\u06FF]/, add = (s) => typeof s === "string" && AR.test(s) && !/^[٠-٩]+$/.test(s.trim()) && k.add(s.trim());
+for (const b of window.SCIENCE) {{ add(b.n); add(b.sub); for (const l of b.lessons) {{ add(l.n); l.c.forEach((c) => add(c[1])); l.q.forEach((q) => {{ add(q[0]); q.slice(2).forEach(add); }}); }} }}
+const walk = (o) => {{ if (typeof o === "string") add(o); else if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === "object") Object.values(o).forEach(walk); }}; walk(window.SORTS);
+console.log(JSON.stringify([...k]));''') or []
+res.append(ok(len(miss) > 650 and all(x in en and x in fr for x in miss), f"العلوم الطبيعية: كل دروس العلوم والأسئلة والتصنيفات مترجمة ({len(miss)} نصاً)"))
+o = node('''const K = load({ i18n: 1, parentLang: "en" }); console.log(JSON.stringify([K.tr("٥"), K.tr("و"), K.tr("٣٦٥ يوم")]));''')
+res.append(ok(json.loads(o)[:2] == ["5", "و"], "الرقم الهندي المفرد يتحوّل إلى لاتيني، والحرف «و» يبقى: " + o))
 print(f"\n{sum(res)}/{len(res)} نجح"); sys.exit(0 if all(res) else 1)

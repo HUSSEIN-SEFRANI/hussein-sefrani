@@ -34,7 +34,8 @@
   };
   const lat = (s) => s.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 1632).replace(/٫/g, ".");
   I.tr = (s) => {
-    if (I.lang === "ar" || typeof s !== "string" || !AR.test(s) || s.trim().length < 2) return s;
+    if (I.lang === "ar" || typeof s !== "string" || !AR.test(s)) return s;
+    if (s.trim().length < 2) return /^[٠-٩]$/.test(s.trim()) ? lat(s) : s;
     const r = lookup(s);
     if (r !== s) return r;
     return /[٠-٩٫]/.test(s) ? lookup(lat(s)) : s;
