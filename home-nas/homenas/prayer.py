@@ -6,8 +6,10 @@
 """
 from __future__ import annotations
 
+import json
 import math
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 # (اسم، زاوية الفجر، زاوية العشاء أو None، دقائق العشاء بعد المغرب أو None)
 METHODS = {
@@ -29,10 +31,46 @@ CITIES = {
     "dubai": ("دبي", 25.2048, 55.2708), "doha": ("الدوحة", 25.2854, 51.5310), "kuwait": ("الكويت", 29.3759, 47.9774),
     "cairo": ("القاهرة", 30.0444, 31.2357), "paris": ("باريس", 48.8566, 2.3522), "lyon": ("ليون", 45.7640, 4.8357),
     "marseille": ("مرسيليا", 43.2965, 5.3698), "toulouse": ("تولوز", 43.6047, 1.4442), "lille": ("ليل", 50.6292, 3.0573),
-    "strasbourg": ("ستراسبورغ", 48.5734, 7.7521), "brussels": ("بروكسل", 50.8503, 4.3517), "berlin": ("برلين", 52.5200, 13.4050),
+    "strasbourg": ("ستراسبورغ", 48.5734, 7.7521), "brussels": ("بروكسل", 50.8503, 4.3517), "mouscron": ("موسكرون", 50.7405, 3.2176), "berlin": ("برلين", 52.5200, 13.4050),
     "hamburg": ("هامبورغ", 53.5511, 9.9937), "munich": ("ميونخ", 48.1351, 11.5820), "amsterdam": ("أمستردام", 52.3676, 4.9041),
     "stockholm": ("ستوكهولم", 59.3293, 18.0686), "london": ("لندن", 51.5074, -0.1278), "toronto": ("تورونتو", 43.6532, -79.3832),
 }
+
+# البند 143: مدينة لها جدول سنة جاهز (من صفحة مسجد على Mawaqit) بدل الحساب الفلكي. الجدول محفوظ بالتوقيت الشتوي
+# (CET)، ويُضاف الصيفي وقت التشغيل بحسب بروكسل حتى لا ينحرف عند تبدّل تاريخ الانتقال من سنة لأخرى.
+CITY_TABLES = {"mouscron": ("prayer-mouscron.json", "Europe/Brussels")}
+_TABLES: dict = {}
+
+
+def _city_table(city: str):
+    if city not in _TABLES:
+        try:
+            cal = json.loads((Path(__file__).parent / "data" / CITY_TABLES[city][0]).read_text(encoding="utf-8"))["calendar"]
+            ok = isinstance(cal, list) and len(cal) == 12
+        except (OSError, ValueError, KeyError, TypeError):
+            cal, ok = None, False
+        _TABLES[city] = cal if ok else None
+    return _TABLES[city]
+
+
+def city_times(city: str, d: date) -> dict | None:
+    """أوقات اليوم من جدول المدينة (بالتوقيت المدني)، أو None إن لم يكن للمدينة جدول أو لا يوجد هذا اليوم."""
+    if city not in CITY_TABLES:
+        return None
+    cal = _city_table(city)
+    try:
+        row = cal[d.month - 1].get(str(d.day)) if cal else None
+    except (AttributeError, IndexError):
+        row = None
+    if not row or len(row) < 6:
+        return None
+    try:
+        import zoneinfo
+        dst = bool(datetime(d.year, d.month, d.day, 12, tzinfo=zoneinfo.ZoneInfo(CITY_TABLES[city][1])).dst())
+    except Exception:
+        dst = bool(datetime(d.year, d.month, d.day, 12).astimezone().dst())
+    return {k: shift(str(v), 60 if dst else 0) for k, v in zip(("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"), row[:6])}
+
 
 NAMES = [("fajr", "الفجر"), ("sunrise", "الشروق"), ("dhuhr", "الظهر"), ("asr", "العصر"), ("maghrib", "المغرب"), ("isha", "العشاء")]
 

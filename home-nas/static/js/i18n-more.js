@@ -1,6 +1,8 @@
 // HOME ANAB (البند 115): تتمة الترجمة بالإنجليزية والفرنسية على مراحل. [English, Français] — التركية والهولندية تعرضان الإنجليزية.
 Object.assign(window.I18N_DICT = window.I18N_DICT || {}, {
 "ملغى": ["Cancelled", "Annulé"],
+"لهذه المدينة جدول جاهز لمواقيت السنة، فلا تؤثر عليها طريقة الحساب ولا المذهب": ["This city has a ready-made timetable for the whole year, so the calculation method and school do not affect it", "Cette ville a un horaire annuel prêt\u00a0: la méthode de calcul et l'école n'ont pas d'effet"],
+"تعديل الدقائق يعمل": ["Minute adjustments still work", "Le réglage en minutes fonctionne"],
 "هذا من شاشة التلفاز نفسها": ["This can only be done from the TV screen itself", "Cela se fait uniquement depuis l'écran du téléviseur"],
 "حسابك فقط": ["Your own account only", "Votre compte uniquement"],
 "المحتوى الإسلامي": ["Islamic content", "Contenu islamique"],

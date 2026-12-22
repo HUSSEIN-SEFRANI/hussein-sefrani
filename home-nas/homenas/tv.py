@@ -510,6 +510,14 @@ def prayer_now(s: dict) -> dict | None:
             out["source"] = "mawaqit"
             out["jumua"] = data.get("jumua")
             return out
+    if s["city"] in prayer.CITY_TABLES:   # البند 143: جدول سنة جاهز للمدينة (تعديل الدقائق يعمل، والطريقة والمذهب لا تؤثر)
+        now = datetime.now().astimezone()
+        t = prayer.city_times(s["city"], now.date())
+        if t:
+            out = prayer.finish(t, now, s.get("offsets"))
+            out["city"] = prayer.CITIES[s["city"]][0]
+            out["source"] = "calc"
+            return out
     lat, lon = s["lat"], s["lon"]
     if s["city"] in prayer.CITIES:
         _, lat, lon = prayer.CITIES[s["city"]]
@@ -648,7 +656,7 @@ def api_admin_tv():
         except ValueError:
             kiosk = None
     return jsonify(settings=tv_settings(raw=True), users=users, kiosk=kiosk, available=APPLIANCE and os.path.exists(HELPER),
-                   cities=[{"id": k, "name": v[0]} for k, v in prayer.CITIES.items()],
+                   cities=[{"id": k, "name": v[0], "table": k in prayer.CITY_TABLES} for k, v in prayer.CITIES.items()],
                    methods=[{"id": k, "name": v[0]} for k, v in prayer.METHODS.items()],
                    icons=ICONS, colors=COLORS, prayer=prayer_now(tv_settings(raw=True)),
                    mawaqit=mawaqit.summary(mawaqit.load(paths().system)),

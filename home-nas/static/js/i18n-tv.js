@@ -374,6 +374,7 @@ Object.assign(window.I18N_DICT = window.I18N_DICT || {}, {
 "ليل": ["Lille", "Lille", "Lille", "Rijsel"],
 "ستراسبورغ": ["Strasbourg", "Strasbourg", "Strazburg", "Straatsburg"],
 "بروكسل": ["Brussels", "Bruxelles", "Brüksel", "Brussel"],
+"موسكرون": ["Mouscron", "Mouscron", "Mouscron", "Moeskroen"],
 "برلين": ["Berlin", "Berlin", "Berlin", "Berlijn"],
 "هامبورغ": ["Hamburg", "Hambourg", "Hamburg", "Hamburg"],
 "ميونخ": ["Munich", "Munich", "Münih", "München"],

@@ -588,6 +588,7 @@ function settingsCard(d, reload) {
       <label class="ll">خط الطول<input class="field" name="lon" dir="ltr" placeholder="37.13"></label>
       <label>طريقة الحساب<select class="field" name="method">${d.methods.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>
     </div>
+    <div class="small muted tv-city-note" style="display:none;margin:4px 0">لهذه المدينة جدول جاهز لمواقيت السنة، فلا تؤثر عليها طريقة الحساب ولا المذهب. تعديل الدقائق يعمل.</div>
     <label class="check"><input type="checkbox" name="hanafi"> العصر حسب المذهب الحنفي</label>
     <label style="display:block;margin-top:10px">مصدر المواقيت<select class="field" name="source" style="max-width:420px">
       <option value="calc">الحساب حسب المدينة (بدون إنترنت)</option><option value="mawaqit">جدول مسجدي من Mawaqit</option></select></label>
@@ -655,6 +656,9 @@ function settingsCard(d, reload) {
   mqStatus(d.mawaqit);
   const syncSrc = () => { $('.tv-mq', c).style.display = f('source').value === 'mawaqit' ? '' : 'none'; };
   f('source').onchange = syncSrc; syncSrc();
+  const tbl = new Set(d.cities.filter((x) => x.table).map((x) => x.id));   // البند 143
+  const syncCity = () => { $('.tv-city-note', c).style.display = tbl.has(f('city').value) && f('source').value === 'calc' ? '' : 'none'; };
+  f('city').addEventListener('change', syncCity); f('source').addEventListener('change', syncCity); syncCity();
   const syncAd = () => { $('.tv-ad', c).style.display = f('ad_on').checked ? '' : 'none'; };
   f('ad_on').onchange = syncAd; syncAd();
   $('[data-x=mq_fetch]', c).onclick = async () => {
