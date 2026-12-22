@@ -30,6 +30,7 @@
                                          join-mirror, join-stripe: البند 94، دمج قرص داخلي جديد مع قرص النظام،
                                          pool LEVEL NAME DEV..., pool-delete NAME: البند 106، مجمّعات التخزين)
     hsef-extras disk-status              progress of disk-run as JSON
+    hsef-extras mawaqit-fetch URL        البند 143: يفتح صفحة مسجد على mawaqit.net بكروميوم بلا واجهة ويطبع حقول الجدول JSON
     hsef-extras disk-smart NAME          البند 103: SMART details of one disk (smartctl -a) as JSON
 """
 import json
@@ -408,6 +409,130 @@ def tv_status():
     enabled = subprocess.run(["systemctl", "is-enabled", "--quiet", "hsef-tv.service"]).returncode == 0
     print(json.dumps({"installed": tv_installed(), "installing": installing, "enabled": enabled,
                       "active": unit_active("hsef-tv.service"), "error": tail(TV_LOG) if failed else None}))
+
+
+# ------------------------------------------------------------------ البند 143: جدول المسجد من Mawaqit
+MQ_FIELDS = ("calendar", "iqamaCalendar", "jumua")
+MQ_JS = ("(()=>{const c=window.confData;if(!c||!Array.isArray(c.calendar)||c.calendar.length!==12)return null;"
+         "const m=document.querySelector('meta[property=\"og:title\"]');"
+         "return JSON.stringify({name:String((m&&m.content)||document.title||'').slice(0,120),"
+         "calendar:c.calendar,iqamaCalendar:c.iqamaCalendar||null,jumua:c.jumua||null})})()")
+
+
+def mq_chromium_read(url, timeout=60, binary="/usr/bin/chromium", user="nobody", extra=()):
+    """يفتح الصفحة بكروميوم بلا واجهة (بروتوكول DevTools عبر أنبوب، مكتبة معيارية فقط) وينتظر window.confData.
+    يعمل بمستخدم بلا صلاحيات، بمجلد تعريف مؤقت يُحذف، ويُقتل كل ما بدأه عند الانتهاء. يعيد dict بحقول الجدول فقط."""
+    import select
+    import signal
+    import tempfile
+    import time
+    prof = tempfile.mkdtemp(prefix="hsef-mq-")
+    kw = {}
+    if os.geteuid() == 0 and user:
+        import pwd
+        pw = pwd.getpwnam(user)
+        os.chown(prof, pw.pw_uid, pw.pw_gid)
+        kw.update(user=pw.pw_uid, group=pw.pw_gid)
+    cmd = [binary, "--headless", "--disable-gpu", "--no-first-run", "--disable-extensions", "--mute-audio",
+           "--disable-background-networking", "--blink-settings=imagesEnabled=false", "--js-flags=--max-old-space-size=256",
+           f"--user-data-dir={prof}", "--remote-debugging-pipe", *extra, "about:blank"]
+    import fcntl
+    # الأنبوبان بأرقام ≥ 10 حتى لا يتصادما مع 3 و4 عند النسخ في العملية الابن
+    c2b_r, c2b_w, b2c_r, b2c_w = [fcntl.fcntl(fd, fcntl.F_DUPFD_CLOEXEC, 10) for fd in (*os.pipe(), *os.pipe())]   # نحن ← كروميوم (3 عنده)، وكروميوم ← نحن (4 عنده)
+
+    def child_fds():
+        os.dup2(c2b_r, 3)
+        os.dup2(b2c_w, 4)
+    env = {"PATH": "/usr/bin:/bin", "HOME": prof, "LANG": "C.UTF-8"}
+    try:
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env,
+                                start_new_session=True, close_fds=False, preexec_fn=child_fds, **kw)
+    finally:
+        os.close(c2b_r)
+        os.close(b2c_w)
+    st = {"buf": b"", "seq": 0, "deadline": time.time() + timeout}
+
+    def send(method, params=None, sid=None):
+        st["seq"] += 1
+        m = {"id": st["seq"], "method": method, "params": params or {}}
+        if sid:
+            m["sessionId"] = sid
+        os.write(c2b_w, json.dumps(m).encode() + b"\0")
+        return st["seq"]
+
+    def recv(want):
+        while True:
+            while b"\0" in st["buf"]:
+                raw, st["buf"] = st["buf"].split(b"\0", 1)
+                try:
+                    msg = json.loads(raw)
+                except ValueError:
+                    continue
+                if msg.get("id") == want:
+                    return msg
+            left = st["deadline"] - time.time()
+            if left <= 0:
+                raise TimeoutError("timeout")
+            if select.select([b2c_r], [], [], min(left, 1))[0]:
+                chunk = os.read(b2c_r, 1 << 20)
+                if not chunk:
+                    raise ValueError("browser exited")
+                st["buf"] += chunk
+                if len(st["buf"]) > 16 << 20:
+                    raise ValueError("too large")
+            elif proc.poll() is not None:
+                raise ValueError("browser exited")
+
+    try:
+        r = recv(send("Target.createTarget", {"url": url}))
+        tid = (r.get("result") or {}).get("targetId")
+        if not tid:
+            raise ValueError("no target")
+        r = recv(send("Target.attachToTarget", {"targetId": tid, "flatten": True}))
+        sid = (r.get("result") or {}).get("sessionId")
+        if not sid:
+            raise ValueError("no session")
+        while True:
+            r = recv(send("Runtime.evaluate", {"expression": MQ_JS, "returnByValue": True}, sid))
+            v = ((r.get("result") or {}).get("result") or {}).get("value")
+            if isinstance(v, str):
+                d = json.loads(v)
+                return {"name": str(d.get("name") or ""), **{k: d.get(k) for k in MQ_FIELDS}}
+            if time.time() + 1 >= st["deadline"]:
+                raise TimeoutError("timeout")
+            time.sleep(1)
+    finally:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        try:
+            proc.wait(5)
+        except Exception:
+            pass
+        for fd in (c2b_w, b2c_r):
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        shutil.rmtree(prof, ignore_errors=True)
+
+
+def mawaqit_fetch(url: str):
+    import re
+    if not re.match(r"^https://(?:www\.)?mawaqit\.net/[A-Za-z0-9_\-/%.]+$", url or ""):
+        die("bad Mawaqit URL")
+    if FAKE:
+        die("fake mode")
+    if not Path("/usr/bin/chromium").exists():
+        die("chromium is not installed (install the TV screen first)")
+    try:
+        data = mq_chromium_read(url, timeout=int(os.environ.get("HSEF_MQ_TIMEOUT") or 60))
+    except TimeoutError:
+        die("Mawaqit page did not load in time")
+    except (ValueError, OSError) as e:
+        die(f"Mawaqit read failed: {e}")
+    print(json.dumps(data, ensure_ascii=False))
 
 
 def tv_cmd(action: str):
@@ -4778,6 +4903,8 @@ def main():
         tv_status()
     elif len(a) == 1 and a[0] in ("tv-setup", "tv-enable", "tv-disable", "tv-restart"):
         tv_cmd(a[0][3:])
+    elif len(a) == 2 and a[0] == "mawaqit-fetch":
+        mawaqit_fetch(a[1])
     elif a == ["tv-setup-run"]:
         tv_setup_run()
     elif a == ["tv-audio-status"]:

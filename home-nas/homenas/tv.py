@@ -723,7 +723,7 @@ def apply_tv_settings(d: dict):
 @bp.post("/api/admin/tv/mawaqit")
 @admin_required
 def api_admin_mawaqit():
-    """جدول السنة من صفحة المسجد على Mawaqit: من الرابط (إنترنت) أو من ملف الصفحة المحفوظ (بدون إنترنت)."""
+    """جدول السنة من صفحة المسجد على Mawaqit: من الرابط (كروميوم الجهاز، يحتاج إنترنت) أو من ملف JSON (بدون إنترنت)."""
     from . import mawaqit
     from .sysadmin import is_offline
     try:
@@ -732,12 +732,12 @@ def api_admin_mawaqit():
             data["url"] = (request.form.get("url") or "").strip()[:300] or None
         else:
             if is_offline():
-                abort(400, "وضع «بدون إنترنت» مفعّل. احفظ صفحة المسجد من الكمبيوتر وارفع الملف بدل الرابط.")
+                abort(400, "وضع «بدون إنترنت» مفعّل. ارفع ملف جدول المسجد بدل الرابط.")
             data = mawaqit.fetch(str(body().get("url") or ""))
     except ValueError as e:
         abort(400, str(e))
     except OSError as e:
-        abort(400, f"تعذر الوصول إلى Mawaqit (لا إنترنت؟). يمكنك حفظ صفحة المسجد من الكمبيوتر ورفع الملف. ({e})")
+        abort(400, f"تعذر الوصول إلى Mawaqit (لا إنترنت؟). يمكنك رفع ملف جدول المسجد. ({e})")
     mawaqit.save(paths().system, data)
     set_setting("tv_prayer_source", "mawaqit")
     log_action("مواقيت المسجد من Mawaqit", data.get("name") or "")

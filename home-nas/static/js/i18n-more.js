@@ -1383,5 +1383,19 @@ Object.assign(window.I18N_DICT = window.I18N_DICT || {}, {
 "رمز من حرفين، أو اتركه فارغاً للتلقائي": ["two-letter code, or leave empty for automatic", "code à deux lettres, ou laissez vide pour automatique"],
 "غير مستحسن للسيرفر، قد يسبب تذبذب الاتصال": ["not recommended for a server, may cause an unstable connection", "déconseillé pour un serveur, peut rendre la connexion instable"],
 "مطفأ": ["Off", "Désactivé"],
-"من المنطقة الزمنية": ["from the time zone", "d'après le fuseau horaire"]
+"من المنطقة الزمنية": ["from the time zone", "d'après le fuseau horaire"],
+"على كمبيوتر فيه إنترنت افتح صفحة المسجد، واضغط": ["on a computer with internet, open the mosque page and press", "sur un ordinateur connecté, ouvrez la page de la mosquée et appuyez sur"],
+"ثم تبويب": ["then the", "puis l'onglet"],
+"، واكتب": ["tab, and type", ", et tapez"],
+"، والصق الناتج في ملف نصي باسم": ["and paste the result into a text file named", "et collez le résultat dans un fichier texte nommé"],
+"، ثم ارفعه هنا": ["then upload it here:", "puis envoyez-le ici\u00a0:"],
+"ارفع ملف جدول المسجد بدل الرابط": ["Upload the mosque schedule file instead of the link", "Envoyez le fichier d'horaires de la mosquée au lieu du lien"],
+"يمكنك رفع ملف جدول المسجد": ["You can upload the mosque schedule file", "Vous pouvez envoyer le fichier d'horaires de la mosquée"],
+"لم أجد جدول المواقيت في هذا الملف. تأكد أنه جدول مسجد من Mawaqit.": ["I couldn't find the prayer schedule in this file. Make sure it is a Mawaqit mosque schedule.", "Je n'ai pas trouvé l'horaire dans ce fichier. Vérifiez qu'il s'agit d'un horaire de mosquée Mawaqit."],
+"لم أجد جدول المواقيت في هذا الملف. ارفع ملف الجدول (JSON) كما في الشرح، أو استعمل الرابط.": ["I couldn't find the prayer schedule in this file. Upload the schedule (JSON) file as explained, or use the link.", "Je n'ai pas trouvé l'horaire dans ce fichier. Envoyez le fichier d'horaires (JSON) comme expliqué, ou utilisez le lien."],
+"جدول المواقيت ناقص": ["The prayer schedule is incomplete", "L'horaire est incomplet"],
+"تحميل الرابط يعمل على جهاز HOME ANAB نفسه. ارفع ملف الجدول بدلاً منه.": ["Loading the link works on the HOME ANAB device itself. Upload the schedule file instead.", "Le chargement du lien fonctionne sur l'appareil HOME ANAB lui-même. Envoyez plutôt le fichier d'horaires."],
+"انتهت مهلة تحميل صفحة المسجد. جرّب لاحقاً أو ارفع ملف الجدول.": ["Loading the mosque page timed out. Try later or upload the schedule file.", "Le chargement de la page de la mosquée a expiré. Réessayez plus tard ou envoyez le fichier d'horaires."],
+"شاشة التلفاز غير مثبّتة (يلزم متصفحها لقراءة الصفحة). ارفع ملف الجدول بدلاً منه.": ["The TV screen isn't installed (its browser is needed to read the page). Upload the schedule file instead.", "L'écran TV n'est pas installé (son navigateur est nécessaire pour lire la page). Envoyez plutôt le fichier d'horaires."],
+"تعذّر تحميل صفحة المسجد (لا إنترنت أو تغيّرت الصفحة). ارفع ملف الجدول بدلاً منه.": ["Couldn't load the mosque page (no internet, or the page changed). Upload the schedule file instead.", "Impossible de charger la page de la mosquée (pas d'internet, ou la page a changé). Envoyez plutôt le fichier d'horaires."]
 });

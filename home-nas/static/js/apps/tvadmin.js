@@ -596,8 +596,8 @@ function settingsCard(d, reload) {
       <label class="lbl">رابط صفحة المسجد على Mawaqit</label>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><input class="field" name="mq_url" dir="ltr" placeholder="https://mawaqit.net/fr/..." style="flex:1;min-width:240px">
         <button class="btn sm" data-x="mq_fetch">${icon('download')} تحميل جدول السنة</button></div>
-      <p class="muted small" style="margin:8px 0 4px">بدون إنترنت على السيرفر: افتح صفحة المسجد على الكمبيوتر، احفظها بـ <b translate="no">Ctrl+S</b> (صفحة ويب، HTML)، ثم ارفع الملف هنا:</p>
-      <input type="file" name="mq_file" accept=".html,.htm,text/html"> <button class="btn sm ghost" data-x="mq_del">حذف الجدول</button>
+      <p class="muted small" style="margin:8px 0 4px">بدون إنترنت على السيرفر: على كمبيوتر فيه إنترنت افتح صفحة المسجد، واضغط <b translate="no">F12</b> ثم تبويب <b translate="no">Console</b>، واكتب <b translate="no">copy(JSON.stringify(confData))</b> ثم <b translate="no">Enter</b>، والصق الناتج في ملف نصي باسم <b translate="no">mawaqit.json</b>، ثم ارفعه هنا:</p>
+      <input type="file" name="mq_file" accept=".json,.txt,.html,.htm,application/json,text/plain,text/html"> <button class="btn sm ghost" data-x="mq_del">حذف الجدول</button>
     </div>
     <label class="lbl" style="margin-top:10px">تعديل بالدقائق لتطابق مسجدك (+ تأخير، − تقديم)</label>
     <div class="tv-off" style="display:flex;gap:8px;flex-wrap:wrap">${[['fajr', 'الفجر'], ['dhuhr', 'الظهر'], ['asr', 'العصر'], ['maghrib', 'المغرب'], ['isha', 'العشاء']].map(([k, n]) =>
