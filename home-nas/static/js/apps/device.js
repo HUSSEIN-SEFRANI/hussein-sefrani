@@ -187,21 +187,39 @@ function signalText(s) {
   const q = s > -55 ? 'ممتازة' : s > -67 ? 'جيدة' : s > -75 ? 'متوسطة' : 'ضعيفة';
   return `${q} <span class="ltr muted">(${s} dBm)</span>`;
 }
+// البند 145: شريط «تأكيد العنوان» مع عدّاد تنازلي يظهر أعلى كل أقسام لوحة التحكم (ومنها كل تبويبات الشبكة) ما دام تغيير الشبكة معلَّقاً.
+export async function netPendingBar(host) {
+  const r = await api.get('/api/admin/net/pending').catch(() => null);
+  const pend = r && r.pending;
+  if (!pend || !host.isConnected) return null;
+  const url = pend.ip ? `http://${pend.ip}${location.port ? ':' + location.port : ''}/` : '';
+  const bar = h(`<div class="alert small net-pending-bar" style="background:var(--accent-soft);padding:10px;border-radius:10px;margin-bottom:10px;position:sticky;top:0;z-index:5">
+    ${pend.mode === 'band' ? '<b>الاتصال يعمل؟</b> إن عاد الاتصال اضغط «تأكيد» قبل انتهاء المهلة، وإلا يعود إعداد الوايفاي القديم تلقائياً.' : '<b>العنوان الجديد يعمل؟</b> اضغط «تأكيد العنوان» قبل انتهاء المهلة، وإلا يعود الإعداد القديم تلقائياً.'}
+    <b class="np-left ltr" style="margin:0 8px"></b>
+    ${url ? `<span>العنوان الجديد: <a class="ltr" href="${esc(url)}">${esc(url)}</a></span>` : ''}
+    <div style="margin-top:8px"><button class="btn primary sm" data-x="confirm">${icon('check')} تأكيد العنوان</button></div></div>`);
+  host.insertBefore(bar, host.firstChild);
+  let left = pend.left;
+  const lab = $('.np-left', bar);
+  const tick = () => {
+    if (!bar.isConnected) { clearInterval(t); return; }
+    if (left == null) { lab.textContent = ''; return; }
+    lab.textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'انتهت المهلة';
+    left = Math.max(0, left - 1);
+  };
+  const t = setInterval(tick, 1000); tick();
+  $('[data-x=confirm]', bar).onclick = async () => {
+    if (await guard(() => api.post('/api/admin/net/confirm', {}))) { clearInterval(t); bar.remove(); toast('تم تثبيت العنوان', 'ok'); }
+  };
+  return bar;
+}
 function netCard(n, reload) {
   const ports = netPorts(n);
-  const pend = n.pending_port || null;
-  const pendURL = pend && pend.ip ? `http://${pend.ip}${location.port ? ':' + location.port : ''}/` : '';
   const c = h(`<div class="card net-props" style="max-width:640px"><h4>${icon('wifi')} خصائص الشبكة: الكابل والوايفاي</h4>
-    ${n.pending ? `<div class="alert small" style="background:var(--accent-soft);padding:10px;border-radius:10px;margin-bottom:10px">
-      ${pend && pend.mode === 'band' ? '<b>الاتصال يعمل؟</b> إن عاد الاتصال اضغط «تأكيد» خلال ثلاث دقائق، وإلا يعود إعداد الوايفاي القديم تلقائياً.' : '<b>العنوان الجديد يعمل؟</b> اضغط «تأكيد» خلال 3 دقائق، وإلا يعود الإعداد القديم تلقائياً.'}
-      ${pendURL ? `<div style="margin-top:6px">العنوان الجديد: <a class="ltr" href="${esc(pendURL)}">${esc(pendURL)}</a></div>` : ''}
-      <div style="margin-top:8px"><button class="btn primary sm" data-x="confirm">${icon('check')} تأكيد العنوان</button></div></div>` : ''}
     ${n.resolv && n.resolv.servers ? `<p class="small np-resolv">DNS المستعمل الآن: <b class="ltr">${esc(n.resolv.servers.join(', ') || '—')}</b>
       <span class="muted">${n.resolv.by === 'dhcpcd' ? '(من الراوتر)' : n.resolv.by === 'homeanab' ? '(من HOME ANAB)' : ''}</span></p>` : ''}
     <div class="np-list"></div>
     <p class="muted small">${icon('info')} الطريقة الأفضل: <b>حجز العنوان في الراوتر</b> (DHCP Reservation) لعنوان MAC الظاهر هنا، وتبقى الطريقة هنا «تلقائي». العنوان الثابت هنا يفيد إن لم يكن في الراوتر هذا الخيار.</p></div>`);
-  const conf = $('[data-x=confirm]', c);
-  if (conf) conf.onclick = async () => { if (await guard(() => api.post('/api/admin/net/confirm', {}))) { toast('تم تثبيت العنوان', 'ok'); reload(); } };
   const list = $('.np-list', c);
   if (!ports.length) list.innerHTML = '<p class="muted">لا يوجد منفذ شبكة ظاهر.</p>';
   for (const p of ports) list.appendChild(portBox(p, n));
@@ -220,7 +238,7 @@ function portBox(p, n) {
       ${row('العنوان', p.ip ? `<span class="ltr">${esc(p.ip)}</span>` : '<span class="badge warn">بلا عنوان</span>')}
       ${row('القناع', p.ip ? `<span class="ltr">${esc(p.mask || maskOf(p.prefix))}</span>` : '')}
       ${row('البوابة (الراوتر)', p.gateway ? `<span class="ltr">${esc(p.gateway)}</span>` : '')}
-      ${row('DNS', (p.dns || []).length ? `<span class="ltr">${esc(p.dns.join(', '))}</span> <span class="muted">${p.dns_mode === 'manual' ? '(يدوي)' : '(من الراوتر)'}</span>` : '')}
+      ${row('DNS', (p.dns || []).length ? `<span class="ltr">${esc(p.dns.join(', '))}</span> <span class="muted">${p.dns_mode === 'manual' ? '(يدوي)' : p.dns_mode === 'pinned' ? '(من الراوتر، مثبَّت)' : '(من الراوتر)'}</span>` : '')}
       ${row('MAC', p.mac ? `<span class="ltr">${esc(p.mac)}</span>` : '')}
       ${wifi ? row('الإشارة', signalText(p.signal)) : ''}
     </table>
@@ -251,7 +269,7 @@ function portBox(p, n) {
   const radios = $$(`input[name="m-${CSS.escape(p.iface)}"]`, b);
   const dradios = $$(`input[name="d-${CSS.escape(p.iface)}"]`, b);
   const dmode = () => dradios.find(r => r.checked)?.value || 'router';
-  dradios.forEach(r => { r.checked = r.value === (p.dns_mode || 'router'); r.onchange = sync; });
+  dradios.forEach(r => { r.checked = r.value === (p.dns_mode === 'manual' ? 'manual' : 'router'); r.onchange = sync; });
   if (p.dns_mode !== 'manual') f('dns').value = '';
   const mode = () => radios.find(r => r.checked)?.value || 'dhcp';
   radios.forEach(r => { r.checked = r.value === (p.mode || 'dhcp'); r.onchange = sync; });

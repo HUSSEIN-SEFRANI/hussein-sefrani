@@ -1999,6 +1999,7 @@ def wifi_stanza(name: str, static=None) -> str:
 RESOLV = Path("/etc/resolv.conf")
 WIFI_BAK = Path("/etc/network/hsef-wifi.hsef-bak")        # خارج interfaces.d حتى لا يقرأه ifupdown
 NET_PENDING = Path("/run/hsef-net-pending.json")
+NET_WAIT = 180   # ثوانٍ قبل الرجوع التلقائي (البند 91)
 
 
 def _mask(prefix) -> str | None:
@@ -2252,7 +2253,7 @@ def wifi_options(power: str, band: str, country: str):
         shutil.copyfile(WIFI_FILE, WIFI_BAK)   # ليعيد الرجوع التلقائي تشغيل الوايفاي
     WIFI_CONF.write_text(wifi_conf_text(ssid, psk, new["band"], wifi_country(new)[0]))
     os.chmod(WIFI_CONF, 0o600)
-    NET_PENDING.write_text(json.dumps({"iface": wi, "kind": "wifi", "mode": "band", "ip": None}))
+    NET_PENDING.write_text(json.dumps({"iface": wi, "kind": "wifi", "mode": "band", "ip": None, "ts": int(_time.time()), "wait": NET_WAIT}))
     tag = str(int(_time.time() * 1000))
     subprocess.run(["systemctl", "stop", "hsef-net-revert*.timer"], capture_output=True)
     run([*DETACH, f"--unit=hsef-net-revert-{tag}", "--on-active=180", "/usr/local/sbin/hsef-extras", "net-revert"])
@@ -2275,7 +2276,7 @@ def net_ports(addrs=None, routes=None, links=None) -> list[dict]:
            if l.startswith("nameserver") and len(l.split()) > 1] if Path("/etc/resolv.conf").exists() else []
     itxt = IFACES.read_text() if IFACES.exists() else ""
     wtxt = WIFI_FILE.read_text() if WIFI_FILE.exists() else ""
-    ports, man = [], dns_manual()
+    ports, man, pin = [], dns_manual(), dns_pinned()
     wi = wifi_iface()
     for kind, name in (("wired", wired_iface()), ("wifi", wi)):
         if not name:
@@ -2287,7 +2288,8 @@ def net_ports(addrs=None, routes=None, links=None) -> list[dict]:
         p = {"iface": name, "kind": kind, "mode": "static" if static else "dhcp", "ip": a.get("local"),
              "prefix": a.get("prefixlen"), "mask": _mask(a.get("prefixlen")) if a else None,
              "gateway": next((r.get("gateway") for r in routes if r.get("dev") == name and r.get("gateway")), None),
-             "dns": (man.get(name) or dns_router(name)) if a else [], "dns_mode": "manual" if man.get(name) else "router",
+             "dns": (dns_effective(name, man, pin)) if a else [],
+             "dns_mode": "manual" if man.get(name) else "pinned" if pin.get(name) else "router",
              "mac": l.get("address"), "up": "UP" in (l.get("flags") or []) and l.get("operstate") != "DOWN"}
         if kind == "wifi":
             p["usb"] = is_usb_iface(name)
@@ -2465,8 +2467,47 @@ def dns_set_manual(ifc: str, servers):
         d[ifc] = [s for s in servers if valid_ip(s)][:3]
     else:
         d.pop(ifc, None)
+    pin = dns_pinned()   # البند 145: لا يُمسح المحفوظ من الراوتر
+    if pin:
+        d[PIN_KEY] = pin
     DNS_FILE.parent.mkdir(parents=True, exist_ok=True)
     DNS_FILE.write_text(json.dumps(d))
+
+
+PIN_KEY = "@router"   # البند 145: خوادم الراوتر المحفوظة لمنفذ ثابت (تختلف عن اليدوي في العرض فقط)
+
+
+def dns_pinned() -> dict:
+    try:
+        d = json.loads(DNS_FILE.read_text()).get(PIN_KEY)
+        return {k: [x for x in v if valid_ip(x)] for k, v in d.items() if isinstance(v, list)} if isinstance(d, dict) else {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def dns_set_pinned(ifc: str, servers):
+    try:
+        d = json.loads(DNS_FILE.read_text())
+        d = d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        d = {}
+    pin = d.get(PIN_KEY) if isinstance(d.get(PIN_KEY), dict) else {}
+    if servers:
+        pin[ifc] = [s for s in servers if valid_ip(s)][:3]
+    else:
+        pin.pop(ifc, None)
+    if pin:
+        d[PIN_KEY] = pin
+    else:
+        d.pop(PIN_KEY, None)
+    DNS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    DNS_FILE.write_text(json.dumps(d))
+
+
+def dns_effective(ifc: str, man=None, pin=None) -> list[str]:
+    man = dns_manual() if man is None else man
+    pin = dns_pinned() if pin is None else pin
+    return man.get(ifc) or pin.get(ifc) or dns_router(ifc)
 
 
 def dns_router(ifc: str) -> list[str]:
@@ -2502,11 +2543,11 @@ def dns_apply(routes=None, has_ip=None) -> list[str]:
     for n in (wired_iface(), wifi_iface()):
         if n and n not in order:
             order.append(n)
-    man, servers = dns_manual(), []
+    man, pin, servers = dns_manual(), dns_pinned(), []
     for n in dict.fromkeys(order):
         if not has_ip(n):
             continue
-        servers += man.get(n) or dns_router(n)
+        servers += dns_effective(n, man, pin)
     servers = list(dict.fromkeys(servers))[:3]
     if servers:
         RESOLV.write_text(DNS_HEADER + "\n" + "".join(f"nameserver {s}\n" for s in servers))
@@ -2538,7 +2579,23 @@ def dns_query(server: str, host: str, timeout: float = 2.0) -> dict:
     return {"server": server, "ok": rc == 0 and data[:2] == struct.pack("!H", qid), "rcode": rc, "ms": int((_time.time() - t0) * 1000)}
 
 
-def net_write_files(ifc: str, kind: str, static=None, dns_list=None):
+def _iface_is_dhcp(ifc: str, kind: str) -> bool:
+    try:
+        txt = (WIFI_FILE if kind == "wifi" else IFACES).read_text()
+    except OSError:
+        return False
+    return bool(_re.search(rf"iface\s+{_re.escape(ifc)}\s+inet\s+dhcp\b", txt))
+
+
+def dns_only(ifc: str, dns_list, pin):
+    """البند 145: DNS وحده (الطريقة والعنوان لم يتغيّرا): يُحفظ ويُطبَّق فوراً بلا ifdown/ifup ولا مؤقت رجوع."""
+    ensure_dns_hook()
+    dns_set_manual(ifc, dns_list)
+    dns_set_pinned(ifc, pin if not dns_list else None)
+    dns_apply()
+
+
+def net_write_files(ifc: str, kind: str, static=None, dns_list=None, pin=None):
     """البند 91: يحفظ نسخة قبل أول تغيير (للرجوع بعد 3 دقائق) ثم يكتب إعداد المنفذ.
     الكابل في IFACES كما كان، والوايفاي في WIFI_FILE (wpa-conf وكلمة السر كما هما)."""
     if not DNS_BAK.exists():   # DNS اليدوي قبل التغيير («null» = لم يكن ملف)
@@ -2553,7 +2610,11 @@ def net_write_files(ifc: str, kind: str, static=None, dns_list=None):
             shutil.copyfile(IFACES, IFACES_BAK)
         rewrite_ifaces(ifc, static)
     # DNS: للثابت ما كُتب (أو الراوتر)، وللتلقائي اليدوي إن كُتب وإلا من الراوتر. resolv.conf يكتبه dns_apply بعد ifup.
-    dns_set_manual(ifc, (dns_list or [static["gateway"]]) if static else dns_list)
+    # البند 145: «من الراوتر» على عنوان ثابت = خوادم الراوتر التي حُفظت (pin)، لا عنوان البوابة؛ واليدوي كما كان.
+    if static and not dns_list and not pin:
+        dns_list = [static["gateway"]]
+    dns_set_manual(ifc, dns_list)
+    dns_set_pinned(ifc, pin if static and not dns_list else None)
 
 
 def net_restore_files() -> list[tuple[str, str]]:
@@ -2587,6 +2648,21 @@ def net_restore_files() -> list[tuple[str, str]]:
     return [(i, k) for i, k in todo if i]
 
 
+def static_conf(ifc: str, kind: str):
+    """البند 145: {ip, prefix, gateway} إن كان المنفذ ثابتاً الآن في ملفه، وإلا None."""
+    f = WIFI_FILE if kind == "wifi" else IFACES
+    try:
+        txt = f.read_text()
+    except OSError:
+        return None
+    m = _re.search(rf"iface\s+{_re.escape(ifc)}\s+inet\s+static\b(.*?)(?=^\s*(?:iface|auto|allow-)|\Z)", txt, _re.S | _re.M)
+    if not m:
+        return None
+    a = _re.search(r"address\s+(\d+\.\d+\.\d+\.\d+)/(\d+)", m.group(1))
+    g = _re.search(r"gateway\s+(\d+\.\d+\.\d+\.\d+)", m.group(1))
+    return {"ip": a.group(1), "prefix": int(a.group(2)), "gateway": g.group(1) if g else None} if a else None
+
+
 def net_set(mode: str, ip="", prefix="24", gateway="", dns="", iface=""):
     """يغيّر العنوان مع شبكة أمان: إن لم يُؤكَّد من العنوان الجديد خلال 3 دقائق يعود الإعداد القديم.
     البند 91: iface = الكابل (افتراضياً، كما كان) أو الوايفاي."""
@@ -2602,7 +2678,8 @@ def net_set(mode: str, ip="", prefix="24", gateway="", dns="", iface=""):
         die("network configuration not supported on this machine")
     if kind == "wifi" and not FAKE and not (WIFI_FILE.exists() and WIFI_CONF.exists()):
         die("اتصل بشبكة الوايفاي أولاً، ثم ثبّت عنوانها.")
-    static, dns_list = None, None
+    static, dns_list, pin = None, None, None
+    cur = static_conf(ifc, kind) if not FAKE else None
     if mode == "dhcp" and dns.strip():   # البند 91: عنوان تلقائي مع DNS يدوي
         dns_list = [d.strip() for d in dns.split(",") if valid_ip(d.strip())]
         if not dns_list:
@@ -2610,22 +2687,36 @@ def net_set(mode: str, ip="", prefix="24", gateway="", dns="", iface=""):
     if mode == "static":
         if not (valid_ip(ip) and valid_ip(gateway) and str(prefix).isdigit() and 8 <= int(prefix) <= 30):
             die("invalid address")
-        dns_list = [d.strip() for d in dns.split(",") if valid_ip(d.strip())] or [gateway]
+        if dns.strip() == PIN_KEY:   # البند 145: «من الراوتر» → خوادم الراوتر الفعلية لا عنوان البوابة
+            if cur:   # ثابت أصلاً: يبقى المحفوظ سابقاً
+                pin = dns_pinned().get(ifc) or (dns_manual().get(ifc) if dns_manual().get(ifc) != [cur["gateway"]] else None)
+            else:
+                pin = dns_router(ifc)
+            pin = pin or [gateway]
+        else:
+            dns_list = [d.strip() for d in dns.split(",") if valid_ip(d.strip())] or [gateway]
         static = {"ip": ip, "prefix": int(prefix), "gateway": gateway}
         if ip == gateway:
             die("هذا عنوان الراوتر نفسه. اختر عنواناً آخر.")
+        if cur and cur == static:   # البند 145: تغيير DNS وحده: بلا مؤقت رجوع ولا تأكيد ولا فحص عنوان
+            dns_only(ifc, dns_list, pin)
+            return
         # البند 37: لا نثبّت عنواناً يستعمله جهاز آخر (كان الكابل يتقطع لأن جهازين يتنازعان العنوان نفسه)
         others = FAKE_ARP.get(ip, []) if FAKE else arp_probe(ifc, ip)
         if others:
             alt = None if FAKE else free_address_near(ifc, ip)
             die(f"العنوان {ip} يستعمله جهاز آخر في الشبكة ({others[0]}). اختر عنواناً آخر"
                 + (f"، مثل {alt}" if alt else "") + ".")
+    elif mode == "dhcp" and not cur and not FAKE and _iface_is_dhcp(ifc, kind):
+        dns_only(ifc, dns_list, None)   # البند 145: تلقائي أصلاً: الطريقة لم تتغير فقط DNS
+        return
     if FAKE:
         return
     ensure_dns_hook()
     snap = net_snapshot(kind)   # البند 108: الإعداد القائم الآن، قبل أن يُستبدل
-    net_write_files(ifc, kind, static, dns_list)
-    NET_PENDING.write_text(json.dumps({"iface": ifc, "kind": kind, "mode": mode, "ip": ip if static else None}))
+    net_write_files(ifc, kind, static, dns_list, pin)
+    NET_PENDING.write_text(json.dumps({"iface": ifc, "kind": kind, "mode": mode, "ip": ip if static else None,
+                                       "ts": int(_time.time()), "wait": NET_WAIT}))
     # البند 113: اسم فريد لكل مرة. وحدة systemd المؤقتة تبقى «محمّلة» ما دام في مجموعتها برنامج حي (wpa_supplicant أو dhcpcd
     # بعد KillMode=process)، فكان أي تغيير ثانٍ بعد الإقلاع يفشل بـ«Unit hsef-net-revert.service was already loaded».
     tag = str(int(_time.time() * 1000))
