@@ -929,3 +929,11 @@ svg.face { vertical-align: middle; display: inline-block; }
 .pcont.focus { background: rgba(255,255,255,.32); box-shadow: 0 0 0 5px #fff, 0 16px 34px rgba(0,0,0,.45); }
 .pem { font-size: 44px; line-height: 1; font-family: "Noto Color Emoji", "Baloo Bhaijaan 2", sans-serif; filter: drop-shadow(0 4px 6px rgba(0,0,0,.35)); }
 .pcont .pem { font-size: 40px; }
+
+/* ------------------------------------------------------------- البند 144: صفوف التصنيفات وتبويبات الترتيب */
+.psorts { margin-top: 10px; }
+.psorts .ptab { font-size: 18px; padding: 4px 20px; }
+.prow { display: flex; gap: 14px; overflow-x: auto; overflow-y: hidden; padding: 10px 8px 14px; margin: 0 -8px; scrollbar-width: none; }
+.prow::-webkit-scrollbar { display: none; }
+.prow .pc { flex: none; width: 168px; }
+.p2 { position: absolute; bottom: 5px; right: 5px; border-radius: 99px; padding: 0 9px; font-size: 13px; font-weight: 700; background: rgba(0,0,0,.62); color: #fff; line-height: 1.5; }
