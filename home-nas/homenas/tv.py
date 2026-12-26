@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import time
 import mimetypes
 import os
 import re
@@ -25,6 +26,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from .core import (islamic_on, ISLAMIC_APPS, BROWSER_IMAGE_EXT, IMAGE_EXT, RECYCLE, VIDEO_EXT, admin_required, body, current_user, get_db, get_setting,
                    log_action, now_iso, paths, set_setting)
 from . import mawaqit, prayer, welcome
+from .appcats import CAT_KEYS, CATS, SORTS, TWO_PLAYERS
 
 bp = Blueprint("tv", __name__)
 
@@ -171,6 +173,15 @@ def app_icon_custom(name: str) -> bool:
     """البند 138: هل اختار المدير رمز هذا التطبيق صراحة من اللوحة؟ (وإلا فالرمز افتراضي ويتأخر عن الغلاف)."""
     v = (app_cfg().get(name) or {}).get("icon")
     return isinstance(v, str) and 0 < len(v) <= 8
+
+
+def app_cat(name: str) -> str:
+    """البند 144: تصنيف التطبيق (صف على التلفاز): ما اختاره المدير، ثم الجدول الافتراضي بالاسم، وإلا «other»."""
+    from .appcats import CAT_KEYS, DEFAULT_CATS
+    v = (app_cfg().get(name) or {}).get("cat")
+    if v in CAT_KEYS:
+        return v
+    return DEFAULT_CATS.get(name, "other")
 
 
 def app_type(d: Path) -> str | None:
@@ -991,7 +1002,8 @@ def _apps_in(d: Path) -> list[dict]:
         out.append({"name": x.name, "app": is_app, "declared": app_type(x), "new": bool(c.get("new")),
                     "type": c.get("type") if c.get("type") in ("game", "education") else None,
                     "icon": app_icon(x.name, sub[0] if sub and not (x / "index.html").is_file() else x) if is_app else "",
-                    "icon_custom": app_icon_custom(x.name) if is_app else False})
+                    "icon_custom": app_icon_custom(x.name) if is_app else False,
+                    "cat": app_cat(x.name) if is_app else "", "cat_custom": (c.get("cat") in CAT_KEYS) if is_app else False})
     return out
 
 
@@ -1001,7 +1013,7 @@ def api_admin_apps():
     """محتوى المجلدين «الألعاب» و«التعليم»، مع النوع المكتوب في app.json لكل تطبيق (إن وُجد)."""
     db = get_db()
     return jsonify(games=_apps_in(share_dir(db, paths(), "games")), learn=_apps_in(share_dir(db, paths(), "learn")),
-                   names={k: v[0] for k, v in SHARES.items()})
+                   names={k: v[0] for k, v in SHARES.items()}, cats=[[k, t] for k, t, _ in CATS])
 
 
 # ----------------------------------------------------------------------------- البند 53: الألعاب المكررة
@@ -1110,6 +1122,11 @@ def api_admin_apps_config():
         if d["type"] not in APP_TYPES:
             abort(400)
         kw["type"] = d["type"]
+    if "cat" in d:   # البند 144: "" = رجوع إلى التصنيف الافتراضي
+        c = str(d["cat"] or "")
+        if c and c not in CAT_KEYS:
+            abort(400)
+        kw["cat"] = c or None
     if "icon" in d:
         ic = str(d["icon"] or "").strip()
         if len(ic) > 8:
@@ -1527,7 +1544,58 @@ def api_tv_play_info():
                     sections[d.name] = n
     except OSError:
         pass
-    return jsonify(done=done, sections=sections)
+    sort, last = _play_prefs(u["id"])
+    return jsonify(done=done, sections=sections, sort=sort, last=last, cats=[[k, t] for k, t, _ in CATS])
+
+
+PLAY_SORT_KEY, PLAY_LAST_KEY = "tv_play_sort", "tv_play_last"   # البند 144: {id الشخص: التبويب} و{id: {التطبيق: وقت آخر فتح}}
+
+
+def _json_setting(key: str) -> dict:
+    try:
+        d = json.loads(get_setting(key) or "{}")
+        return d if isinstance(d, dict) else {}
+    except (ValueError, TypeError):
+        return {}
+
+
+def _play_prefs(uid: int) -> tuple[str, dict]:
+    sort = _json_setting(PLAY_SORT_KEY).get(str(uid))
+    last = _json_setting(PLAY_LAST_KEY).get(str(uid))
+    return (sort if sort in SORTS else "cat"), (last if isinstance(last, dict) else {})
+
+
+@bp.post("/api/tv/play-sort")
+def api_tv_play_sort():
+    """البند 144: تبويب الترتيب يحفظه السيرفر لكل شخص."""
+    u = tv_user()
+    v = body().get("sort")
+    if v not in SORTS:
+        abort(400)
+    d = _json_setting(PLAY_SORT_KEY)
+    d[str(u["id"])] = v
+    set_setting(PLAY_SORT_KEY, json.dumps(d))
+    return jsonify(ok=True, sort=v)
+
+
+@bp.post("/api/tv/play-open")
+def api_tv_play_open():
+    """البند 144: وقت آخر فتح لتطبيق (الوقت فقط، لكل شخص وتطبيق)."""
+    u = tv_user()
+    name = str(body().get("name") or "")
+    db = get_db()
+    if not name or "/" in name or "\\" in name or not any((share_dir(db, paths(), k) / name).is_dir() for k in ("games", "learn")):
+        abort(404)
+    d = _json_setting(PLAY_LAST_KEY)
+    mine = d.get(str(u["id"]))
+    mine = mine if isinstance(mine, dict) else {}
+    mine[name] = int(time.time())
+    if len(mine) > 200:   # أقدمها يذهب
+        for k in sorted(mine, key=mine.get)[:len(mine) - 200]:
+            mine.pop(k, None)
+    d[str(u["id"])] = mine
+    set_setting(PLAY_LAST_KEY, json.dumps(d, ensure_ascii=False))
+    return jsonify(ok=True)
 
 
 @bp.get("/api/tv/home")
@@ -1735,6 +1803,7 @@ def api_tv_tile_list(tid):
                 if entry is not None:
                     items.append({"name": e.name, "type": "game", "entry": entry, "icon": app_icon(e.name, gdir), "icon_custom": app_icon_custom(e.name),
                                   "declared": app_type(gdir),
+                                  "cat": app_cat(e.name), "two": e.name in TWO_PLAYERS,
                                   "cover": f"{entry}/{cover}" if (entry and cover) else cover})
                 else:
                     items.append({"name": e.name, "type": "folder", "cover": cover})

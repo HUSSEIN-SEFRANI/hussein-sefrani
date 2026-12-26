@@ -142,8 +142,12 @@ function setFocus(el, scroll = true) {
   t?.onFocus?.(el);
 }
 function ensureVisible(el) {
-  const hs = el.closest(".profiles");
-  if (hs) {  // شريط أفقي
+  const hs = el.closest(".profiles, .prow");
+  if (hs && el.closest(".prow")) {   // البند 144: صف تصنيف: أفقياً داخل الصف ثم عمودياً داخل الزجاج
+    const r = el.getBoundingClientRect(), c = hs.getBoundingClientRect(), p = 30 * scale;
+    if (r.left < c.left + p) hs.scrollBy({ left: (r.left - c.left - p) / scale, behavior: "smooth" });
+    else if (r.right > c.right - p) hs.scrollBy({ left: (r.right - c.right + p) / scale, behavior: "smooth" });
+  } else if (hs) {  // شريط أفقي
     const r = el.getBoundingClientRect(), c = hs.getBoundingClientRect(), p = 60 * scale;
     if (r.left < c.left + p) hs.scrollBy({ left: (r.left - c.left - p) / scale, behavior: "smooth" });
     else if (r.right > c.right - p) hs.scrollBy({ left: (r.right - c.right + p) / scale, behavior: "smooth" });
@@ -1078,13 +1082,18 @@ async function playScreen(t) {
     all.splice(want(a) === a.kind && want(b) !== b.kind ? i - 1 : i, 1);
   }
   const TABS = [["all", "الكل"], ["games", "🍇 ألعاب"], ["learn", "🍃 تعليم"]];
-  let tab = "all";
-  const el = h(`<div class="bg-play">${header(t, t.title, "")}<div class="pglass"><div class="ptabs"></div><div class="pbody"></div></div>
+  // البند 144: ترتيب العرض (يحفظه السيرفر لكل شخص): صفوف حسب التصنيف، أو حسب الاسم، أو حسب آخر استخدام
+  const SORTS = [["cat", "حسب التصنيف"], ["name", "حسب الاسم"], ["recent", "حسب آخر استخدام"]];
+  let tab = "all", sort = ["cat", "name", "recent"].includes(info.sort) ? info.sort : "cat";
+  const lastOf = (x) => (info.last && info.last[x.name]) || 0;
+  const el = h(`<div class="bg-play">${header(t, t.title, "")}<div class="pglass"><div class="ptabs"></div><div class="ptabs psorts"></div><div class="pbody"></div></div>
     ${hints([["موافق", "تشغيل"], ["رجوع", "الرئيسية"]])}</div>`);
   el.querySelector(".js-back").addEventListener("click", pop);
   const open = (x) => {
     if (x.type === "folder") { browseScreen(x.tile, x.name); return; }
     recentAdd(x.kind, x.name);
+    (info.last = info.last || {})[x.name] = Math.floor(Date.now() / 1000);
+    api("/api/tv/play-open", { json: { name: x.name } }).catch(() => {});
     gameScreen(x.tile, joinp(x.name, x.entry || ""));
   };
   const prog = (x) => {
@@ -1099,23 +1108,43 @@ async function playScreen(t) {
     const img = x.cover ? `<img loading="lazy" src="${fileUrl(x.tile, joinp(x.name, x.cover))}" alt="">` : "";
     const inner = x.icon && (x.icon_custom || !x.cover) ? `<span class="pem">${esc(x.icon)}</span>`
       : img || A.icon(x.type === "game" ? "games" : "folder");
-    return `<div class="pth ${big ? "pbig" : ""}" style="background:${playGrad(x.name)}">${inner}</div>`;
+    return `<div class="pth ${big ? "pbig" : ""}" style="background:${playGrad(x.name)}">${inner}${x.two ? `<span class="p2">👥 لاعبان</span>` : ""}</div>`;
   };
   const kind = (x) => `<span class="pk ${x.kind === "learn" ? "pe" : "pg"}">${x.kind === "learn" ? "🍃 تعليم" : "🍇 لعبة"}</span>`;
-  const render = (focusIdx) => {
-    const list = all.filter((x) => tab === "all" || x.kind === tab);
+  const card = (x, i) => `<button class="pc f" data-i="${i}">${thumb(x)}<div class="pnm">${esc(x.name)}</div>${x.kind === "learn" ? prog(x) : ""}</button>`;
+  // قائمة مسطحة بترتيبها (data-i يشير إلى مكان البطاقة فيها)، والصفوف تقسّمها بحسب التصنيف
+  const ordered = () => {
+    let list = all.filter((x) => tab === "all" || x.kind === tab);
+    const cats = (info.cats || []).map((c) => c[0]);
+    const ci = (x) => { const k = cats.indexOf(x.cat || "other"); return k < 0 ? cats.length : k; };
+    if (sort === "recent") list = [...list].sort((a, b) => lastOf(b) - lastOf(a) || a.name.localeCompare(b.name, "ar"));
+    else if (sort === "cat") list = [...list].sort((a, b) => ci(a) - ci(b) || a.name.localeCompare(b.name, "ar"));
+    return list;
+  };
+  const render = () => {
+    const list = ordered();
     const rec = tab === "all" ? recentGet().map((r) => all.find((x) => x.kind === r.kind && x.name === r.name)).filter(Boolean).slice(0, 3) : [];
-    el.querySelector(".ptabs").innerHTML = TABS.map(([k, l]) => `<button class="ptab f ${k === tab ? "on" : ""}" data-t="${k}">${l}</button>`).join("");
+    el.querySelector(".ptabs:not(.psorts)").innerHTML = TABS.map(([k, l]) => `<button class="ptab f ${k === tab ? "on" : ""}" data-t="${k}">${l}</button>`).join("");
+    el.querySelector(".psorts").innerHTML = SORTS.map(([k, l]) => `<button class="ptab f ${k === sort ? "on" : ""}" data-s="${k}">${l}</button>`).join("");
+    let body = "";
+    if (!list.length) body = `<div class="empty"><div>لا يوجد شيء هنا بعد.</div></div>`;
+    else if (sort === "cat") {
+      const titles = new Map((info.cats || []).map((c) => [c[0], c[1]]));
+      const rows = new Map();
+      list.forEach((x, i) => { const k = titles.has(x.cat) ? x.cat : "other"; if (!rows.has(k)) rows.set(k, []); rows.get(k).push([x, i]); });
+      for (const [k, items] of rows) body += `<h2 class="ph">${esc(titles.get(k) || "أخرى")}</h2><div class="prow">${items.map(([x, i]) => card(x, i)).join("")}</div>`;
+    } else body = `<div class="pgrid">${list.map((x, i) => card(x, i)).join("")}</div>`;
     el.querySelector(".pbody").innerHTML = (rec.length ? `<h2 class="ph">▶ أكمل من حيث توقفت</h2><div class="prec">${rec.map((x, i) =>
-      `<button class="pcont f" data-r="${i}">${thumb(x)}<div class="ptx"><b>${esc(x.name)}</b>${kind(x)}${prog(x)}</div></button>`).join("")}</div>` : "")
-      + (list.length ? `<h2 class="ph">${esc(TABS.find((q) => q[0] === tab)[1])}</h2><div class="pgrid">${list.map((x, i) =>
-        `<button class="pc f" data-i="${i}">${thumb(x)}<div class="pnm">${esc(x.name)}</div>${x.kind === "learn" ? prog(x) : ""}</button>`).join("")}</div>`
-        : `<div class="empty"><div>لا يوجد شيء هنا بعد.</div></div>`);
-    el.querySelectorAll(".ptab").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.t; render(); setFocus(el.querySelector(`.ptab[data-t="${tab}"]`) || null); }));
+      `<button class="pcont f" data-r="${i}">${thumb(x)}<div class="ptx"><b>${esc(x.name)}</b>${kind(x)}${prog(x)}</div></button>`).join("")}</div>` : "") + body;
+    el.querySelectorAll(".ptab[data-t]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.t; render(); setFocus(el.querySelector(`.ptab[data-t="${tab}"]`) || null); }));
+    el.querySelectorAll(".ptab[data-s]").forEach((b) => b.addEventListener("click", () => {
+      sort = b.dataset.s; info.sort = sort; render(); setFocus(el.querySelector(`.ptab[data-s="${sort}"]`) || null);
+      api("/api/tv/play-sort", { json: { sort } }).catch(() => {});
+    }));
     el.querySelectorAll(".pcont").forEach((b) => b.addEventListener("click", () => open(rec[+b.dataset.r])));
     el.querySelectorAll(".pc").forEach((b) => b.addEventListener("click", () => open(list[+b.dataset.i])));
   };
-  const selOf = (f) => (!f ? null : f.dataset.t ? `.ptab[data-t="${f.dataset.t}"]` : f.dataset.r ? `.pcont[data-r="${f.dataset.r}"]` : f.dataset.i ? `.pc[data-i="${f.dataset.i}"]` : null);
+  const selOf = (f) => (!f ? null : f.dataset.t ? `.ptab[data-t="${f.dataset.t}"]` : f.dataset.s ? `.ptab[data-s="${f.dataset.s}"]` : f.dataset.r ? `.pcont[data-r="${f.dataset.r}"]` : f.dataset.i ? `.pc[data-i="${f.dataset.i}"]` : null);
   // عند الرجوع من تطبيق: نحدّث «أكمل» والتقدّم ونُبقي التركيز على البطاقة نفسها
   const redraw = () => { const sel = selOf(cur); render(); if (sel) setFocus(el.querySelector(sel) || el.querySelector(".pc") || el.querySelector(".ptab")); };
   let shown = false;

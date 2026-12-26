@@ -121,6 +121,7 @@ function appsCard() {
       ${!x.app ? '<span class="badge">مجلد</span>' : ''}${x.new ? '<span class="badge warn">جديد</span>' : ''}
       ${x.declared && !x.type && x.declared !== (kind === 'learn' ? 'education' : 'game') ? `<span class="badge warn" title="app.json">يقول إنه ${x.declared === 'education' ? 'تعليمي' : 'لعبة'}</span>` : ''}
       ${x.app ? `<select class="sm" data-ty="${esc(x.name)}" title="نوع التطبيق"><option value="game"${ty === 'game' ? ' selected' : ''}>🎮 لعبة (بلا نجوم)</option><option value="education"${ty === 'education' ? ' selected' : ''}>📚 تعليم (نجمة لكل قسم)</option></select>
+      <select class="sm" data-cat="${esc(x.name)}" title="تصنيف التطبيق">${CATS.map(([k, t]) => `<option value="${k}"${k === x.cat ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
       <button class="btn ghost sm" data-ic="${esc(x.name)}">رمز التطبيق</button>
       <button class="btn ghost sm" data-mv="${esc(x.name)}" data-to="${other}">نقل إلى ${other === 'learn' ? '📚 التعليم' : '🎮 الألعاب'}</button>` : ''}</li>`; }).join('')}</ul>`
       : '<p class="muted small">فارغ</p>'}</div>`;
@@ -129,10 +130,13 @@ function appsCard() {
     const r = await guard(() => api.post('/api/admin/tv/apps/config', { name, ...patch }));
     if (r) { toast('حُفظ ✓', 'ok'); draw(r); }
   };
+  let CATS = [];
   const draw = (d) => {
+    CATS = d.cats || CATS;
     box.classList.remove('muted');
     box.innerHTML = `<div class="tv-appcols">${col('games', '🎮 الألعاب', d.games, 'learn')}${col('learn', '📚 التعليم', d.learn, 'games')}</div>`;
     $$('[data-ty]', box).forEach((sel) => (sel.onchange = () => setCfg(sel.dataset.ty, { type: sel.value })));
+    $$('[data-cat]', box).forEach((sel) => (sel.onchange = () => setCfg(sel.dataset.cat, { cat: sel.value })));
     $$('[data-ic]', box).forEach((b) => (b.onclick = async () => {
       const name = b.dataset.ic;
       const v = await modal({ title: `رمز «${name}»`, body: `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${APP_EMOJI.map((e) => `<button class="btn sm" data-e="${e}" style="font-size:1.4em">${e}</button>`).join('')}</div>

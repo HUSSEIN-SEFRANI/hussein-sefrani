@@ -1,6 +1,23 @@
 // HOME ANAB — ترجمة واجهة التلفاز: العبارة العربية → [English, Français, Türkçe, Nederlands]
 // تُحمَّل في صفحة التلفاز فقط عندما يختار الأبوان لغة غير العربية (لوحة التحكم ← التلفاز والشاشة والصوت).
 Object.assign(window.I18N_DICT = window.I18N_DICT || {}, {
+"حسب التصنيف": ["By category", "Par catégorie", "Kategoriye göre", "Op categorie"],
+"حسب الاسم": ["By name", "Par nom", "Ada göre", "Op naam"],
+"حسب آخر استخدام": ["By last used", "Par dernière utilisation", "Son kullanıma göre", "Op laatst gebruikt"],
+"لاعبان": ["2 players", "2 joueurs", "2 oyuncu", "2 spelers"],
+"👥 لاعبان": ["👥 2 players", "👥 2 joueurs", "👥 2 oyuncu", "👥 2 spelers"],
+"ألعاب السباق": ["Racing games", "Jeux de course", "Yarış oyunları", "Racespellen"],
+"ألعاب الحركة": ["Action games", "Jeux d'action", "Aksiyon oyunları", "Actiespellen"],
+"ألغاز وذاكرة": ["Puzzles & memory", "Énigmes et mémoire", "Bulmaca ve hafıza", "Puzzels en geheugen"],
+"إبداع وبناء": ["Create & build", "Créer et construire", "Yarat ve inşa et", "Creëren en bouwen"],
+"قصص ومغامرات": ["Stories & adventures", "Histoires et aventures", "Hikâyeler ve maceralar", "Verhalen en avonturen"],
+"تعليم اللغة العربية": ["Learning Arabic", "Apprendre l'arabe", "Arapça öğren", "Arabisch leren"],
+"تعليم اللغات": ["Learning languages", "Apprendre les langues", "Dil öğren", "Talen leren"],
+"تعليم الرياضيات": ["Learning math", "Apprendre les maths", "Matematik öğren", "Rekenen leren"],
+"العلوم والعالم": ["Science & the world", "Sciences et monde", "Bilim ve dünya", "Wetenschap en wereld"],
+"تعليم إسلامي": ["Islamic learning", "Apprentissage islamique", "İslami öğrenim", "Islamitisch leren"],
+"مهارات وتفكير": ["Skills & thinking", "Compétences et réflexion", "Beceri ve düşünme", "Vaardigheden en denken"],
+"أخرى": ["Other", "Autres", "Diğer", "Overig"],
 "افتح لوحة التحكم من هاتفك": ["Open the control panel on your phone", "Ouvrez le panneau de contrôle sur votre téléphone", "Kontrol panelini telefonunuzda açın", "Open het configuratiescherm op je telefoon"],
 "صوّر الرمز بكاميرا الهاتف (على شبكة البيت نفسها) فتُفتح الصفحة فوراً.": ["Scan the code with your phone camera (on the same home network) to open the page.", "Scannez le code avec l'appareil photo du téléphone (même réseau domestique) pour ouvrir la page.", "Sayfayı açmak için kodu telefon kamerasıyla tarayın (aynı ev ağında).", "Scan de code met je telefooncamera (op hetzelfde thuisnetwerk) om de pagina te openen."],
 "غير مدعوم": ["Not supported", "Non pris en charge", "Desteklenmiyor", "Niet ondersteund"],
