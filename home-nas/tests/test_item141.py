@@ -13,7 +13,7 @@ res.append(ok(src.count("60%") >= 3 and "r.s < 2" in src and 'K.starsFor' not in
 res.append(ok("localStorage" not in src and 'K.store("en"' in src, "لا تخزين جديد: يُقرأ best من K.store الموجود"))
 res.append(ok((G / "kit.js").read_bytes() == (APP / "games/_kit/kit.js").read_bytes(), "kit.js لم يُعدَّل"))
 chg = (APP / "CHANGELOG.md").read_text(encoding="utf-8")
-line = [l for l in chg.split("## قيد التحضير", 1)[1].split("\n## ")[0].splitlines() if "نجمة" in l and "الإنجليزية" in l]
+line = [l for l in chg.splitlines() if l.startswith("- ") and "نجمة" in l and "الإنجليزية" in l]   # أي قسم: السطر ينتقل من «قيد التحضير» إلى قسم الإصدار
 res.append(ok(line and all(len(l) <= 220 for l in line), "سطر في سجل التعديلات ≤ 220"))
 
 node = shutil.which("node")
