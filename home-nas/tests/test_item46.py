@@ -23,18 +23,18 @@ def send(c, to, subject="عيد سعيد", name="رسالة من بابا إلى
     return c.post("/api/tv/letters/send" + ("?save=1" if save else ""), data={"meta": json.dumps({"to": to, "subject": subject, "body": "أحبك", "name": name}),
                   "pdf": (io.BytesIO(PDF), "letter.pdf")}, content_type="multipart/form-data")
 r = send(baba, 2)
-res.append(ok(r.status_code == 200 and r.get_json()["folder"] == "تلفاز/تطبيقات/الرسائل/الصادر", f"إرسال رسالة من بابا إلى سارة ← {r.get_json()}"))
+res.append(ok(r.status_code == 200 and r.get_json()["folder"] == "التلفاز/تطبيقات/الرسائل/الصادر", f"إرسال رسالة من بابا إلى سارة ← {r.get_json()}"))
 inbox = sara.get("/api/tv/letters?box=in").get_json()
 m = inbox["letters"][0] if inbox["letters"] else {}
 res.append(ok(inbox["unread"] == 1 and m.get("from", {}).get("id") == 1 and m.get("to", {}).get("id") == 2 and m.get("subject") == "عيد سعيد" and not m.get("read"),
               "وصلت إلى «الوارد» عند سارة: جديدة، من بابا، بموضوعها"))
 out = baba.get("/api/tv/letters?box=out").get_json()
 res.append(ok(len(out["letters"]) == 1 and out["letters"][0]["read"] and out["unread"] == 0, "وعند بابا في «الصادر»"))
-f_in = P.homes / "sara" / "تلفاز/تطبيقات/الرسائل/الوارد" / "رسالة من بابا إلى سارة - عيد سعيد 2026-11-19.pdf"
-f_out = P.homes / "baba" / "تلفاز/تطبيقات/الرسائل/الصادر" / f_in.name
+f_in = P.homes / "sara" / "التلفاز/تطبيقات/الرسائل/الوارد" / "رسالة من بابا إلى سارة - عيد سعيد 2026-11-19.pdf"
+f_out = P.homes / "baba" / "التلفاز/تطبيقات/الرسائل/الصادر" / f_in.name
 res.append(ok(f_in.read_bytes() == PDF and f_out.read_bytes() == PDF, "ملف PDF في مجلد كل فرد (يظهر في «الملفات» وقرص الشبكة)"))
 r = send(baba, 2, name="../../etc/x:y*?")
-res.append(ok(r.status_code == 200 and not (T / "etc").exists() and any(p.name.startswith("..") is False for p in (P.homes / "sara" / "تلفاز/تطبيقات/الرسائل/الوارد").iterdir()),
+res.append(ok(r.status_code == 200 and not (T / "etc").exists() and any(p.name.startswith("..") is False for p in (P.homes / "sara" / "التلفاز/تطبيقات/الرسائل/الوارد").iterdir()),
               "اسم ملف خطير يُنظَّف ويبقى داخل الصندوق"))
 res.append(ok(send(baba, 3).status_code == 400, "لا رسائل لحساب ليس على التلفاز"))
 bad = baba.post("/api/tv/letters/send", data={"meta": json.dumps({"to": 2}), "pdf": (io.BytesIO(b"<html>"), "x.pdf")}, content_type="multipart/form-data")
