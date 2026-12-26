@@ -127,6 +127,10 @@ def create_app(cfg: dict, start_indexer: bool = True) -> Flask:
     for mod in (system, files, photos, links, backup, health, network, appstore, faces, remote, tv, profile, sysadmin, iphone, stars, welcome,
                 cameras, media_cards, activation, kids, transfer, storage, cpuinfo, recycle, letters, saves, pads, addons, readiness, remote_support):
         app.register_blueprint(mod.bp)
+    try:
+        letters.migrate_all(data_paths)   # البند 146: «تلفاز» ← «التلفاز» مرة واحدة
+    except Exception:  # noqa: BLE001 - لا يمنع الإقلاع (يتكرر كسولاً عند فتح الصندوق)
+        pass
     if start_indexer:
         remote_support.resume(app)   # البند 81: جلسة مساعدة بقيت من قبل إعادة التشغيل
 
