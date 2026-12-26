@@ -64,7 +64,8 @@ res.append(ok((tmp / "hsef-wifi").read_text() == old and not (tmp / "hsef-wifi.b
 calls.clear()
 g["net_set"]("dhcp", "", "24", "", "1.1.1.1", "wlan0")
 app = next((c for c in calls if any(a.startswith("--unit=hsef-net-apply") for a in c)), [])
-res.append(ok(app and "--property=KillMode=process" in app and "ifdown --force -i" in app[-1], "تغيير DNS للوايفاي: الأسلوب نفسه (لا ينقطع)"))
+# البند 145: DNS وحده (الطريقة لم تتغير) لا يمس المنفذ أصلاً: لا ifdown ولا مؤقت رجوع، فلا ينقطع الاتصال
+res.append(ok(not app and not any(a.startswith("--unit=hsef-net-revert") for c in calls for a in c), "تغيير DNS للوايفاي وحده: لا يمس المنفذ ولا مؤقت (البند 145)"))
 
 # ---------------------------------------------------------------- 5) الكابل: النسخة من ملف interfaces، وبلا مساس بالوايفاي
 calls.clear()

@@ -9,9 +9,12 @@ import os
 import re
 import subprocess
 
-from flask import Blueprint, abort, jsonify
+import ipaddress
+import time
 
-from .core import admin_required, body, log_action
+from flask import Blueprint, abort, g, jsonify, request
+
+from .core import admin_required, body, current_user, log_action
 
 bp = Blueprint("sysadmin", __name__)
 HELPER = "/usr/local/sbin/hsef-extras"
@@ -164,11 +167,77 @@ def api_net_set():
         dns = ",".join(x.strip() for x in str(d.get("dns") or "").split(",") if IP.match(x.strip()))
         if not (IP.match(ip) and IP.match(gw) and prefix.isdigit()):
             abort(400, "تحقق من العنوان والبوابة")
-        if d.get("dns_mode") == "router":   # البند 91: الراوتر نفسه هو DNS
-            dns = gw
+        if d.get("dns_mode") == "router":   # البند 145: خوادم الراوتر الفعلية (يحفظها المساعد) لا عنوان البوابة
+            dns = "@router"
         helper("net-set", "static", ip, prefix, gw, dns or gw, *extra)
     log_action("تغيير إعدادات الشبكة", " ".join(x for x in (d.get("mode", "static"), port) if x))
     return jsonify(ok=True)
+
+
+NET_PENDING_FILE = os.environ.get("HOMENAS_NET_PENDING", "/run/hsef-net-pending.json")
+
+
+def net_pending_info() -> dict | None:
+    """البند 145: تغيير الشبكة المعلَّق (من الملف الذي يكتبه المساعد) مع الثواني المتبقية قبل الرجوع التلقائي."""
+    try:
+        with open(NET_PENDING_FILE, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(d, dict):
+        return None
+    ts, wait = d.get("ts"), d.get("wait") or 180
+    left = max(0, int(ts + wait - time.time())) if isinstance(ts, (int, float)) else None
+    if left is not None and ts + wait < time.time() - 60:
+        return None   # ملف قديم بقي بعد رجوع لم يمسحه
+    return {"iface": d.get("iface"), "mode": d.get("mode"), "ip": d.get("ip"), "left": left}
+
+
+def net_auto_confirm_ok(pend, host, remote, user, proxied=False) -> bool:
+    """البند 145: وصول المدير (بجلسة صالحة) إلى لوحة التحكم من العنوان الجديد المعلَّق يثبت أن الاتصال يعمل.
+    صارم: عنوان ثابت معلَّق فقط، والطلب موجَّه إلى هذا العنوان نفسه، من جهاز في الشبكة (لا loopback ولا وسيط)."""
+    try:
+        if not pend or pend.get("mode") != "static" or not pend.get("ip") or proxied:
+            return False
+        if not user or not user["is_admin"]:
+            return False
+        h = str(host or "").strip()
+        h = h.rsplit(":", 1)[0] if h.count(":") == 1 else h
+        if h != pend["ip"]:
+            return False
+        r = ipaddress.ip_address(str(remote or ""))
+        return not (r.is_loopback or r.is_unspecified)
+    except ValueError:
+        return False
+
+
+@bp.before_app_request
+def net_auto_confirm():
+    if not available() or not os.path.exists(NET_PENDING_FILE):
+        return None
+    pend = net_pending_info()
+    if not pend or pend.get("mode") != "static":
+        return None
+    try:
+        user = current_user()
+    except Exception:   # noqa: BLE001  لا نُفشل أي طلب بسبب هذا
+        return None
+    if g.get("support"):   # جلسة الدعم عن بُعد لا تؤكد
+        return None
+    proxied = bool(request.headers.get("X-Forwarded-For") or request.headers.get("X-Real-IP") or request.headers.get("Forwarded"))
+    if net_auto_confirm_ok(pend, request.host, request.remote_addr, user, proxied):
+        try:
+            helper("net-confirm")
+            log_action("تأكيد عنوان الشبكة الجديد تلقائياً")
+        except Exception:   # noqa: BLE001
+            pass
+    return None
+
+
+@bp.get("/api/admin/net/pending")
+@admin_required
+def api_net_pending():
+    return jsonify(pending=net_pending_info() if available() else None)
 
 
 @bp.post("/api/admin/net/confirm")
