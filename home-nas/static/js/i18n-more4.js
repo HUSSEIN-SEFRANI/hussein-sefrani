@@ -1,6 +1,18 @@
 // HOME ANAB (البند 133): عبارات نوع التطبيق ورمزه. [English, Français]
 Object.assign(window.I18N_DICT = window.I18N_DICT || {}, {
 "جديد": ["New", "Nouveau"],
+"تصنيف التطبيق": ["App category", "Catégorie de l'application"],
+"ألعاب السباق": ["Racing games", "Jeux de course"],
+"ألعاب الحركة": ["Action games", "Jeux d'action"],
+"ألغاز وذاكرة": ["Puzzles & memory", "Énigmes et mémoire"],
+"إبداع وبناء": ["Create & build", "Créer et construire"],
+"قصص ومغامرات": ["Stories & adventures", "Histoires et aventures"],
+"تعليم اللغة العربية": ["Learning Arabic", "Apprendre l'arabe"],
+"تعليم اللغات": ["Learning languages", "Apprendre les langues"],
+"تعليم الرياضيات": ["Learning math", "Apprendre les maths"],
+"العلوم والعالم": ["Science & the world", "Sciences et monde"],
+"تعليم إسلامي": ["Islamic learning", "Apprentissage islamique"],
+"مهارات وتفكير": ["Skills & thinking", "Compétences et réflexion"],
 "نوع التطبيق": ["App type", "Type d'application"],
 "🎮 لعبة (بلا نجوم)": ["🎮 Game (no stars)", "🎮 Jeu (sans étoiles)"],
 "📚 تعليم (نجمة لكل قسم)": ["📚 Education (a star per section)", "📚 Éducation (une étoile par section)"],
