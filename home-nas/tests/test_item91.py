@@ -164,7 +164,7 @@ r1 = c.post("/api/admin/net", json={"iface": "wlan0", "mode": "dhcp", "dns_mode"
 r2 = c.post("/api/admin/net", json={"iface": "wlan0", "mode": "dhcp", "dns_mode": "manual", "dns": "x"})
 r3 = c.post("/api/admin/net", json={"iface": "wlan0", "mode": "static", "ip": "192.168.1.60", "gateway": "192.168.1.1", "dns_mode": "router", "dns": "9.9.9.9"})
 res.append(ok(r1.status_code == 200 and calls[0] == ("net-set", "dhcp", "wlan0", "1.1.1.1") and r2.status_code == 400
-              and calls[-1][5] == "192.168.1.1", f"DNS يدوي مع «تلقائي»، و«من الراوتر» مع الثابت: {calls}"))
+              and calls[-1][5] == "@router", f"DNS يدوي مع «تلقائي»، و«من الراوتر» مع الثابت: {calls}"))
 # فحص الجاهزية: الخادم ونص الخطأ، والحل حسب المنفذ
 from homenas import readiness as R
 raw = {"net": {"iface": "wlp7s0", "wifi": True, "ip": "192.168.0.17", "gateway": "192.168.0.1", "gw_ok": True,
@@ -195,7 +195,7 @@ res.append(ok(bd.get("vendor") == "HP" and bd.get("product") == "HP ProDesk 405 
 js = (APP / "static/js/apps/device.js").read_text(encoding="utf-8")
 sysjs = (APP / "static/js/apps/system.js").read_text(encoding="utf-8")
 res.append(ok("خصائص الشبكة" in js and "portBox" in js and "iface: p.iface" in js and "DHCP Reservation" in js
-              and "تتصل الآن عبر هذا المنفذ" in js and "pending_port" in js and "signalText" in js
+              and "تتصل الآن عبر هذا المنفذ" in js and "netPendingBar" in js and "signalText" in js
               and "dns_mode: dmode()" in js and "DNS المستعمل الآن" in js,
               "بطاقة «خصائص الشبكة»: لكل منفذ، والمنفذ الذي تتصل عبره، ورابط العنوان الجديد، ونصيحة حجز العنوان"))
 res.append(ok("{ id: 'netaddr'" in sysjs and "netaddr(sc) { return deviceSection(sc, section, 'net'); }" in sysjs

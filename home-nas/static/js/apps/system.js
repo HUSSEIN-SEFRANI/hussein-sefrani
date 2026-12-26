@@ -6,7 +6,7 @@ import {
   fmtSize, fmtDateTime, fmtDuration, download,
 } from '../core.js';
 import { tvSection } from './tvadmin.js';
-import { deviceSection } from './device.js';
+import { deviceSection, netPendingBar } from './device.js';
 
 // البند 117: دليل الاستخدام بلغة اللوحة. الملفات الموجودة فقط (أضف اللغة هنا مع ملفها)، وغيرها ← العربية.
 const GUIDE_LANGS = ['ar', 'fr', 'en'];
@@ -428,7 +428,8 @@ function foreignText(f) {
 
 function section(sc, title, desc, actions = '') {
   const el = h(`<div><div class="section-h"><h2>${esc(title)}</h2>${actions}</div>${desc ? `<p class="section-p">${desc}</p>` : ''}<div class="pad" style="padding-top:0"></div></div>`);
-  sc.appendChild(el); return $('.pad', el);
+  sc.appendChild(el); netPendingBar(el).catch(() => {});   // البند 145
+  return $('.pad', el);
 }
 
 // البند 22: القراءة والكتابة على القرص (ميغابايت/ثانية) ومن يستعملها
