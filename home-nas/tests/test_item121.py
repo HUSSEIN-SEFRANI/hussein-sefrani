@@ -33,7 +33,9 @@ def earn(tile, app_name, lesson=None, reason="r"):
     if lesson is not None: d["lesson"] = lesson
     return c.post("/api/tv/stars/earn", json=d, headers=ref(tile, app_name)).get_json()
 def age():
-    db.execute("UPDATE stars_log SET ts=? WHERE kind='learn'", (time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - 120)),)); db.commit()
+    # قبل دقيقتين، لكن لا يعبر منتصف الليل: وإلا سقط «اليوم» بين النجمة الأولى والثانية فقط في أول دقيقتين من اليوم
+    lt = time.localtime(); mid = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
+    db.execute("UPDATE stars_log SET ts=? WHERE kind='learn'", (time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(max(time.time() - 120, mid))),)); db.commit()
 
 a = earn(lid, "جدول الضرب", "جدول 3"); res.append(ok(a["added"] == 1 and a["learn"], "قسم جديد ← نجمة"))
 age(); b = earn(lid, "جدول الضرب", "جدول 3")
