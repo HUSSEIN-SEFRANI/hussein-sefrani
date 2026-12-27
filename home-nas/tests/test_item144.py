@@ -105,4 +105,10 @@ m4 = "".join((APP / f"static/js/i18n-{n}.js").read_text(encoding="utf-8") for n 
 res.append(ok(all(f'"{t}"' in m4 for _, t, _ in CATS) and '"تصنيف التطبيق"' in m4, "ترجمة لوحة التحكم (en/fr)"))
 tva = (APP / "static/js/apps/tvadmin.js").read_text(encoding="utf-8")
 res.append(ok("data-cat" in tva and "{ cat: sel.value }" in tva, "لوحة التحكم: قائمة التصنيف بجانب النوع والرمز"))
+# ملحق: صفوف التطبيقات في لوحة التحكم تلتف والاسم سطر كامل (وإلا ضاق الاسم إلى صفر بعد إضافة قائمة التصنيف وزر الرمز)
+_dcss = (APP / "static/css/desktop.css").read_text(encoding="utf-8")
+_li = [l for l in _dcss.splitlines() if l.startswith(".tv-appcol li {")]
+_nm = [l for l in _dcss.splitlines() if l.startswith(".tv-appcol li > span:first-child")]
+res.append(ok(_li and "flex-wrap: wrap" in _li[0] and _nm and "flex: 1 1 100%" in _nm[0], "صف التطبيق في لوحة التحكم: يلتف والاسم على سطر كامل (لا يضيق إلى صفر)"))
+
 print(f"{sum(res)}/{len(res)} نجح")
