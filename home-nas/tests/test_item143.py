@@ -111,5 +111,19 @@ res.append(ok("urllib" not in src and "mawaqit-fetch" in src, "الرابط يم
 ex = Path(H).read_text(encoding="utf-8")
 res.append(ok("--remote-debugging-pipe" in ex and "killpg" in ex and "rmtree(prof" in ex and "mawaqit-fetch" in ex.split('"""')[1], "المساعد: أنبوب DevTools، قتل المجموعة، حذف الملف المؤقت، وموثّق"))
 
+# 7) حارس عام: كل ملفات واجهة المتصفح (ES modules) سليمة النحو؛ خطأ واحد يعطّل الصفحة كلها (تكرار `const` في tvadmin.js أسقط لوحة التحكم)
+import shutil as _sh, subprocess as _sp, tempfile as _tf
+_node = _sh.which("node")
+if _node:
+    _bad = []
+    with _tf.TemporaryDirectory() as _d:
+        for _f in sorted(list((APP / "static/js").rglob("*.js")) + list((APP / "static/tvapps").rglob("*.js"))):
+            _m = Path(_d) / "x.mjs"; _m.write_bytes(_f.read_bytes())
+            _r = _sp.run([_node, "--check", str(_m)], capture_output=True, text=True)
+            if _r.returncode: _bad.append((_f.name, _r.stderr.strip().splitlines()[-1][:90] if _r.stderr.strip() else "?"))
+    res.append(ok(not _bad, f"كل ملفات static/js سليمة النحو (ES module) ← {_bad}"))
+else:
+    print("(لا node هنا: تخطي فحص النحو)")
+
 print(f"{sum(res)}/{len(res)} نجح")
 sys.exit(0 if all(res) else 1)

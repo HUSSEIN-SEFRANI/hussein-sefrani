@@ -661,8 +661,8 @@ function settingsCard(d, reload) {
   const syncSrc = () => { $('.tv-mq', c).style.display = f('source').value === 'mawaqit' ? '' : 'none'; };
   f('source').onchange = syncSrc; syncSrc();
   const tbl = new Set(d.cities.filter((x) => x.table).map((x) => x.id));   // البند 143
-  const syncCity = () => { $('.tv-city-note', c).style.display = tbl.has(f('city').value) && f('source').value === 'calc' ? '' : 'none'; };
-  f('city').addEventListener('change', syncCity); f('source').addEventListener('change', syncCity); syncCity();
+  const syncCityNote = () => { $('.tv-city-note', c).style.display = tbl.has(f('city').value) && f('source').value === 'calc' ? '' : 'none'; };
+  f('city').addEventListener('change', syncCityNote); f('source').addEventListener('change', syncCityNote); syncCityNote();
   const syncAd = () => { $('.tv-ad', c).style.display = f('ad_on').checked ? '' : 'none'; };
   f('ad_on').onchange = syncAd; syncAd();
   $('[data-x=mq_fetch]', c).onclick = async () => {
