@@ -23,7 +23,7 @@ from .core import body, current_user, get_db, get_setting, log_action, login_req
 bp = Blueprint("stars", __name__)
 
 START = 10
-MAX_MOVE = 100
+MAX_MOVE = 1000          # أكبر عدد نجوم في حركة واحدة (إضافة/خصم/إهداء)؛ الاختيارات الجاهزة 1–20 والمدير يكتب رقماً آخر (البند 147)
 GAME_MAX_ONE = 10        # أكبر عدد يقبله الطلب (يبقى للتوافق مع الألعاب القديمة؛ التعليم يُعطى نجمة واحدة)
 GAME_DAILY_DEFAULT = 20  # الحد اليومي لنجوم التعليم لكل شخص (كل التطبيقات معاً)
 LEARN_STARS = 1          # إنهاء الدرس في تطبيق تعليمي = نجمة واحدة
@@ -119,7 +119,7 @@ def board(me, can_manage: bool) -> dict:
            for r in db.execute("SELECT * FROM stars_log ORDER BY id DESC LIMIT 40")]
     mine = next((p for p in people if me and p["id"] == me["id"]), None)
     return {"people": people, "log": log, "me": me["id"] if me else None, "my_balance": mine["balance"] if mine else None,
-            "can_manage": can_manage, "start": START, "game_daily": game_daily_limit()}
+            "can_manage": can_manage, "start": START, "game_daily": game_daily_limit(), "max_move": MAX_MOVE}
 
 
 def _parse(d, me_id: int | None):

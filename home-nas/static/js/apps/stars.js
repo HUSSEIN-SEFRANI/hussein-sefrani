@@ -49,6 +49,7 @@ registerApp({
     const act = async (kind) => {
       const people = d.people.filter((p) => kind !== 'transfer' || p.id !== d.me);
       const title = { transfer: 'أهدِ من رصيدك', give: 'أعطِ نجوماً', take: 'اخصم نجوماً' }[kind];
+      const maxMove = d.max_move || 1000;
       const amounts = [1, 2, 3, 5, 10, 20].filter((n) => kind !== 'transfer' || n <= d.my_balance);
       if (!amounts.length) {
         toast(d.can_manage ? 'رصيدك صفر. لتعطي نجوماً دون أن ينقص رصيدك اختر «⭐ أعطِ نجوماً»' : 'رصيدك صفر، لا تستطيع الإهداء الآن', 'err');
@@ -57,13 +58,21 @@ registerApp({
       const v = await form(title, [
         { name: 'to', label: 'لمن؟', type: 'select', options: people.map((p) => ({ value: p.id, label: `${p.name} (⭐ ${p.balance})` })) },
         { name: 'amount', label: kind === 'transfer' ? `كم نجمة؟ (رصيدك ${d.my_balance})` : 'كم نجمة؟', type: 'select', value: 1, options: amounts.map((n) => ({ value: n, label: String(n) })) },
+        { name: 'custom', label: 'أو اكتب رقماً آخر', type: 'number', placeholder: 'مثلاً 7', hint: 'اختياري، ويغلب الاختيار أعلاه' },
         { name: 'preset', label: 'السبب', type: 'select', value: REASONS[kind][0], options: [...REASONS[kind].map((r) => ({ value: r, label: r })), { value: '', label: 'سبب آخر (اكتبه أدناه)' }] },
         { name: 'reason', label: 'سبب آخر', placeholder: 'اختياري إذا اخترت سبباً من القائمة' },
       ], { ok: title });
       if (!v) return;
       const reason = (v.reason || '').trim() || v.preset;
       if (!reason) { toast('اكتب السبب', 'err'); return; }
-      const r = await guard(() => api.post(kind === 'transfer' ? '/api/stars/transfer' : '/api/stars/adjust', { to: +v.to, amount: +v.amount, reason, kind }));
+      // الرقم الاختياري يغلب القائمة؛ ويُرفض ما ليس عدداً صحيحاً بين 1 والحد
+      const typed = String(v.custom ?? '').trim();
+      let amount = +v.amount;
+      if (typed) {
+        amount = Number(typed);
+        if (!Number.isInteger(amount) || amount < 1 || amount > maxMove) { toast(`اكتب عدداً صحيحاً من 1 إلى ${maxMove}`, 'err'); return; }
+      }
+      const r = await guard(() => api.post(kind === 'transfer' ? '/api/stars/transfer' : '/api/stars/adjust', { to: +v.to, amount, reason, kind }));
       if (r) { d = r; draw(); toast(kind === 'take' ? 'تم الخصم' : 'تم ⭐', 'ok'); }
     };
     (async () => { d = await guard(() => api.get('/api/stars')); if (d) draw(); })();

@@ -403,13 +403,16 @@ function starFlow(kind, r, redraw) {
   const people = r.people.filter((p) => kind !== "transfer" || p.id !== r.me);
   const backToStars = () => { while (stack.length > 1 && !top().isStars) pop(); };
   choiceScreen(`${verb}: لمن؟`, people.map((p) => ({ value: p, html: `<div class="ring">${face(p)}</div><b>${esc(p.name)}</b><small>⭐ ${p.balance}</small>` })), (to) => {
-    const max = kind === "transfer" ? meP.balance : kind === "take" ? to.balance : 100;
+    const max = kind === "transfer" ? meP.balance : kind === "take" ? to.balance : (r.max_move || 1000);
     const amounts = [1, 2, 3, 5, 10, 20].filter((n) => n <= max);
     if (!amounts.length) {
       toast(kind !== "transfer" ? "الرصيد صفر" : r.can_manage ? "رصيدك صفر. لتعطي نجوماً دون أن ينقص رصيدك اختر «⭐ أعطِ نجوماً»" : "رصيدك صفر، لا تستطيع الإهداء الآن", 6000);
       return;
     }
-    choiceScreen(`${verb} لـ ${nm(esc(to.name))}: كم نجمة؟`, amounts.map((n) => ({ value: n, html: `<span class="big">${n}</span><span class="emo">${"⭐".repeat(Math.min(n, 5))}</span>` })), (amount) => {
+    const maxMsg = kind === "transfer" ? "رصيدك أقل من هذا العدد" : kind === "take" ? "رصيده أقل من هذا العدد" : `الحد الأقصى ${max}`;
+    const tiles = amounts.map((n) => ({ value: n, html: `<span class="big">${n}</span><span class="emo">${"⭐".repeat(Math.min(n, 5))}</span>` }));
+    tiles.push({ value: "custom", html: `<span class="emo" style="font-size:52px;line-height:1.25">✏️</span><b>رقم آخر</b>` });   // البند 147
+    const pickAmount = (amount) => {
       const reasons = STAR_REASONS[kind].map((t) => ({ value: t, html: `<b>${esc(t)}</b>` }));
       reasons.push({ value: null, html: `<b>✏️ سبب آخر…</b>` });
       choiceScreen("ما السبب؟", reasons, (reason) => {
@@ -426,7 +429,11 @@ function starFlow(kind, r, redraw) {
         if (reason) withPin(reason);
         else oskScreen({ title: "اكتب السبب", okLabel: "تم" }, (txt) => { if (txt && txt.trim()) withPin(txt.trim()); });
       }, 3);
-    }, 6);
+    };
+    choiceScreen(`${verb} لـ ${nm(esc(to.name))}: كم نجمة؟`, tiles, (v) => {
+      if (v !== "custom") return pickAmount(v);
+      numScreen({ title: "اكتب العدد", sub: `${verb} لـ ${to.name}`, max, maxMsg }, pickAmount);
+    }, 7);
   }, Math.min(6, Math.max(3, people.length)));
 }
 
@@ -736,6 +743,45 @@ function pinScreen(opt, submit) {
     key(e) {
       if (/^[0-9]$/.test(e.key)) { press(e.key); setFocus(el.querySelector('[data-k="ok"]')); return true; }
       if (e.key === "Backspace" && pin) { press("del"); return true; }
+      return false;
+    },
+  });
+}
+
+// البند 147: لوحة أرقام لإدخال عدد نجوم من اختيار المدير (بجانب الاختيارات الجاهزة)
+function numScreen(opt, submit) {
+  let val = "";
+  const keys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button class="key f" data-k="${n}">${n}</button>`).join("");
+  const el = h(`<div class="bg-night">${nightBg()}
+    <div class="pin-wrap"><div class="pin-who"><div class="ava emo" style="display:flex;align-items:center;justify-content:center;font-size:96px;background:#facc15">⭐</div>
+      <h2>${esc(opt.title)}</h2><p>${esc(opt.sub || "")}</p>
+      <div class="numval"></div><div class="pin-err"></div></div>
+      <div class="keypad">${keys}<button class="key f" data-k="del" aria-label="مسح">${A.BACKSP}</button><button class="key f" data-k="0">0</button>
+      <button class="key ok f" data-k="ok" aria-label="تم">${A.CHECK}</button></div></div>
+    ${hints([["0-9", "الأرقام"], ["موافق", "اختيار"], ["رجوع", "إلغاء"]])}</div>`);
+  const shown = el.querySelector(".numval"), err = el.querySelector(".pin-err");
+  const draw = () => { shown.textContent = val || "؟"; shown.classList.toggle("empty", !val); };
+  const go = () => {
+    const n = +val;
+    if (!val || n < 1) { err.textContent = "اكتب عدداً أكبر من صفر"; return; }
+    if (n > opt.max) { err.textContent = opt.maxMsg; return; }
+    submit(n);
+  };
+  const press = (k) => {
+    err.textContent = "";
+    if (k === "del") val = val.slice(0, -1);
+    else if (k === "ok") return go();
+    else if (val.length < String(opt.max).length) val = (val + k).replace(/^0+/, "");
+    draw();
+  };
+  el.querySelectorAll(".key").forEach((b) => b.addEventListener("click", () => press(b.dataset.k)));
+  draw();
+  push({
+    el,
+    initial: () => el.querySelector('[data-k="5"]'),
+    key(e) {
+      if (/^[0-9]$/.test(e.key)) { press(e.key); setFocus(el.querySelector('[data-k="ok"]')); return true; }
+      if (e.key === "Backspace" && val) { press("del"); return true; }
       return false;
     },
   });
