@@ -120,5 +120,11 @@ Object.assign(window.I18N_DICT = window.I18N_DICT || {}, {
 "تمديد": ["Stretch", "Étirer"],
 "خيارات": ["Options", "Options"],
 "ملاءمة": ["Fit", "Ajuster"],
-"افصل اليد وأعد ربطها، ثم «إعداد يد جديدة»": ["Unplug the controller and pair it again, then «Set up a new controller»", "Débranchez la manette et appairez-la à nouveau, puis « Configurer une nouvelle manette »"]
+"افصل اليد وأعد ربطها، ثم «إعداد يد جديدة»": ["Unplug the controller and pair it again, then «Set up a new controller»", "Débranchez la manette et appairez-la à nouveau, puis « Configurer une nouvelle manette »"],
+"رقم آخر": ["Other number", "Autre nombre"],
+"اكتب العدد": ["Enter the number", "Saisis le nombre"],
+"اكتب عدداً أكبر من صفر": ["Enter a number above zero", "Saisis un nombre supérieur à zéro"],
+"رصيدك أقل من هذا العدد": ["Your balance is lower than this number", "Ton solde est inférieur à ce nombre"],
+"رصيده أقل من هذا العدد": ["Their balance is lower than this number", "Son solde est inférieur à ce nombre"],
+"الحد الأقصى": ["Maximum", "Maximum"]
 });

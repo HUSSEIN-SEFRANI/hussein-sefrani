@@ -24,4 +24,8 @@ Object.assign(window.I18N_DICT = window.I18N_DICT || {}, {
 "تغيير نوع": ["Changed type", "Type modifié"],
 "رمز تطبيق": ["App icon", "Icône d'application"],
 "حُفظ ✓": ["Saved ✓", "Enregistré ✓"],
+"أو اكتب رقماً آخر": ["Or type another number", "Ou saisissez un autre nombre"],
+"مثلاً 7": ["e.g. 7", "p. ex. 7"],
+"اختياري، ويغلب الاختيار أعلاه": ["Optional; overrides the choice above", "Facultatif ; remplace le choix ci-dessus"],
+"اكتب عدداً صحيحاً من": ["Enter a whole number from", "Saisissez un nombre entier de"]
 });
