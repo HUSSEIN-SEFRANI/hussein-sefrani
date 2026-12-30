@@ -158,6 +158,8 @@ res.append(ok("مثبَّت" in dev and "pinned" in dev, "العرض يميّز 
 src = (APP / "homenas/sysadmin.py").read_text(encoding="utf-8")
 res.append(ok('dns = "@router"' in src and "net_pending_info" in src, "الخلفية ترسل «@router» لا البوابة"))
 ch = (APP / "CHANGELOG.md").read_text(encoding="utf-8")
+# السطر في «قيد التحضير» قبل الإصدار، ثم ينتقل إلى قسم الإصدار نفسه (v2.1.15): نقبل أيّاً منهما
 sec = ch[ch.index("## قيد التحضير"):].split("\n## ", 1)[0] if "## قيد التحضير" in ch else ""
+sec += ch[ch.index("## v2.1.15"):].split("\n## ", 1)[0] if "## v2.1.15" in ch else ""
 res.append(ok("DNS" in sec and "تأكيد" in sec, "سطر في سجل التعديلات"))
 n = sum(res); print(f"{n}/{len(res)} نجح"); sys.exit(0 if n == len(res) else 1)
