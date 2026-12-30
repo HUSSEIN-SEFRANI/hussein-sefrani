@@ -124,7 +124,7 @@ else:
     res.append(ok(not d["badStart"], f"كلمة المثال تبدأ بحرفها: {d['badStart']}"))
     res.append(ok(not d["exBad"], f"لكل حرف 3 كلمات بصور (أول/وسط/آخر) والحرف موجود في موضعه فيلوَّن: {d['exBad']}"))
     res.append(ok(not d["noFields"] and not d["groupsBad"], "كل حرف له اسم وصوت ومعنى بالإنجليزية والفرنسية وغيرها"))
-    res.append(ok(d["sections"] == aj["sections"] == 6, "عدد أقسام المستوى 1 = app.json"))
+    res.append(ok(d["sections"] == aj["sections"] == 7, "عدد أقسام المستوى 1 = app.json (7)"))
     res.append(ok(not d["bad"] and d["total"] > 5000, f"{d['total']} سؤالاً مولَّداً: إجابة واحدة صحيحة وخيارات فريدة {d['bad']}"))
     res.append(ok(d["pl"] == 20 and d["plLv"] == "11222334455566778899" and not d["plBad"], f"اختبار المستوى: 20 سؤالاً موزعة {d['plLv']} {d['plBad']}"))
     res.append(ok(o["done"] == ["مستوى1:names"], f"اجتياز اختبار القسم يحفظ النجمة: {o['done']}"))

@@ -3,6 +3,11 @@
 K.strings({
   en: {
     "؟": "?",
+    "أصوات متقاربة": "Similar sounds",
+    "أيّ حرف صوته ثقيل وعميق (الفم ممتلئ)؟": "Which letter has the heavy, deep sound (mouth full)?",
+    "أيّ حرف يخرج من أقصى الحلق؟": "Which letter is made at the very back of the throat?",
+    "أيّ حرف صوته أخشن، يحتكّ في وسط الحلق؟": "Which letter is rougher, rubbing in the middle of the throat?",
+    "كلمة اليوم": "Word of the day",
     "أين يقع الحرف {c} في هذه الكلمة؟": "Where is the letter {c} in this word?",
     "أحسنت! 👏": "Well done! 👏", "رائع! 🌟": "Great! 🌟", "ممتاز! 🎉": "Excellent! 🎉", "صحيح! ✅": "Correct! ✅",
     "أهلاً بك! هل تريد معرفة مستواك أولاً؟": "Welcome! Would you like to find your level first?",
@@ -50,6 +55,11 @@ K.strings({
   },
   fr: {
     "؟": " ?",
+    "أصوات متقاربة": "Sons proches",
+    "أيّ حرف صوته ثقيل وعميق (الفم ممتلئ)؟": "Quelle lettre a le son lourd et profond (bouche pleine) ?",
+    "أيّ حرف يخرج من أقصى الحلق؟": "Quelle lettre sort tout au fond de la gorge ?",
+    "أيّ حرف صوته أخشن، يحتكّ في وسط الحلق؟": "Quelle lettre a le son plus rugueux, frotté au milieu de la gorge ?",
+    "كلمة اليوم": "Mot du jour",
     "أين يقع الحرف {c} في هذه الكلمة؟": "Où se trouve la lettre {c} dans ce mot ?",
     "أحسنت! 👏": "Bravo ! 👏", "رائع! 🌟": "Super ! 🌟", "ممتاز! 🎉": "Excellent ! 🎉", "صحيح! ✅": "Correct ! ✅",
     "أهلاً بك! هل تريد معرفة مستواك أولاً؟": "Bienvenue ! Voulez-vous d'abord connaître votre niveau ?",

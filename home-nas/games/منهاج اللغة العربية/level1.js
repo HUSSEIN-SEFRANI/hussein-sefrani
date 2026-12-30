@@ -78,6 +78,19 @@
   const groupCards = () => AR9.groups.filter((g) => g.length > 1).map((g) => AR9.card(
     `<h2>${T("حروف متشابهة الشكل: تختلف بالنقاط")}</h2><div class="forms">${g.map((c) => { const x = AR9.byChar[c]; return `<div><span class="ar">${c}</span><small>${T(dotText(x.d))}</small></div>`; }).join("")}</div>`));
 
+
+  // ---- أصوات متقاربة (تمييز السمع بين أزواج يخلطها غير الناطقين). لا تقييم نطق: اختيار الحرف الصحيح من كلمتين متقاربتين
+  const PAIRS = [["س", "ص", "heavy"], ["ت", "ط", "heavy"], ["د", "ض", "heavy"], ["ذ", "ظ", "heavy"], ["ك", "ق", "back"], ["ه", "ح", "rough"]];
+  const pairHint = { heavy: "أيّ حرف صوته ثقيل وعميق (الفم ممتلئ)؟", back: "أيّ حرف يخرج من أقصى الحلق؟", rough: "أيّ حرف صوته أخشن، يحتكّ في وسط الحلق؟" };
+    const pairCard = (p) => { const a = AR9.byChar[p[0]], b = AR9.byChar[p[1]];
+    const col = (x) => `<div class="ex"><span class="bigc2 ar hl">${x.c}</span><div>${AR9.A(x.n)} ${AR9.LT(x.nt)}</div><div class="snd2">${K.esc(AR9.pickL(x.s))}</div>
+      <span class="emo exe">${x.ex[0].e}</span><div class="exw">${AR9.mark(x.ex[0].a, x.c, "start")}</div>${AR9.LT(x.ex[0].t)}</div>`;
+    return AR9.card(`<div class="pairc"><h2>${T(pairHint[p[2]])}</h2><div class="exrow">${col(a)}${col(b)}</div></div>`, "l" + b.i); };
+  const pairHeavy = () => { const p = PAIRS[(Math.random() * PAIRS.length) | 0], opts = K.shuffle([p[0], p[1]]);
+    return AR9.Q("pq:" + p.join(""), q(T(pairHint[p[2]])) + `<div class="word">${AR9.A(p[0])} / ${AR9.A(p[1])}</div>`, opts.map((c) => AR9.A(c)), opts.indexOf(p[1]), { aid: "l" + AR9.byChar[p[1]].i }); };
+  const pairWord = () => { const p = PAIRS[(Math.random() * PAIRS.length) | 0], c = p[(Math.random() * 2) | 0], x = AR9.byChar[c], opts = K.shuffle([p[0], p[1]]);
+    return AR9.Q("pw:" + c, `<span class="emo">${x.ex[0].e}</span><div class="word">${AR9.A(x.ex[0].a)} ${AR9.LT(x.ex[0].t)}</div>` + q(T("بأيّ حرف تبدأ هذه الكلمة؟")), opts.map((y) => AR9.A(y)), opts.indexOf(c)); };
+
   const pickMk = (fns) => (n) => AR9.mix(fns, n);
   AR9.sec[1] = [
     { id: "names", ic: "🔤", ti: "أسماء الحروف", learn: () => Ls.map(letterCard), quiz: pickMk([nameOf, letterOf, nameOf, letterOf, soundOf]) },
@@ -85,6 +98,7 @@
     { id: "forms", ic: "✍️", ti: "شكل الحرف في الكلمة", learn: () => Ls.map(formsCard), quiz: pickMk([formToIso, whichForm]) },
     { id: "nojoin", ic: "✂️", ti: "حروف لا تتصل", learn: nonJoinCards, quiz: pickMk([nonJoin, joins]) },
     { id: "dots", ic: "🔎", ti: "الحروف المتشابهة والنقاط", learn: groupCards, quiz: pickMk([dotsQ, dotsOf, dotsQ]) },
-    { id: "test", ic: "🏁", ti: "اختبار المستوى 1", test: () => AR9.mix([nameOf, letterOf, soundOf, wordInitial, posQ, formToIso, whichForm, nonJoin, joins, dotsQ, dotsOf, letterWord], 10) },
+    { id: "pairs", ic: "👂", ti: "أصوات متقاربة", learn: () => PAIRS.map(pairCard), quiz: pickMk([pairHeavy, pairWord, pairWord]) },
+    { id: "test", ic: "🏁", ti: "اختبار المستوى 1", test: () => AR9.mix([nameOf, letterOf, soundOf, wordInitial, posQ, formToIso, whichForm, nonJoin, joins, dotsQ, dotsOf, letterWord, pairWord, pairHeavy], 10) },
   ];
 })();

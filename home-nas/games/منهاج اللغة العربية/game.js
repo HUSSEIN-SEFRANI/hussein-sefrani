@@ -94,6 +94,7 @@
       <div class="top"><h2 class="ttl">${T("منهاج اللغة العربية")}</h2>
         <span class="pill">🔥 ${Nm(S.streak || 0)} ${T("يوم")}</span></div>
       ${banner}
+      ${wotd()}
       <div class="lvgrid">${tiles}
         <button class="lv f dia soon" ${K.act("dia", () => {})}><span class="emo big">🗺️</span><b>${T("اللهجات في الدول العربية")}</b><small>${T("قريباً")}</small></button></div>
       <div class="mini">
@@ -104,6 +105,12 @@
       ${K.HELP}`, !S.placed && !S.skipped ? "pl" : "lv" + (S.start || 1));
   }
 
+  // كلمة اليوم: كلمة من القاموس تتغير كل يوم (بحسب التاريخ)
+  function wotd() {
+    const ws = AR9.words; if (!ws.length) return "";
+    const d = Math.floor(Date.now() / 864e5), w = ws[d % ws.length];
+    return `<div class="wotd"><b>📅 ${T("كلمة اليوم")}</b> <span class="emo">${w.e || ""}</span> ${A(w.a)} ${LT(w.t)} ${ML(pickL(w))}</div>`;
+  }
   function openLevel(n) {
     if (!secs(n).length) return;
     const hi = S.start || 1, prev = n > 1 ? levelDone(n - 1) : 1;
