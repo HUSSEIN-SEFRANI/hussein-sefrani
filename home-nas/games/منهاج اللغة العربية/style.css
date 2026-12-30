@@ -1,0 +1,52 @@
+@font-face { font-family: "AmiriQ"; src: url(/static/fonts/amiri-quran.woff2) format("woff2"); }
+@font-face { font-family: "DubaiAr"; src: url(/static/fonts/dubai-Medium.woff2) format("woff2"); font-weight: 400 600; }
+@font-face { font-family: "DubaiAr"; src: url(/static/fonts/dubai-Bold.woff2) format("woff2"); font-weight: 700 900; }
+body { font-family: "DubaiAr", "Baloo", "Noto Sans Arabic", Tahoma, sans-serif; background: #e7f0ff; color: #12306b; }
+#sky { --sky: linear-gradient(180deg, #dbeafe 0%, #eef6ff 60%, #fef3c7 100%); }
+#sky .sun, #sky i { display: none; }
+.ar { font-family: "AmiriQ", "DubaiAr", serif; direction: rtl; unicode-bidi: isolate; display: inline-block; line-height: 1.5; }
+.lt { font-family: "Baloo", sans-serif; direction: ltr; unicode-bidi: isolate; color: #be185d; font-weight: 700; font-size: .55em; display: inline-block; margin: 0 .6vh; }
+.ml { color: #475569; font-size: .5em; font-weight: 600; direction: ltr; unicode-bidi: isolate; display: inline-block; }
+html[dir=rtl] .ml { direction: rtl; }
+.ttl { font-size: 5vh; color: #12306b; flex: 1; text-align: center; }
+.c { text-align: center; } .mut { color: #64748b; font-size: .85em; }
+/* خريطة المستويات */
+.lvgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2vh 1.4vw; width: 92vw; margin-top: 1.5vh; }
+.lv { position: relative; border: 0; border-radius: 3vh; background: #fff; color: #12306b; padding: 1.2vh .8vw; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3vh; height: 24vh; box-shadow: 0 1vh 2vh rgba(30,58,138,.18); }
+.lv .big { font-size: 7vh; } .lv b { font-size: 2.7vh; line-height: 1.2; text-align: center; } .lv small { font-size: 2.1vh; color: #475569; }
+.lv.soon { opacity: .6; } .lv.rec { box-shadow: 0 0 0 .7vh #f59e0b, 0 1vh 2vh rgba(30,58,138,.18); }
+.lv em { position: absolute; top: -1.2vh; background: #f59e0b; color: #fff; font-style: normal; font-size: 2vh; padding: .1vh 1.4vh; border-radius: 2vh; font-weight: 800; }
+.lv.dia { background: #fef3c7; }
+.bar, .pbar { display: block; width: 80%; height: 1.2vh; background: #dbeafe; border-radius: 1vh; overflow: hidden; }
+.bar i, .pbar i { display: block; height: 100%; background: #22c55e; border-radius: 1vh; transition: width .4s; }
+.pbar { width: 60%; margin: 1vh auto; } .pbar.w { flex: 1; width: auto; height: 1.8vh; margin: 0; }
+.banner { background: #fff; border-radius: 3vh; padding: 1.6vh 3vw; margin-top: 1.4vh; text-align: center; font-size: 3vh; box-shadow: 0 1vh 2vh rgba(30,58,138,.15); }
+.banner .nav { justify-content: center; margin-top: 1vh; }
+.mini .btn { font-size: 2.8vh; padding: 1vh 2.4vh; }
+/* قوائم */
+.rows { display: flex; flex-direction: column; gap: 1.6vh; width: 80vw; margin-top: 2vh; }
+.row { display: flex; align-items: center; gap: 2vw; border: 0; border-radius: 3vh; background: #fff; padding: 1.6vh 2.5vw; font-size: 3.6vh; color: #12306b; box-shadow: 0 .8vh 1.6vh rgba(30,58,138,.15); text-align: start; }
+.row b { flex: 1; } .row .emo { font-size: 5vh; } .row.ok { background: #dcfce7; } .st2 { font-size: 3.4vh; }
+.mode.bl { background: linear-gradient(160deg, #3b82f6, #1d4ed8); } .mode.gr { background: linear-gradient(160deg, #22c55e, #15803d); } .mode.or { background: linear-gradient(160deg, #f59e0b, #c2410c); }
+.chips { display: flex; flex-wrap: wrap; gap: 1vh; justify-content: center; width: 90vw; margin-top: 1vh; }
+.chip { border: 0; border-radius: 2vh; background: #fff; min-width: 6vh; height: 6.4vh; font-size: 3.6vh; color: #12306b; padding: 0 1.2vh; } .chip.on { background: #fbbf24; }
+.dlist { width: 82vw; margin-top: 1.5vh; display: flex; flex-direction: column; gap: .8vh; }
+.drow { display: flex; align-items: center; gap: 1.6vw; background: #fff; border-radius: 2vh; padding: .5vh 2vw; font-size: 3.6vh; } .drow .dw { font-size: 5vh; min-width: 14vw; } .drow .dm { color: #475569; font-size: 2.8vh; margin-inline-start: auto; }
+/* البطاقة */
+.card { background: #fff; border-radius: 4vh; padding: 2vh 4vw; width: 84vw; min-height: 52vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1vh; text-align: center; box-shadow: 0 1.5vh 3vh rgba(30,58,138,.2); font-size: 3.6vh; }
+.card .bigc { font-size: 24vh; line-height: 1.15; } .card .nm { font-size: 5vh; font-weight: 800; } .card .snd2 { font-size: 3vh; color: #475569; max-width: 70vw; }
+.card .word { font-size: 8vh; } .card .word .emo { font-size: 10vh; margin-inline-end: 2vw; }
+.card .forms { display: flex; gap: 2.4vw; margin-top: 1vh; } .card .forms div { background: #eff6ff; border-radius: 2vh; padding: 1vh 2vw; min-width: 11vw; } .card .forms .ar { font-size: 11vh; } .card .forms small { display: block; font-size: 2.4vh; color: #475569; }
+.card p { margin: .4vh 0; max-width: 72vw; line-height: 1.55; } .note p { margin: 1vh 0; }
+.btn.snd { padding: 1vh 2.4vh; }
+.opt .ar { font-size: 1em; } .opts.txt .opt { font-size: 5vh; } .opts .opt .emo { font-size: .8em; } .opt small { display: block; font-size: 2.4vh; color: #475569; font-weight: 600; }
+.prompt .q { font-size: 4.4vh; } .prompt .bigq { font-size: 22vh; line-height: 1.2; } .prompt .word { font-size: 8vh; } .prompt .emo { font-size: 11vh; }
+.expl { background: #fff7ed; color: #9a3412; border-radius: 2vh; padding: 1vh 2vw; font-size: 3vh; margin-top: 1vh; max-width: 80vw; text-align: center; }
+.cheer { color: #15803d; -webkit-text-stroke: 0; font-size: 4.4vh; min-height: 6vh; }
+html[dir=ltr] .top { direction: ltr; }
+.prompt { max-height: none; flex-wrap: wrap; padding: 1.4vh 3vw; min-height: 24vh; }
+.prompt .bigq, .bigq.ar { font-size: 15vh; line-height: 1.25; }
+.big2 { font-size: 9vh !important; } .ml2 { font-size: 4.4vh; direction: ltr; unicode-bidi: isolate; }
+html[dir=rtl] .ml2 { direction: rtl; }
+.opts.txt .opt { height: auto; min-height: 13vh; flex-direction: column; }
+.card h2 { margin: 0 0 1vh; }

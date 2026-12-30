@@ -12,6 +12,7 @@ Object.assign(window.I18N_DICT = window.I18N_DICT || {}, {
 "إبداع وبناء": ["Create & build", "Créer et construire", "Yarat ve inşa et", "Creëren en bouwen"],
 "قصص ومغامرات": ["Stories & adventures", "Histoires et aventures", "Hikâyeler ve maceralar", "Verhalen en avonturen"],
 "تعليم اللغة العربية": ["Learning Arabic", "Apprendre l'arabe", "Arapça öğren", "Arabisch leren"],
+"منهاج اللغة العربية": ["Arabic Language Curriculum", "Programme de langue arabe", "Arapça Dil Müfredatı", "Arabisch taalprogramma"],
 "تعليم اللغات": ["Learning languages", "Apprendre les langues", "Dil öğren", "Talen leren"],
 "تعليم الرياضيات": ["Learning math", "Apprendre les maths", "Matematik öğren", "Rekenen leren"],
 "العلوم والعالم": ["Science & the world", "Sciences et monde", "Bilim ve dünya", "Wetenschap en wereld"],

@@ -1,0 +1,137 @@
+"""البند 151: «منهاج اللغة العربية» (العربي لغير العرب): المجموعة الجديدة، بيانات المستوى 1، الترجمة، اختبار تحديد المستوى، وتشغيل كروميوم."""
+import json, re, subprocess, sys, tempfile, time, socket, os
+from pathlib import Path
+APP = Path(sys.argv[1]).resolve(); sys.path.insert(0, str(APP))
+from homenas.appcats import CATS, DEFAULT_CATS, CAT_KEYS
+ok = lambda c, m: print(("✅ " if c else "❌ ") + m) or bool(c)
+res = []
+NAME = "منهاج اللغة العربية"
+G = APP / "games" / NAME
+res.append(ok(G.is_dir() and (G / "index.html").is_file(), "مجلد التطبيق موجود"))
+aj = json.loads((G / "app.json").read_text(encoding="utf-8"))
+res.append(ok(aj["type"] == "education" and aj["name"] == NAME, "app.json: تعليم والاسم صحيح"))
+res.append(ok(DEFAULT_CATS.get(NAME) == "curriculum" and ("curriculum", NAME, "learn") in CATS, "مجموعة «منهاج اللغة العربية» في صفوف التعليم"))
+tv = (APP / "static/js/i18n-tv.js").read_text(encoding="utf-8")
+m = re.search(r'"' + NAME + r'": \[("[^"]+"(?:, )?){4}\]', tv)
+res.append(ok(bool(m), "اسم المجموعة مترجم إلى 4 لغات في التلفاز (الإنجليزية والفرنسية والتركية والهولندية)"))
+res.append(ok(f'"{NAME}": ["' in (APP / "static/js/i18n-more4.js").read_text(encoding="utf-8"), "اسم المجموعة مترجم في لوحة التحكم"))
+res.append(ok((G / "cover.jpg").stat().st_size < 60000, "غلاف التطبيق موجود وصغير"))
+size = sum(f.stat().st_size for f in G.rglob("*") if f.is_file())
+res.append(ok(size < 600_000, f"حجم التطبيق صغير: {size // 1024} كيلوبايت"))
+# --- لا موارد خارجية
+bad = []
+for f in list(G.glob("*.js")) + list(G.glob("*.css")) + list(G.glob("*.html")):
+    if f.name in ("kit.js",): continue
+    for u in re.findall(r"""(?:src|href|url\()\s*=?\s*["']?(https?://[^"') ]+)""", f.read_text(encoding="utf-8")):
+        bad.append((f.name, u))
+res.append(ok(not bad, f"لا موارد خارجية: {bad}"))
+res.append(ok(json.loads((G / "audio/index.json").read_text()) == {}, "خانة الصوت الاختيارية فارغة (لا ملفات صوت مولَّدة)"))
+# --- ملفات JS سليمة النحو
+for f in G.glob("*.js"):
+    r = subprocess.run(["node", "--check", str(f)], capture_output=True, text=True)
+    res.append(ok(r.returncode == 0, f"node --check {f.name} {r.stderr[:120]}"))
+# --- كل مفاتيح الترجمة موجودة بالإنجليزية والفرنسية
+lang = (G / "lang.js").read_text(encoding="utf-8")
+keys = set()
+for f in ("game.js", "level1.js", "placement.js"):
+    s = (G / f).read_text(encoding="utf-8")
+    keys |= set(re.findall(r'\bT\(\s*"((?:[^"\\]|\\.)*)"', s))
+    keys |= set(re.findall(r'(?:ti|gr): "([^"]+)"', s))
+for k in ["بلا نقاط", "نقطة واحدة فوقه", "نقطة واحدة تحته", "نقطتان فوقه", "نقطتان تحته", "ثلاث نقاط فوقه", "في أول الكلمة", "في وسط الكلمة", "في آخر الكلمة", "منفصل", "أول", "وسط", "آخر"]: keys.add(k)
+parts = lang.split("  fr: {")
+miss = [k for k in keys if f'"{k}"' not in parts[0] or f'"{k}"' not in parts[1]]
+res.append(ok(not miss, f"{len(keys)} نصاً مترجماً بلغتين، الناقص: {miss}"))
+res.append(ok(parts[0].count('": "') == parts[1].count('": "'), "عدد ترجمات en = fr"))
+
+# --- كروميوم: بيانات وتدفّق
+sock = socket.socket(); sock.bind(("127.0.0.1", 0)); port = sock.getsockname()[1]; sock.close()
+srv = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "-d", str(APP), "-b", "127.0.0.1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+JS = r"""
+const { chromium } = require('playwright');
+(async () => {
+  const out = {}; const b = await chromium.launch(); const base = process.argv[2];
+  const mk = async (lang) => { const p = await b.newPage({ viewport: { width: 1920, height: 1080 } }); p.errs = [];
+    p.on('pageerror', e => p.errs.push(String(e))); await p.goto(base + '?lang=' + lang); await p.waitForFunction(() => window.__ar9ready); return p; };
+  let p = await mk('ar');
+  out.data = await p.evaluate(() => {
+    const L = AR9.letters, r = {};
+    r.n = L.length; r.uniq = new Set(L.map(x => x.c)).size; r.nonjoin = AR9.nonJoin.join('');
+    const strip = s => s.replace(/[\u064B-\u065F\u0670]/g, '').replace(/[أإآ]/g, 'ا');
+    r.badStart = L.filter(x => strip(x.w.a)[0] !== x.c).map(x => x.c);
+    r.noFields = L.filter(x => !(x.n && x.nt && x.sd && x.s.en && x.s.fr && x.w.en && x.w.fr && x.w.e && x.w.t)).map(x => x.c);
+    r.sd = new Set(L.map(x => x.sd)).size;
+    r.groupsBad = AR9.groups.flat().filter(c => !AR9.byChar[c]);
+    // الأسئلة: كل سؤال له إجابة واحدة صحيحة ضمن خيارات غير مكررة
+    const bad = []; let total = 0;
+    for (const s of AR9.sec[1]) for (let i = 0; i < 150; i++) {
+      const qs = (s.test || s.quiz)(8); total += qs.length;
+      if (!qs.length) bad.push(s.id + ':empty');
+      for (const q of qs) { if (!(q.answer >= 0 && q.answer < q.opts.length) || new Set(q.opts).size !== q.opts.length || q.opts.length < 2) bad.push(s.id + ':' + q.sig); }
+    }
+    r.bad = bad.slice(0, 8); r.total = total; r.sections = AR9.sec[1].length;
+    const pl = AR9.placement(); r.pl = pl.length; r.plLv = pl.map(q => q.lv).join('');
+    r.plBad = pl.filter(q => !(q.answer >= 0 && q.answer < q.opts.length) || new Set(q.opts).size !== q.opts.length).map(q => q.sig);
+    return r; });
+  // تدفّق كامل: تخطّي ← مستوى 1 ← اختبار قسم بإجابات صحيحة ← نجمة محفوظة
+  const click = async (k) => { await p.click('[data-k=' + k + ']'); await p.waitForTimeout(120); };
+  await click('skip'); await click('lv1'); await click('snames'); await click('test');
+  for (let i = 0; i < 8; i++) { const a = await p.evaluate(() => { const o = AR9.cur; const q = [...document.querySelectorAll('.dots,.pill')]; const n = +document.querySelector('.top .pill').textContent.split('/')[0].replace(/\D/g,''); return o.qs[n - 1].answer; });
+    await p.click('[data-k=o' + a + ']'); await p.waitForTimeout(1550); }
+  out.done = await p.evaluate(() => Object.keys(AR9.S.done));
+  out.resultStars = await p.locator('.stars').count();
+  // خطأ ثم صحيح ← يدخل المراجعة ويُعاد في آخر التمرين
+  await p.evaluate(() => AR9.home()); await p.waitForTimeout(150);
+  await click('lv1'); await click('sdots'); await click('prac');
+  const ans = await p.evaluate(() => AR9.cur.qs[0].answer);
+  await p.click('[data-k=o' + (ans === 0 ? 1 : 0) + ']'); await p.waitForTimeout(100);
+  out.wrongSaved = await p.evaluate(() => Object.keys(AR9.S.wrong).length);
+  await p.click('[data-k=o' + ans + ']'); await p.waitForTimeout(1500);
+  out.retryAppended = await p.evaluate(() => document.querySelector('.top .pill').textContent.trim());
+  // اختبار تحديد المستوى بإجابات كلها صحيحة
+  await p.evaluate(() => AR9.home()); await p.waitForTimeout(150);
+  await click('pl2'); await click('go');
+  for (let i = 0; i < 20; i++) { const a = await p.evaluate(() => { const n = +document.querySelector('.top .pill').textContent.split('/')[0].replace(/\D/g,''); return AR9.cur.qs[n - 1].answer; });
+    await p.click('[data-k=o' + a + ']'); await p.waitForTimeout(760); }
+  out.placed = await p.evaluate(() => [AR9.S.placed, AR9.S.start]);
+  // الإعدادات: التشكيل يُخفى
+  await p.evaluate(() => { AR9.S.set.tashkeel = false; });
+  out.noTash = await p.evaluate(() => AR9.V('أَسَد'));
+  out.errsAr = p.errs;
+  // اللغات: en وfr وtr (تعرض الإنجليزية) وnl
+  for (const l of ['en', 'fr', 'tr', 'nl']) { const q = await mk(l); await q.waitForTimeout(150);
+    out['lang_' + l] = await q.evaluate(() => [document.documentElement.dir, document.documentElement.lang, document.querySelector('.ttl').textContent.trim()]);
+    out['err_' + l] = q.errs; }
+  console.log(JSON.stringify(out)); await b.close();
+})().catch(e => { console.log(JSON.stringify({ crash: String(e) })); process.exit(1); });
+"""
+try:
+    time.sleep(1)
+    npm = subprocess.run(["npm", "root", "-g"], capture_output=True, text=True).stdout.strip()
+    jsf = Path(tempfile.mkdtemp()) / "t.js"; jsf.write_text(JS)
+    url = f"http://127.0.0.1:{port}/games/" + __import__("urllib.parse").parse.quote(NAME) + "/index.html"
+    r = subprocess.run(["node", str(jsf), url], capture_output=True, text=True, env={**os.environ, "NODE_PATH": npm}, timeout=200)
+    try: o = json.loads(r.stdout.strip().splitlines()[-1])
+    except Exception: o = {"crash": r.stdout[-300:] + r.stderr[-300:]}
+finally:
+    srv.terminate()
+if "crash" in o:
+    res.append(ok(False, "تعذّر تشغيل كروميوم: " + o["crash"]))
+else:
+    d = o["data"]
+    res.append(ok(d["n"] == 28 and d["uniq"] == 28 and d["sd"] == 28, "28 حرفاً فريداً بأصوات لاتينية متمايزة"))
+    res.append(ok(d["nonjoin"] == "ادذرزو", "الحروف التي لا تتصل: ادذرزو (" + d["nonjoin"] + ")"))
+    res.append(ok(not d["badStart"], f"كلمة المثال تبدأ بحرفها: {d['badStart']}"))
+    res.append(ok(not d["noFields"] and not d["groupsBad"], "كل حرف له اسم وصوت ومعنى بالإنجليزية والفرنسية وغيرها"))
+    res.append(ok(d["sections"] == aj["sections"] == 6, "عدد أقسام المستوى 1 = app.json"))
+    res.append(ok(not d["bad"] and d["total"] > 5000, f"{d['total']} سؤالاً مولَّداً: إجابة واحدة صحيحة وخيارات فريدة {d['bad']}"))
+    res.append(ok(d["pl"] == 20 and d["plLv"] == "11222334455566778899" and not d["plBad"], f"اختبار المستوى: 20 سؤالاً موزعة {d['plLv']} {d['plBad']}"))
+    res.append(ok(o["done"] == ["مستوى1:names"], f"اجتياز اختبار القسم يحفظ النجمة: {o['done']}"))
+    res.append(ok(o["resultStars"] == 1, "شاشة النتيجة ظهرت"))
+    res.append(ok(o["wrongSaved"] == 1 and o["retryAppended"].endswith("9"), f"الخطأ يُحفظ للمراجعة ويُعاد في آخر التمرين ({o['wrongSaved']}، {o['retryAppended']})"))
+    res.append(ok(o["placed"] == [True, 1], f"اختبار تحديد المستوى يحفظ المستوى المقترح (المتاح مستوى 1 فقط): {o['placed']}"))
+    res.append(ok(o["noTash"] == "أسد", "إخفاء التشكيل يعمل"))
+    res.append(ok(o["lang_en"][:2] == ["ltr", "en"] and o["lang_fr"][:2] == ["ltr", "fr"] and o["lang_tr"][:2] == ["ltr", "en"] and o["lang_nl"][:2] == ["ltr", "en"], "الاتجاه واللغة: en وfr، والتركية والهولندية تعرضان الإنجليزية"))
+    res.append(ok(o["lang_en"][2] == "Arabic Language Curriculum" and o["lang_fr"][2] == "Programme de langue arabe", "العنوان مترجم"))
+    errs = [e for k in ("errsAr", "err_en", "err_fr", "err_tr", "err_nl") for e in o[k]]
+    res.append(ok(not errs, f"لا أخطاء في وحدة التحكم: {errs[:3]}"))
+print(f"{sum(res)}/{len(res)} نجح")
