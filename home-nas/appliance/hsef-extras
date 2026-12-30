@@ -32,6 +32,8 @@
     hsef-extras disk-status              progress of disk-run as JSON
     hsef-extras mawaqit-fetch URL        البند 143: يفتح صفحة مسجد على mawaqit.net بكروميوم بلا واجهة ويطبع حقول الجدول JSON
     hsef-extras disk-smart NAME          البند 103: SMART details of one disk (smartctl -a) as JSON
+    hsef-extras system-usage             البند 152: أحجام أجزاء النظام (بلا مجلد بيانات العائلة) كـ JSON
+    hsef-extras system-clean --dry-run|--apply   البند 152: تنظيف قائمة بيضاء ثابتة من الملفات غير الضرورية (JSON)
 """
 import json
 import os
@@ -4907,6 +4909,285 @@ def io_top():
     print(json.dumps(rows[:30]))
 
 
+# ----------------------------------------------------------------------------- البند 152: أحجام النظام والتنظيف
+SYS_ROOT = Path(os.environ["HSEF_SYSROOT"]) if FAKE and os.environ.get("HSEF_SYSROOT") else Path("/")
+SYS_DAY = 86400
+SYS_JOURNAL_KEEP = int(os.environ["HSEF_JOURNAL_KEEP"]) if FAKE and os.environ.get("HSEF_JOURNAL_KEEP") else 100 * 1048576
+SYS_CACHE_SKIP = {"tv-video", "thumbs", "previews", "fthumbs", "fpreview", "tvpdf"}
+SYS_TMP_SKIP = ("systemd-private-", "snap-private-tmp", ".X11-unix", ".ICE-unix", "addon-", "cams")
+SYS_CHROME_CACHES = ("Cache", "Code Cache", "GPUCache")
+
+
+def sys_data_dir() -> Path:
+    try:
+        d = Path(json.loads(Path("/etc/homenas/config.json").read_text()).get("data_dir", "/srv/homenas/data"))
+    except Exception:
+        d = Path("/srv/homenas/data")
+    if FAKE and os.environ.get("HSEF_DATA_DIR"):
+        d = Path(os.environ["HSEF_DATA_DIR"])
+    return d
+
+
+def sys_p(p: str) -> Path:
+    return SYS_ROOT / p.lstrip("/")
+
+
+def sys_du(p: Path, exclude=(), dev=None) -> int:
+    """حجم مجلد على نظام الملفات نفسه (مثل du -x) دون اتباع الروابط الرمزية، ويتجاوز exclude."""
+    try:
+        st = os.lstat(p)
+    except OSError:
+        return 0
+    if dev is not None and st.st_dev != dev:
+        return 0
+    if not os.path.isdir(p) or os.path.islink(p):
+        return 0 if os.path.islink(p) else st.st_blocks * 512
+    ex = {str(Path(x)) for x in exclude}
+    total = st.st_blocks * 512
+    dv = st.st_dev
+    for r, ds, fs in os.walk(p, onerror=lambda e: None):
+        keep = []
+        for d in ds:
+            full = os.path.join(r, d)
+            if full in ex or os.path.islink(full):
+                continue
+            try:
+                if os.lstat(full).st_dev != dv:
+                    continue
+            except OSError:
+                continue
+            keep.append(d)
+            try:
+                total += os.lstat(full).st_blocks * 512
+            except OSError:
+                pass
+        ds[:] = keep
+        for f in fs:
+            try:
+                total += os.lstat(os.path.join(r, f)).st_blocks * 512
+            except OSError:
+                pass
+    return total
+
+
+def sys_open_files() -> set:
+    """المسارات المفتوحة الآن في أي برنامج (لا يُحذف شيء منها)."""
+    out = set()
+    try:
+        pids = [d for d in os.listdir("/proc") if d.isdigit()]
+    except OSError:
+        return out
+    for pid in pids:
+        try:
+            for fd in os.listdir(f"/proc/{pid}/fd"):
+                try:
+                    out.add(os.path.realpath(f"/proc/{pid}/fd/{fd}"))
+                except OSError:
+                    pass
+        except OSError:
+            pass
+    return out
+
+
+def system_usage():
+    """يطبع {"t", "same_fs", "parts":[{"id","size","fs"}]}. fs=root لما على نظام الملفات الذي يحوي «/»، وdata لما في مجلد البيانات.
+    لا يمسح homes ولا shares. بمهلة وأولوية منخفضة من الطرف الآخر (storage.py)."""
+    data = sys_data_dir()
+    root = sys_p("/")
+    try:
+        root_dev = os.stat(root).st_dev
+        data_dev = os.stat(data).st_dev
+    except OSError:
+        root_dev, data_dev = None, None
+    sysd = data / "@system"
+    ex = [str(data)]
+    parts = []
+
+    def add(pid, size, fs="root"):
+        parts.append({"id": pid, "size": int(size), "fs": fs})
+
+    add("usr", sys_du(sys_p("/usr"), dev=root_dev) + sys_du(sys_p("/boot"), dev=root_dev))
+    logs = sys_du(sys_p("/var/log"), dev=root_dev)
+    add("logs", logs)
+    add("apt", sys_du(sys_p("/var/cache/apt"), dev=root_dev) + sys_du(sys_p("/var/lib/apt/lists"), dev=root_dev))
+    updates = sys_du(sys_p("/opt/homenas"), dev=root_dev)
+    add("updates", updates)
+    chromium = sys_du(sys_p("/var/lib/hseftv"), dev=root_dev)
+    add("chromium", chromium)
+    vtmp = sys_du(sys_p("/var/tmp"), dev=root_dev)
+    tmp = sys_du(sys_p("/tmp"), dev=root_dev) + vtmp
+    add("tmp", tmp)
+    db = 0
+    for f in ("nas.db", "nas.db-wal", "nas.db-shm", "nas.db-journal"):
+        try:
+            db += os.lstat(sysd / f).st_blocks * 512
+        except OSError:
+            pass
+    add("db", db, "data")
+    add("tmp_data", sys_du(sysd / "tmp"), "data")
+    add("faces", sys_du(sysd / "faces") + sys_du(sysd / "models"), "data")
+    # «أخرى» على نظام الملفات الجذر: ما بقي في هذه المجلدات بعد طرح الأجزاء أعلاه، وبلا مجلد البيانات
+    rest = 0
+    for t in ("/var", "/etc", "/root", "/home", "/opt", "/srv", "/usr/local", "/snap"):
+        rest += sys_du(sys_p(t), exclude=ex, dev=root_dev) if t != "/usr/local" else 0
+    inside = logs + sys_du(sys_p("/var/cache/apt"), dev=root_dev) + sys_du(sys_p("/var/lib/apt/lists"), dev=root_dev) + updates + chromium + vtmp
+    add("other", max(0, rest - inside))
+    print(json.dumps({"t": int(_time.time()), "same_fs": bool(root_dev is not None and root_dev == data_dev), "parts": parts}))
+
+
+def sys_clean_plan() -> list[dict]:
+    """القائمة البيضاء الثابتة: كل بند {id, label, files:[(path,size)], cmd?}. لا يقبل أي مسار من الخارج."""
+    now = _time.time()
+    data = sys_data_dir()
+    sysd = data / "@system"
+    root = sys_p("/")
+    try:
+        root_dev = os.stat(root).st_dev
+    except OSError:
+        root_dev = None
+    opened = sys_open_files()
+    items = []
+
+    def safe(path: Path, base: Path) -> bool:
+        """داخل المجلد المسموح (realpath)، ملف عادي لا رابط، وعلى نظام الملفات نفسه."""
+        try:
+            if os.path.islink(path) or not os.path.isfile(path):
+                return False
+            rp = os.path.realpath(path)
+            rb = os.path.realpath(base)
+            if not (rp == rb or rp.startswith(rb.rstrip("/") + "/")):
+                return False
+            return os.lstat(path).st_dev == os.lstat(base).st_dev
+        except OSError:
+            return False
+
+    def old_files(base: Path, match=None, skip_dirs=(), skip_prefix=(), age=SYS_DAY) -> list:
+        res = []
+        if not base.is_dir() or os.path.islink(base):
+            return res
+        for r, ds, fs in os.walk(base, onerror=lambda e: None):
+            ds[:] = [d for d in ds if d not in skip_dirs and not d.startswith(tuple(skip_prefix)) and not os.path.islink(os.path.join(r, d))]
+            for f in fs:
+                if f.startswith(tuple(skip_prefix)) and r == str(base):
+                    continue
+                fp = Path(r) / f
+                if match and not match(f):
+                    continue
+                if not safe(fp, base):
+                    continue
+                try:
+                    st = os.lstat(fp)
+                except OSError:
+                    continue
+                if now - st.st_mtime < age or os.path.realpath(fp) in opened:
+                    continue
+                res.append((str(fp), st.st_blocks * 512))
+        return res
+
+    # 1) ذاكرة apt: لا يعتمد التحديث (حتى من فلاشة) على الحزم المخزَّنة هنا (install.sh يفحص dpkg ويتصل بالإنترنت لما ينقص)
+    arch = sys_p("/var/cache/apt/archives")
+    debs = [(str(f), os.lstat(f).st_blocks * 512) for f in arch.glob("*.deb") if safe(f, arch)] if arch.is_dir() else []
+    items.append({"id": "apt", "label": "ذاكرة الحزم المؤقتة", "files": debs, "cmd": ["apt-get", "clean"]})
+    # 2) السجلات: journal (يُبقى 100 ميغا) وملفات /var/log المدوَّرة
+    jdir = sys_p("/var/log/journal")
+    jsize = sys_du(jdir, dev=root_dev) if jdir.is_dir() else 0
+    logdir = sys_p("/var/log")
+    rot = old_files(logdir, match=lambda f: bool(_re.search(r"(\.gz|\.xz|\.bz2|\.old|\.[0-9]+)$", f)), skip_dirs=("journal",), age=0)
+    items.append({"id": "logs", "label": "سجلات النظام القديمة", "files": rot, "extra": max(0, jsize - SYS_JOURNAL_KEEP),
+                  "cmd": ["journalctl", f"--vacuum-size={SYS_JOURNAL_KEEP}"]})
+    # 3) الملفات المؤقتة الأقدم من يوم
+    tmpf = []
+    for base in (sysd / "tmp", sys_p("/tmp"), sys_p("/var/tmp")):
+        tmpf += old_files(base, skip_prefix=SYS_TMP_SKIP, skip_dirs=("cams",))
+    cache = sysd / "cache"
+    tmpf += old_files(cache, match=lambda f: f.endswith((".part", ".tmp")), skip_dirs=SYS_CACHE_SKIP)
+    upd = Path(os.environ["HSEF_UPD_PKG"]) if FAKE and os.environ.get("HSEF_UPD_PKG") else sys_p("/var/lib/homenas/update-pkg.tar.gz")
+    if upd.is_file() and safe(upd, upd.parent) and now - os.lstat(upd).st_mtime >= SYS_DAY and os.path.realpath(upd) not in opened:
+        tmpf.append((str(upd), os.lstat(upd).st_blocks * 512))
+    items.append({"id": "tmp", "label": "ملفات مؤقتة قديمة", "files": tmpf})
+    # 4) تقارير الأعطال
+    crash = []
+    for d in ("/var/crash", "/var/lib/systemd/coredump"):
+        crash += old_files(sys_p(d), age=0)
+    items.append({"id": "crash", "label": "تقارير الأعطال", "files": crash})
+    # 5) تخزين كروميوم المؤقت (Cache وCode Cache وGPUCache فقط)؛ لا يُلمس والشاشة تعمل
+    chrome, busy = [], False
+    if not FAKE:
+        busy = subprocess.run(["systemctl", "is-active", "--quiet", "hsef-tv"], capture_output=True).returncode == 0
+    elif os.environ.get("HSEF_TV_BUSY") == "1":
+        busy = True
+    cbase = sys_p("/var/lib/hseftv/chromium")
+    if not busy:
+        for prof in [cbase] + [d for d in (cbase.iterdir() if cbase.is_dir() else []) if d.is_dir() and not d.is_symlink()]:
+            for cn in SYS_CHROME_CACHES:
+                chrome += old_files(prof / cn, age=0)
+    items.append({"id": "chromium", "label": "ذاكرة متصفح التلفاز المؤقتة", "files": chrome, "skipped": "tv-running" if busy else ""})
+    return items
+
+
+def sys_prune_empty(base: Path):
+    for r, ds, fs in os.walk(base, topdown=False):
+        if Path(r) == base or os.path.islink(r):
+            continue
+        try:
+            if not os.listdir(r) and _time.time() - os.lstat(r).st_mtime >= SYS_DAY:
+                os.rmdir(r)
+        except OSError:
+            pass
+
+
+def system_clean(apply: bool):
+    items = sys_clean_plan()
+    out, total = [], 0
+    for it in items:
+        size = sum(s for _, s in it["files"]) + it.get("extra", 0)
+        freed = 0
+        if apply:
+            for f, s in it["files"]:
+                try:
+                    os.unlink(f)
+                    freed += s
+                except OSError:
+                    pass
+            if it.get("cmd") and not FAKE:
+                before = sys_du(sys_p("/var/log/journal")) if it["id"] == "logs" else 0
+                subprocess.run(it["cmd"], capture_output=True, timeout=300)
+                if it["id"] == "logs":
+                    freed += max(0, before - sys_du(sys_p("/var/log/journal")))
+            elif it.get("extra") and FAKE:
+                freed += it["extra"]
+            if it["id"] == "tmp":
+                for b in (sys_data_dir() / "@system" / "tmp", sys_p("/tmp"), sys_p("/var/tmp")):
+                    sys_prune_empty(b)
+            size = freed
+        total += size
+        out.append({"id": it["id"], "label": it["label"], "bytes": size, "files": len(it["files"]), "skipped": it.get("skipped", "")})
+    print(json.dumps({"apply": apply, "total": total, "items": out}, ensure_ascii=False))
+
+
+
+def sys_disk_usage(out: dict):
+    """البند 152: أكبر 40 مجلداً على نظام الملفات الذي يحوي «/» بلا مجلد بيانات العائلة، وأحجام أجزاء النظام. فشلها لا يُسقط التقرير."""
+    try:
+        data = str(sys_data_dir())
+        if FAKE:
+            out["disk-usage"] = "(fake)"
+            return
+        r = subprocess.run(["nice", "-n", "19", "ionice", "-c3", "du", "-x", "-d", "3", "-B1M", f"--exclude={data}", "--exclude=/proc", "--exclude=/sys", "/"],
+                           capture_output=True, text=True, timeout=120)
+        rows = []
+        for ln in r.stdout.splitlines():
+            n, _, name = ln.partition("\t")
+            if n.isdigit() and name:
+                rows.append((int(n), name))
+        rows.sort(reverse=True)
+        txt = "أكبر المجلدات على نظام الملفات الجذر (ميغابايت؛ بلا مجلد بيانات العائلة):\n" + "\n".join(f"{n:>8}  {name}" for n, name in rows[:40])
+        pr = subprocess.run([sys.executable, os.path.abspath(sys.argv[0]), "system-usage"], capture_output=True, text=True, timeout=120)
+        out["disk-usage"] = txt + "\n\nsystem-usage:\n" + (pr.stdout or pr.stderr).strip()
+    except Exception as e:   # noqa: BLE001
+        out["disk-usage"] = f"(failed: {e})"
+
+
 def support_report():
     """البند 79: ما يحتاج root من «تقرير للدعم» (JSON: اسم القسم ← نص). فشل قسم لا يوقف الباقي.
     لا يقرأ ملفات الإعدادات أو الأسرار (config.json، network.json، wpa_supplicant، مفتاح الطوارئ)."""
@@ -4948,6 +5229,7 @@ def support_report():
     cmd("kernel", ["journalctl", "-k", "-b", "--no-pager", "-n", "300", "-o", "short-iso"])
     cmd("disks", ["lsblk", "-o", "NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL,TRAN"])
     cmd("df", ["df", "-hT", "-x", "tmpfs", "-x", "devtmpfs", "-x", "squashfs"])
+    sys_disk_usage(out)   # البند 152
     cmd("mdstat", ["cat", "/proc/mdstat"])
     me("net-diag", "net-diag")
     me("wifi-radio", "wifi-diag")   # البند 127
@@ -5079,6 +5361,10 @@ def main():
         disk_run(a[1], a[2:])
     elif len(a) == 2 and a[0] == "disk-smart":
         disk_smart(a[1])
+    elif a == ["system-usage"]:
+        system_usage()
+    elif a in (["system-clean", "--dry-run"], ["system-clean", "--apply"]):
+        system_clean(a[1] == "--apply")
     elif a == ["disk-status"]:
         disk_status()
     elif a == ["audio-fix"]:
