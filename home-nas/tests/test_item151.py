@@ -31,7 +31,7 @@ for f in G.glob("*.js"):
     r = subprocess.run(["node", "--check", str(f)], capture_output=True, text=True)
     res.append(ok(r.returncode == 0, f"node --check {f.name} {r.stderr[:120]}"))
 # --- كل مفاتيح الترجمة موجودة بالإنجليزية والفرنسية
-lang = (G / "lang.js").read_text(encoding="utf-8")
+lang = (G / "ui-strings.js").read_text(encoding="utf-8")
 keys = set()
 for f in ("game.js", "level1.js", "placement.js"):
     s = (G / f).read_text(encoding="utf-8")
