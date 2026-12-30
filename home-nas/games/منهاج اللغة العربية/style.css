@@ -62,3 +62,12 @@ html[dir=rtl] .ml2 { direction: rtl; }
 .bigc2 { line-height: 1.4; }
 .tl { font-size: 4.4vh; margin-top: .6vh; text-align: center; } .tl .lt { font-size: 1em; }
 .opts.txt .opt .emo { font-size: 9vh; } .forms .ar { display: block; padding-bottom: 1.2vh; }
+.story { background: #fff; border-radius: 4vh; padding: 2.4vh 4vw; width: 88vw; max-height: 66vh; overflow: hidden; box-shadow: 0 1.5vh 3vh rgba(30,58,138,.2); font-size: 5vh; line-height: 2; margin-top: 1vh; }
+.story p { margin: 0 0 .8vh; display: block; } .gloss { display: grid; grid-template-columns: 1fr 1fr; gap: .8vh 2vw; font-size: 3.2vh; line-height: 1.6; } .gloss .ar { font-size: 4.4vh; }
+.peekov { position: absolute; inset: 14vh 5vw 9vh; pointer-events: none; z-index: 5; width: auto; max-height: none; background: rgba(255,255,255,.97); font-size: 3.6vh; line-height: 1.8; }
+.stq { text-align: center; font-size: 4.6vh; } .stq small { display: block; font-size: 2.8vh; color: #475569; font-weight: 600; direction: ltr; }
+.opts.wide .opt small { display: inline-block; margin-inline-start: 1.6vw; } .opts.wide { gap: 1.4vh; }
+.vbig { font-size: 15vh; line-height: 1.1; } .sw { display: inline-block; width: 16vh; height: 16vh; border-radius: 3vh; border: .5vh solid #12306b33; box-shadow: inset 0 0 0 .4vh #fff; } .opt .sw { width: 11vh; height: 11vh; } .dg { font-family: "Baloo", sans-serif; font-weight: 800; } .opt .dg { font-size: .8em; }
+.screen { position: relative; }
+.dlg { font-size: 6vh; text-align: center; line-height: 1.7; } .dlg .a2 { color: #475569; font-size: .8em; }
+.rows.two { display: grid; grid-template-columns: 1fr 1fr; width: 90vw; gap: 1.2vh 1.4vw; } .rows.two .row { padding: 1.1vh 1.6vw; font-size: 3.1vh; } .rows.two .row .emo { font-size: 4.4vh; }

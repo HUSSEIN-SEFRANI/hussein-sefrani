@@ -20,11 +20,21 @@
   const T = (k, v) => K.t(k, v);
   const esc = K.esc;
   AR9.T = T;
+  const helpHtml = () => `<div class="help">${K.t("<b>الأسهم</b> للتنقل · <b>Enter</b> أو <b>✕</b> للاختيار · <b>Backspace</b> أو <b>○</b> للرجوع · <b>PS</b> للخروج من اللعبة")}</div>`;
+  // اللغة الأم للمتعلم (تُختار عند أول تشغيل وتُحفظ لكل شخص): كل الشرح والكلمات المساعدة بها
+  const applyLang = (l) => {
+    K.lang = l; K.dir = l === "ar" ? "rtl" : "ltr";
+    document.documentElement.lang = l; document.documentElement.dir = K.dir;
+    ["ar", "en", "fr"].forEach((x) => document.body.classList.toggle("l-" + x, x === l));
+    K.HELP = helpHtml();
+  };
 
   // ---------------------------------------------------------------- الإعدادات والتقدّم (يُحفظ في السيرفر لكل شخص)
-  const S = (AR9.S = K.store("curriculum", { v: 1, set: { tashkeel: true, latin: true, meaning: true, digits: "west", lock: "free" }, done: {}, wrong: {}, start: 0, placed: false, skipped: false, streak: 0, last: "", days: 0 }));
+  const urlLang = (() => { try { return new URLSearchParams(location.search).get("lang"); } catch { return null; } })();
+  const S = (AR9.S = K.store("curriculum", { v: 1, nl: "", set: { tashkeel: true, latin: true, meaning: true, digits: "west", lock: "free" }, done: {}, wrong: {}, start: 0, placed: false, skipped: false, streak: 0, last: "", days: 0 }));
   S.set = Object.assign({ tashkeel: true, latin: true, meaning: true, digits: "west", lock: "free" }, S.set || {});
   S.done = S.done || {}; S.wrong = S.wrong || {};
+  if (!urlLang && ["ar", "en", "fr"].includes(S.nl)) applyLang(S.nl);
   const today = () => new Date().toISOString().slice(0, 10);
   const touchStreak = () => {   // سلسلة الأيام المتتالية: تُحسب عند أول إجابة في اليوم
     const t = today();
@@ -67,12 +77,21 @@
     { n: 9, ic: "🏆", ti: "الإتقان", gr: "كل الصفوف" },
   ];
   AR9.sec = AR9.sec || {};   // AR9.sec[مستوى] = [{ id, ic, ti, learn(), quiz(), test() }]
-  const secs = (n) => AR9.sec[n] || [];
+  const secs = (n) => (AR9.sec[n] || []).filter((x) => !(x.islamic && !AR9.islamic));
   const secKey = (n, s) => "مستوى" + n + ":" + s.id;
   const levelDone = (n) => secs(n).filter((s) => S.done[secKey(n, s)]).length;
   const totalSecs = () => LV.reduce((a, l) => a + secs(l.n).length, 0);
   const doneAll = () => LV.reduce((a, l) => a + levelDone(l.n), 0);
   AR9.sectionCount = totalSecs;
+
+  // ---------------------------------------------------------------- اختيار اللغة الأم (أول تشغيل)
+  function langScreen() {
+    K.begin();
+    const card = (l, flag, name, line) => `<button class="mode f" ${K.act("nl-" + l, () => { applyLang(l); S.nl = l; S.save(); K.replace(homeScreen); })}><span class="big emo">${flag}</span><b>${name}</b><small>${line}</small></button>`;
+    K.paint(`<div class="top"><span></span><h2 class="ttl" dir="ltr">Choose your language · اختر لغتك · Choisissez votre langue</h2><span></span></div>
+      <div class="sub" dir="ltr">Explanations and helper words will appear in your language · Les explications et les mots d'aide seront dans votre langue</div>
+      <div class="modes">${card("fr", "🇫🇷", "Français", "Je parle français")}${card("en", "🇬🇧", "English", "I speak English")}${card("ar", "📚", "العربية", "أتكلم العربية")}</div>${helpHtml()}`, "nl-" + (["fr", "en", "ar"].includes(K.lang) ? K.lang : "en"));
+  }
 
   // ---------------------------------------------------------------- الخريطة الرئيسية
   function homeScreen() {
@@ -131,12 +150,18 @@
     const rows = secs(n).map((s) => `<button class="row f ${S.done[secKey(n, s)] ? "ok" : ""}" ${K.act("s" + s.id, () => K.show(sectionScreen, n, s.id))}>
       <span class="emo">${s.ic}</span><b>${T(s.ti)}</b><span class="st2">${S.done[secKey(n, s)] ? "⭐" : "☆"}</span></button>`).join("");
     K.paint(`<div class="top">${K.backBtn()}<h2 class="ttl">${L.ic} ${Nm(n)} · ${T(L.ti)}</h2><span class="pill">${T(L.gr)}</span></div>
-      <div class="rows">${rows}</div>${K.HELP}`, "s" + (secs(n).find((s) => !S.done[secKey(n, s)]) || secs(n)[0]).id);
+      <div class="rows ${secs(n).length > 6 ? "two" : ""}">${rows}</div>${K.HELP}`, "s" + (secs(n).find((s) => !S.done[secKey(n, s)]) || secs(n)[0]).id);
   }
 
   function sectionScreen(n, id) {
     K.begin();
     const s = secs(n).find((x) => x.id === id), key = secKey(n, s);
+    if (s.story) {
+      const b2 = (k, ic, label, fn, cls) => `<button class="mode f ${cls}" ${K.act(k, fn)}><span class="big emo">${ic}</span><b>${label}</b></button>`;
+      return K.paint(`<div class="top">${K.backBtn()}<h2 class="ttl">${s.ic} ${T(s.ti)}</h2><span class="pill">${S.done[key] ? "⭐" : "☆"}</span></div>
+        <div class="modes sm">${b2("read", "📖", T("اقرأ النص"), () => K.show(storyScreen, n, id, false), "bl")}${b2("test", "⭐", T("الأسئلة العشرة"), () => K.show(quizScreen, storyQuiz(s, key)), "or")}</div>
+        <div class="sub">${T("اقرأ النص كاملاً ثم أجب عن عشرة أسئلة. اجتز بنسبة 60% لتنال نجمة القسم.")}</div>${K.HELP}`, "read");
+    }
     const btn = (k, ic, label, fn, cls = "") => `<button class="mode f ${cls}" ${K.act(k, fn)}><span class="big emo">${ic}</span><b>${label}</b></button>`;
     K.paint(`<div class="top">${K.backBtn()}<h2 class="ttl">${s.ic} ${T(s.ti)}</h2><span class="pill">${S.done[key] ? "⭐" : "☆"}</span></div>
       <div class="modes sm">
@@ -145,6 +170,21 @@
         ${btn("test", "⭐", T("اختبار القسم"), () => K.show(quizScreen, { make: () => (s.test || s.quiz)(8), title: T(s.ti), star: true, key, sec: key }), "or")}
       </div><div class="sub">${T("اجتز الاختبار بنسبة 60% أو أكثر لتنال نجمة القسم")}</div>${K.HELP}`, s.learn ? "learn" : "test");
   }
+
+  // ---------------------------------------------------------------- قراءة نص كامل ثم أسئلة (قصة)
+  const tr3 = (o) => (K.lang === "ar" ? "" : o[K.lang] || o.en || "");
+  function storyScreen(n, id, showGloss) {
+    K.begin();
+    const sec = secs(n).find((x) => x.id === id), st = sec.story, key = secKey(n, sec);
+    const gloss = showGloss ? `<div class="gloss">${st.gloss.map((g) => `<div><span class="ar">${esc(V(g.a))}</span> ${LT(g.t)} <span class="ml2">${esc(tr3(g))}</span></div>`).join("")}</div>` : "";
+    K.paint(`<div class="top">${K.backBtn()}<h2 class="ttl">📖 ${T(st.title)}</h2><button class="btn f" ${K.act("gl", () => K.replace(storyScreen, n, id, !showGloss))}>💡 ${T("الكلمات المساعدة")}</button></div>
+      <div class="story">${gloss || st.paras.map((p) => `<p class="ar">${esc(V(p))}</p>`).join("")}</div>
+      <div class="nav"><button class="btn f go" ${K.act("q", () => K.replace(quizScreen, storyQuiz(sec, key)))}>${T("ابدأ الأسئلة العشرة")} ${K.arrow()}</button></div>${K.HELP}`, "q");
+  }
+  const storyQuiz = (sec, key) => ({ title: T(sec.ti), star: true, key, sec: key, noRetry: false, optsCls: "wide", peek: sec.story,
+    make: () => sec.story.qs.map((x, i) => { const idx = K.shuffle(x.o.map((_, j) => j));
+      return AR9.Q("st:" + sec.id + i, `<div class="stq"><div class="ar">${esc(V(x.a))}</div>${S.set.meaning && K.lang !== "ar" ? `<small>${esc(tr3(x))}</small>` : ""}</div>`,
+        idx.map((j) => `<span class="ar">${esc(V(x.o[j].a))}</span>${S.set.meaning && K.lang !== "ar" ? `<small>${esc(tr3(x.o[j]))}</small>` : ""}`), idx.indexOf(x.k), { optsCls: "wide" }); }) });
 
   // ---------------------------------------------------------------- بطاقات التعلّم
   function cardsScreen(o) {
@@ -199,7 +239,7 @@
         }
       };
       K.paint(`
-        <div class="top">${K.backBtn()}<div class="pbar w"><i style="width:${prog}%"></i></div>${Q.aid ? audioBtn(Q.aid) : ""}<span class="pill">${Nm(q + 1)} / ${Nm(qs.length)}</span></div>
+        <div class="top">${K.backBtn()}<div class="pbar w"><i style="width:${prog}%"></i></div>${o.peek ? `<button class="btn f" ${K.act("peek", () => { const old = K.app.querySelector(".peekov"); if (old) return old.remove(); K.app.querySelector(".screen").insertAdjacentHTML("beforeend", `<div class="peekov story">${o.peek.paras.map((p) => `<p class="ar">${esc(V(p))}</p>`).join("")}</div>`); })}>📖</button>` : ""}${Q.aid ? audioBtn(Q.aid) : ""}<span class="pill">${Nm(q + 1)} / ${Nm(qs.length)}</span></div>
         <div class="prompt ${Q.pcls || ""}">${Q.prompt}</div>
         <div class="opts ${Q.optsCls || o.optsCls || ""}">${Q.opts.map((h, j) => `<button class="opt f" ${K.act("o" + j, (el) => choose(j, el))}>${h}</button>`).join("")}</div>
         <div class="cheer"></div>${K.HELP}`, "o0");
@@ -251,6 +291,7 @@
       <button class="row f" ${K.act("t", tog("t", "tashkeel"))}><b>${T("التشكيل (الحركات)")}</b><span class="st2">${on(S.set.tashkeel)}</span></button>
       <button class="row f" ${K.act("l", tog("l", "latin"))}><b>${T("الكتابة اللاتينية للنطق")}</b><span class="st2">${on(S.set.latin)}</span></button>
       <button class="row f" ${K.act("m", tog("m", "meaning"))}><b>${T("إظهار المعنى بلغتي")}</b><span class="st2">${on(S.set.meaning)}</span></button>
+      <button class="row f" ${K.act("nl", () => { const o = ["fr", "en", "ar"], l = o[(o.indexOf(K.lang) + 1) % 3]; applyLang(l); S.nl = l; S.save(); K.replace(settingsScreen); })}><b>${T("لغتي (للشرح والكلمات المساعدة)")}</b><span class="st2">${K.lang === "fr" ? "Français" : K.lang === "en" ? "English" : "العربية"}</span></button>
       <button class="row f" ${K.act("d", () => { S.set.digits = S.set.digits === "east" ? "west" : "east"; S.save(); K.replace(settingsScreen); })}><b>${T("الأرقام")}</b><span class="st2">${S.set.digits === "east" ? "٠١٢٣" : "0123"}</span></button>
       <button class="row f" ${K.act("k", () => { S.set.lock = S.set.lock === "soft" ? "free" : "soft"; S.save(); K.replace(settingsScreen); })}><b>${T("قفل المستويات")}</b><span class="st2">${S.set.lock === "soft" ? T("مرن") : T("حر")}</span></button>
     </div>${K.HELP}`, "t");
@@ -295,6 +336,6 @@
   };
   AR9.levels = LV;
   AR9.home = homeScreen;
-  K.start(homeScreen);
+  K.start(S.nl || urlLang ? homeScreen : langScreen);
   window.__ar9ready = true;
 })();

@@ -50,10 +50,11 @@ def tkeys(src):
             j += 1
         out += re.findall(r'"((?:[^"\\]|\\.)*[\u0600-\u06FF](?:[^"\\]|\\.)*)"', src[st:j - 1]); i = j
     return out
-for f in ("game.js", "level1.js", "level2.js", "level3.js", "placement.js"):
+for f in ("game.js", "level1.js", "level2.js", "level3.js", "level4.js", "level5.js", "placement.js", "vocab.js", "reading.js"):
     s = (G / f).read_text(encoding="utf-8")
     keys |= {k for k in tkeys(s) if len(k) > 1}
-    keys |= set(re.findall(r'(?:ti|gr): "([^"]+)"', s))
+    keys |= set(re.findall(r'(?:ti|gr): "([^"]+)"', s)) | set(re.findall(r'\bS\("[a-z]+", "[^"]+", "([^"]+)"', s)) | set(re.findall(r'add\(\d, "story", "📖", "([^"]+)"', s))
+keys |= {"في الشام", "في الشام والعراق", "جملة اسمية", "جملة فعلية", "نفي الجملة الاسمية", "نفي الفعل في الحاضر", "نفي الماضي", "نفي المستقبل", "نفي الماضي أو الحاضر", "ما أداة نفي المستقبل؟", "ما أداة نفي الماضي؟", "ما أداة نفي الجملة الاسمية؟", "في السوق", "موعد عند الطبيب"}
 for k in ["بلا نقاط", "نقطة واحدة فوقه", "نقطة واحدة تحته", "نقطتان فوقه", "نقطتان تحته", "ثلاث نقاط فوقه", "في أول الكلمة", "في وسط الكلمة", "في آخر الكلمة", "منفصل", "أول", "وسط", "آخر"]: keys.add(k)
 parts = lang.split("  fr: {")
 miss = [k for k in keys if f'"{k}"' not in parts[0] or f'"{k}"' not in parts[1]]
@@ -81,12 +82,13 @@ const { chromium } = require('playwright');
     r.groupsBad = AR9.groups.flat().filter(c => !AR9.byChar[c]);
     // الأسئلة: كل سؤال له إجابة واحدة صحيحة ضمن خيارات غير مكررة
     const bad = []; let total = 0;
-    for (const lv of [1, 2, 3]) for (const s of AR9.sec[lv]) for (let i = 0; i < 150; i++) {
+    for (const lv of [1, 2, 3, 4, 5]) for (const s of AR9.sec[lv]) for (let i = 0; i < (s.story ? 0 : 150); i++) {
       const qs = (s.test || s.quiz)(8); total += qs.length;
       if (!qs.length) bad.push(s.id + ':empty');
       for (const q of qs) { if (!(q.answer >= 0 && q.answer < q.opts.length) || new Set(q.opts).size !== q.opts.length || q.opts.length < 2) bad.push(s.id + ':' + q.sig); }
     }
-    r.bad = bad.slice(0, 8); r.total = total; r.sections = AR9.sectionCount(); r.lv = [1, 2, 3].map(n => AR9.sec[n].length).join('');
+    r.bad = bad.slice(0, 8); r.total = total; r.sections = AR9.sectionCount(); r.lv = [1, 2, 3, 4, 5].map(n => AR9.sec[n].length).join('');
+    r.stories = AR9.stories.map(s => [s.qs.length, s.qs.every(q => q.o.length === 4 && q.k >= 0 && q.k < 4 && new Set(q.o.map(x => x.a)).size === 4 && q.en && q.fr && q.o.every(x => x.en && x.fr)), s.gloss.length, s.paras.length].join(':'));
     r.bankBad = AR9.bank.filter(w => !(w.a && w.t && w.en && w.fr && w.e)).length + AR9.sentences.filter(w => !(w.a && w.t && w.en && w.fr && w.e)).length; r.bankN = AR9.bank.length + ':' + AR9.sentences.length;
     const pl = AR9.placement(); r.pl = pl.length; r.plLv = pl.map(q => q.lv).join('');
     r.plBad = pl.filter(q => !(q.answer >= 0 && q.answer < q.opts.length) || new Set(q.opts).size !== q.opts.length).map(q => q.sig);
@@ -115,11 +117,34 @@ const { chromium } = require('playwright');
   // الإعدادات: التشكيل يُخفى
   await p.evaluate(() => { AR9.S.set.tashkeel = false; });
   out.noTash = await p.evaluate(() => AR9.V('أَسَد'));
+  // قصة: اقرأ ثم 10 أسئلة بإجابات صحيحة ← نجمة
+  await p.evaluate(() => AR9.home()); await p.waitForTimeout(150);
+  await click('lv4'); await click('sstory'); await click('read'); await p.waitForTimeout(150);
+  out.storyText = await p.evaluate(() => document.querySelector('.story').textContent.length);
+  await click('gl'); out.gloss = await p.evaluate(() => document.querySelectorAll('.gloss > div').length);
+  await click('q');
+  for (let i = 0; i < 10; i++) { const a = await p.evaluate(() => { const n = +document.querySelector('.top .pill').textContent.split('/')[0].replace(/\D/g,''); return AR9.cur.qs[n - 1].answer; });
+    if (i === 3) { await click('peek'); out.peek = await p.evaluate(() => !!document.querySelector('.peekov')); await click('peek'); }
+    await p.click('[data-k=o' + a + ']'); await p.waitForTimeout(1500); }
+  out.storyDone = await p.evaluate(() => Object.keys(AR9.S.done).filter(k => k.includes('story')));
+  // الأشهر الهجرية تُخفى عند إطفاء المحتوى الإسلامي
+  out.hijri = await p.evaluate(() => { const has = () => AR9.sec[4].filter(s => !(s.islamic && !AR9.islamic)).some(s => s.id === 'hijri'); const a = has(); AR9.islamic = false; const b = has(); AR9.islamic = true; return [a, b]; });
   out.errsAr = p.errs;
   // اللغات: en وfr وtr (تعرض الإنجليزية) وnl
   for (const l of ['en', 'fr', 'tr', 'nl']) { const q = await mk(l); await q.waitForTimeout(150);
     out['lang_' + l] = await q.evaluate(() => [document.documentElement.dir, document.documentElement.lang, document.querySelector('.ttl').textContent.trim()]);
     out['err_' + l] = q.errs; }
+  // اللغة الأم عند أول تشغيل: بلا ?lang تظهر الشاشة، والاختيار يُحفظ
+  const ctx = await b.newContext({ viewport: { width: 1920, height: 1080 } }); const f = await ctx.newPage(); f.errs = []; f.on('pageerror', e => f.errs.push(String(e)));
+  await f.goto(base); await f.waitForFunction(() => window.__ar9ready);
+  out.pick1 = await f.evaluate(() => [...document.querySelectorAll('[data-k^=nl-]')].map(x => x.dataset.k));
+  await f.click('[data-k=nl-fr]'); await f.waitForTimeout(200);
+  out.fr1 = await f.evaluate(() => [K.lang, document.documentElement.dir, document.querySelector('.ttl').textContent.trim(), AR9.S.nl]);
+  await f.goto(base); await f.waitForFunction(() => window.__ar9ready); await f.waitForTimeout(150);
+  out.fr2 = await f.evaluate(() => [!!document.querySelector('[data-k^=nl-]'), K.lang, document.querySelector('.ttl').textContent.trim()]);
+  await f.click('[data-k=skip]'); await f.waitForTimeout(150); await f.click('[data-k=st]'); await f.waitForTimeout(150); await f.click('[data-k=nl]'); await f.waitForTimeout(150);
+  out.cycle = await f.evaluate(() => [K.lang, AR9.S.nl]);
+  out.errPick = f.errs;
   console.log(JSON.stringify(out)); await b.close();
 })().catch(e => { console.log(JSON.stringify({ crash: String(e) })); process.exit(1); });
 """
@@ -142,16 +167,22 @@ else:
     res.append(ok(not d["badStart"], f"كلمة المثال تبدأ بحرفها: {d['badStart']}"))
     res.append(ok(not d["exBad"], f"لكل حرف 3 كلمات بصور (أول/وسط/آخر) والحرف موجود في موضعه فيلوَّن: {d['exBad']}"))
     res.append(ok(not d["noFields"] and not d["groupsBad"], "كل حرف له اسم وصوت ومعنى بالإنجليزية والفرنسية وغيرها"))
-    res.append(ok(d["sections"] == aj["sections"] == 17 and d["lv"] == "764" and d["bankBad"] == 0, f"عدد الأقسام (7+6+4) = app.json، وبنك الكلمات والجمل كامل {d['bankN']}"))
+    res.append(ok(d["sections"] == aj["sections"] == 36 and d["lv"] == "764118" and d["bankBad"] == 0 and d["stories"] == ["10:true:10:2", "10:true:10:2"], f"عدد الأقسام (7+6+4+11+8) = app.json، وبنك الكلمات والجمل كامل {d['bankN']}"))
     res.append(ok(not d["bad"] and d["total"] > 15000, f"{d['total']} سؤالاً مولَّداً: إجابة واحدة صحيحة وخيارات فريدة {d['bad']}"))
     res.append(ok(d["pl"] == 20 and d["plLv"] == "11222334455566778899" and not d["plBad"], f"اختبار المستوى: 20 سؤالاً موزعة {d['plLv']} {d['plBad']}"))
     res.append(ok(o["done"] == ["مستوى1:names"], f"اجتياز اختبار القسم يحفظ النجمة: {o['done']}"))
     res.append(ok(o["resultStars"] == 1, "شاشة النتيجة ظهرت"))
     res.append(ok(o["wrongSaved"] == 1 and o["retryAppended"].endswith("9"), f"الخطأ يُحفظ للمراجعة ويُعاد في آخر التمرين ({o['wrongSaved']}، {o['retryAppended']})"))
-    res.append(ok(o["placed"] == [True, 3], f"اختبار تحديد المستوى يحفظ المستوى المقترح (الأعلى المتاح 3): {o['placed']}"))
+    res.append(ok(o["placed"] == [True, 5], f"اختبار تحديد المستوى يحفظ المستوى المقترح (الأعلى المتاح 5): {o['placed']}"))
     res.append(ok(o["noTash"] == "أسد", "إخفاء التشكيل يعمل"))
     res.append(ok(o["lang_en"][:2] == ["ltr", "en"] and o["lang_fr"][:2] == ["ltr", "fr"] and o["lang_tr"][:2] == ["ltr", "en"] and o["lang_nl"][:2] == ["ltr", "en"], "الاتجاه واللغة: en وfr، والتركية والهولندية تعرضان الإنجليزية"))
     res.append(ok(o["lang_en"][2] == "Arabic Language Curriculum" and o["lang_fr"][2] == "Programme de langue arabe", "العنوان مترجم"))
-    errs = [e for k in ("errsAr", "err_en", "err_fr", "err_tr", "err_nl") for e in o[k]]
+    res.append(ok(o["storyText"] > 200 and o["gloss"] == 10 and o["peek"] and o["storyDone"] == ["مستوى4:story"], f"قراءة النص: النص كامل والكلمات المساعدة (10) والنص أثناء الأسئلة وحفظ النجمة {o['storyDone']}"))
+    res.append(ok(o["hijri"] == [True, False], "قسم الأشهر الهجرية يُخفى عند إطفاء المحتوى الإسلامي"))
+    res.append(ok(o["pick1"] == ["nl-fr", "nl-en", "nl-ar"], "أول تشغيل: اختيار اللغة الأم (فرنسية، إنجليزية، عربية)"))
+    res.append(ok(o["fr1"][:2] == ["fr", "ltr"] and o["fr1"][2] == "Programme de langue arabe" and o["fr1"][3] == "fr", f"اختيار الفرنسية يغيّر الواجهة ويُحفظ: {o['fr1']}"))
+    res.append(ok(o["fr2"] == [False, "fr", "Programme de langue arabe"], f"بعد إعادة الفتح لا تظهر الشاشة وتبقى الفرنسية: {o['fr2']}"))
+    res.append(ok(o["cycle"] == ["en", "en"], f"تغيير اللغة من «العرض»: {o['cycle']}"))
+    errs = [e for k in ("errsAr", "errPick", "err_en", "err_fr", "err_tr", "err_nl") for e in o[k]]
     res.append(ok(not errs, f"لا أخطاء في وحدة التحكم: {errs[:3]}"))
 print(f"{sum(res)}/{len(res)} نجح")
