@@ -1,6 +1,6 @@
 // المستوى 2: الحركات والمدود والنطق (الصفان 1–2). مقاطع، سكون وشدّة، تنوين، مدود، حروف شمسية وقمرية. بلا تقييم نطق: اختيار القراءة الصحيحة.
 (function () {
-  const AR9 = window.AR9, K = window.K, T = (k, v) => K.t(k, v);
+  const AR9 = window.AR9, K = window.K, G = AR9.G, T = (k, v) => K.t(k, v);
   const FA = "\u064E", DA = "\u064F", KA = "\u0650";
   const V3 = [[FA, "a", "فَتْحَة"], [DA, "u", "ضَمَّة"], [KA, "i", "كَسْرَة"]];
   const SYL = ["ب", "ت", "م", "ن", "ل", "ك", "س", "ر", "د", "ف"];
@@ -60,6 +60,32 @@
     AR9.card(`<h2>${T("حروف قمرية")}</h2><div class="bigc ar" style="font-size:9vh">أ ب ج ح خ ع غ ف ق ك م ه و ي</div><div class="forms">${MOON.slice(0, 3).map((w) => `<div><span class="ar">${w[0]}</span><small>${w[1]}</small></div>`).join("")}</div>`),
   ];
 
+
+  // ---- مخارج الحروف: رسم جانبي للفم والحلق مع نقطة المخرج، ولكل مخرج حروفه (التقسيم الكلاسيكي المبسّط)
+  const Z = [
+    { a: "أَقْصَى الحَلْق", en: "deepest throat", fr: "fond de la gorge", L: "ه", x: 300, y: 245 }, { a: "وَسَطُ الحَلْق", en: "middle of the throat", fr: "milieu de la gorge", L: "ع ح", x: 300, y: 200 },
+    { a: "أَدْنَى الحَلْق", en: "upper throat", fr: "haut de la gorge", L: "غ خ", x: 300, y: 155 }, { a: "أَقْصَى اللِّسَان", en: "back of the tongue", fr: "fond de la langue", L: "ق ك", x: 255, y: 128 },
+    { a: "وَسَطُ اللِّسَان", en: "middle of the tongue", fr: "milieu de la langue", L: "ج ش ي", x: 185, y: 100 }, { a: "حَافَّةُ اللِّسَان", en: "edge of the tongue", fr: "bord de la langue", L: "ض ل", x: 150, y: 122 },
+    { a: "طَرَفُ اللِّسَان مَعَ اللِّثَة", en: "tongue tip at the gum ridge", fr: "pointe de la langue aux alvéoles", L: "ن ر ط د ت", x: 90, y: 105 }, { a: "طَرَفُ اللِّسَان مَعَ الثَّنَايَا", en: "tongue tip at the teeth", fr: "pointe de la langue aux dents", L: "ظ ذ ث", x: 58, y: 128 },
+    { a: "صَفِيرُ الأَسْنَان", en: "whistling sounds", fr: "sons sifflants", L: "ص س ز", x: 70, y: 176 }, { a: "الشَّفَتَان", en: "the lips", fr: "les lèvres", L: "ب م و ف", x: 30, y: 156 },
+  ].map((z) => ({ ...z, letters: z.L.split(" ") }));
+  const zoneOf = (c) => Z.find((z) => z.letters.includes(c));
+  const mouth = (z) => `<svg class="mouth" viewBox="0 0 340 290" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <path d="M296 124 L300 30 Q300 6 262 6 L112 6 Q44 6 36 70 L34 96 Q22 104 28 116 L26 200 Q26 226 52 238" fill="none" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/><path d="M52 108 Q150 62 250 98 L292 124" fill="none" stroke="#475569" stroke-width="5" stroke-linecap="round"/>
+    <path d="M58 88 Q150 50 286 78 L296 124" fill="#e0f2fe" stroke="#94a3b8" stroke-width="3" opacity=".7"/>
+    <rect x="46" y="110" width="12" height="26" rx="4" fill="#fff" stroke="#94a3b8" stroke-width="3"/><rect x="46" y="170" width="12" height="26" rx="4" fill="#fff" stroke="#94a3b8" stroke-width="3"/>
+    <path d="M62 180 Q120 150 185 158 Q245 150 280 200 L282 250 L96 238 Z" fill="#fda4af" stroke="#be123c" stroke-width="3"/>
+    <rect x="280" y="124" width="40" height="150" rx="14" fill="#fecdd3" stroke="#be123c" stroke-width="3" opacity=".6"/>
+    <rect x="20" y="120" width="26" height="24" rx="12" fill="#f87171"/><rect x="20" y="166" width="26" height="24" rx="12" fill="#f87171"/>
+    ${z ? `<circle cx="${z.x}" cy="${z.y}" r="17" fill="#fde047" stroke="#dc2626" stroke-width="5"/><circle cx="${z.x}" cy="${z.y}" r="6" fill="#dc2626"/>` : ""}</svg>`;
+  const zname = (z) => G.term(z);
+  const znameQ = () => { const c = R(AR9.letters.filter((x) => zoneOf(x.c))), z = zoneOf(c.c); return G.termQ("mz:" + c.c, `<div class="bigq ar">${c.c}</div>` + q(T("من أين يخرج صوت هذا الحرف؟")), Z, z, 4); };
+  const zdiagQ = () => { const z = R(Z); return G.termQ("md:" + z.a, `<div class="mouthbox">${mouth(z)}</div>` + q(T("ما اسم هذا المخرج؟")), Z, z, 4); };
+  const zletQ = () => { const z = R(Z), right = R(z.letters), wr = K.shuffle(AR9.letters.map((x) => x.c).filter((c) => zoneOf(c) && zoneOf(c) !== z)).slice(0, 3);
+    return G.wordQ("ml:" + z.a + right, `<div class="mouthbox">${mouth(z)}</div><div class="q">${T("أيّ حرف يخرج من هذا المخرج؟")}</div>`, right, wr, { optsCls: "" }); };
+  const zoneCards = () => [G.explain("مخارج الحروف", "لكل حرف مكان يخرج منه الصوت في الحلق أو اللسان أو الشفتين. الألف حرف مدّ يخرج من الجوف (فراغ الفم والحلق).", []), ...Z.map((z) => AR9.card(`<div class="zone"><div class="mouthbox">${mouth(z)}</div>
+    <div class="zinfo"><div class="nm">${AR9.A(z.a)}</div>${K.lang === "ar" ? "" : `<div class="snd2">${K.esc(z[K.lang] || z.en)}</div>`}<div class="zl">${z.letters.map((c) => `<span class="ar">${c}</span>`).join("")}</div></div></div>`))];
+
   const mk = (fns) => (n) => AR9.mix(fns, n);
   AR9.sec[2] = [
     { id: "vowels", ic: "🔠", ti: "الحركات القصيرة", learn: vowelCards, quiz: mk([shortQ, vowelOf, shortQ]) },
@@ -67,6 +93,7 @@
     { id: "tanween", ic: "🔚", ti: "التنوين", learn: tanCards, quiz: mk([tanQ]) },
     { id: "long", ic: "〰️", ti: "المدود", learn: longCards, quiz: mk([longQ, shortLong, longWord]) },
     { id: "sunmoon", ic: "🌗", ti: "الحروف الشمسية والقمرية", learn: sunCards, quiz: mk([sunQ, sunRead, sunQ]) },
-    { id: "test", ic: "🏁", ti: "اختبار المستوى 2", test: () => AR9.mix([shortQ, vowelOf, sukShadQ, tanQ, longQ, shortLong, longWord, sunQ, sunRead], 10) },
+    { id: "zones", ic: "👄", ti: "مخارج الحروف", learn: zoneCards, quiz: mk([znameQ, zdiagQ, zletQ]) },
+    { id: "test", ic: "🏁", ti: "اختبار المستوى 2", test: () => AR9.mix([shortQ, vowelOf, sukShadQ, tanQ, longQ, shortLong, longWord, sunQ, sunRead, znameQ, zletQ], 10) },
   ];
 })();

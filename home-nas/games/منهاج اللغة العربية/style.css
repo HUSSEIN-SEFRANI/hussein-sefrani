@@ -79,3 +79,7 @@ html[dir=rtl] .ml2 { direction: rtl; }
 .cmp { width: 100%; } .cmph { font-size: 6vh; border-bottom: .3vh solid #cbd5e1; padding-bottom: 1vh; margin-bottom: 1vh; } .cmph small { display: block; font-size: 2.8vh; color: #475569; direction: ltr; }
 .cmpr { display: flex; justify-content: space-between; align-items: center; font-size: 4.6vh; padding: .5vh 2vw; border-radius: 2vh; } .cmpr:nth-child(odd) { background: #eff6ff; } .cmpd { font-size: 2.8vh; color: #475569; }
 .csub { font-size: 4.4vh; margin: .8vh 0; color: #12306b; font-weight: 800; } .ctot { font-size: 3.2vh; } .verse + .snd2 { margin-top: 1.6vh; font-size: 2.6vh; }
+.mouthbox { display: flex; justify-content: center; } .mouth { height: 34vh; width: auto; } .prompt .mouth { height: 30vh; }
+.zone { display: flex; align-items: center; gap: 4vw; } .zone .mouth { height: 38vh; } .zinfo { text-align: start; } .zl { display: flex; gap: 1.4vw; font-size: 9vh; margin-top: 1vh; }
+.rootbig { font-size: 10vh; letter-spacing: 2vw; color: #be185d; } .rootfam { display: grid; grid-template-columns: 1fr 1fr; gap: .6vh 3vw; margin-top: 1vh; }
+.dsearch { width: 60vw; margin-top: 1vh; padding: 1.2vh 2vw; font-size: 3.6vh; border: 0; border-radius: 3vh; background: #fff; color: #12306b; box-shadow: 0 .8vh 1.6vh rgba(30,58,138,.15); font-family: inherit; outline: none; text-align: start; }

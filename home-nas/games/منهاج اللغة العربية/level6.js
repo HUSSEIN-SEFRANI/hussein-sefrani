@@ -85,11 +85,34 @@
   const kiCards = () => [G.explain("كان وأخواتها", "تدخل على الجملة الاسمية: ترفع المبتدأ (اسمها) وتنصب الخبر (خبرها): كان الطقسُ بارداً.", [ex("كَانَ الطَّقْسُ بَارِدًا", "", "The weather was cold.", "Le temps était froid.")]),
     G.explain("إنّ وأخواتها", "تدخل على الجملة الاسمية: تنصب المبتدأ (اسمها) وترفع الخبر (خبرها): إنّ العلمَ نورٌ.", [ex("إِنَّ العِلْمَ نُورٌ", "", "Knowledge is light.", "La connaissance est lumière.")])];
 
+
+  // ---- 11) الجذر الثلاثي: عائلة الكلمة
+  const RT = [
+    { r: "ك ت ب", w: [["كَتَبَ", "kataba", "he wrote", "il a écrit"], ["كِتَاب", "kitaab", "book", "livre"], ["كَاتِب", "kaatib", "writer", "écrivain"], ["مَكْتَبَة", "maktaba", "library", "bibliothèque"], ["مَكْتُوب", "maktuub", "written", "écrit"], ["مَكْتَب", "maktab", "office, desk", "bureau"]] },
+    { r: "د ر س", w: [["دَرَسَ", "darasa", "he studied", "il a étudié"], ["دَرْس", "dars", "lesson", "leçon"], ["مَدْرَسَة", "madrasa", "school", "école"], ["مُدَرِّس", "mudarris", "teacher (m.)", "enseignant"], ["دِرَاسَة", "diraasa", "study", "étude"]] },
+    { r: "ع ل م", w: [["عَلِمَ", "'alima", "he knew", "il a su"], ["عِلْم", "'ilm", "knowledge, science", "savoir, science"], ["مُعَلِّم", "mu'allim", "teacher", "professeur"], ["تَعْلِيم", "ta'leem", "education", "enseignement"], ["عَالِم", "'aalim", "scholar, scientist", "savant"], ["مَعْلُومَات", "ma'luumaat", "information", "informations"]] },
+    { r: "ج ل س", w: [["جَلَسَ", "jalasa", "he sat", "il s'est assis"], ["جَالِس", "jaalis", "sitting", "assis"], ["مَجْلِس", "majlis", "council, sitting room", "conseil, salon"], ["جَلْسَة", "jalsa", "session, sitting", "séance"]] },
+    { r: "ف ت ح", w: [["فَتَحَ", "fataha", "he opened", "il a ouvert"], ["مِفْتَاح", "miftaah", "key", "clé"], ["مَفْتُوح", "maftuuh", "open", "ouvert"], ["فَتْحَة", "fatha", "an opening", "une ouverture"]] },
+    { r: "ط ب خ", w: [["طَبَخَ", "tabakha", "he cooked", "il a cuisiné"], ["مَطْبَخ", "matbakh", "kitchen", "cuisine"], ["طَبَّاخ", "tabbaakh", "cook (m.)", "cuisinier"], ["طَبْخَة", "tabkha", "a cooked dish", "un plat cuisiné"]] },
+  ].map((x) => ({ ...x, words: x.w.map((a) => ({ a: a[0], t: a[1], en: a[2], fr: a[3], root: x.r })) }));
+  const rtAll = RT.flatMap((x) => x.words);
+  AR9.words.push(...rtAll.map((w) => ({ a: w.a, t: w.t, en: w.en, fr: w.fr, e: "🌱", lv: 6 })));
+  const rtOf = (r) => ({ a: r, en: r, fr: r });
+  const rootQ = () => { const w = R(rtAll), roots = RT.map((x) => ({ a: x.r, en: x.r, fr: x.r })), right = roots.find((x) => x.a === w.root);
+    return G.termQ("rt:" + w.a, `<div class="word">${AR9.A(w.a)}</div>` + q(T("ما جذر هذه الكلمة؟")), roots, right, 4); };
+  const famQ = () => { const x = R(RT), w = R(x.words), others = K.shuffle(rtAll.filter((y) => y.root !== x.r)).slice(0, 3);
+    return G.wordQ("rf:" + x.r + w.a, `<div class="word"><span class="ar rootbig">${x.r}</span></div>` + q(T("أيّ هذه الكلمات من الجذر نفسه؟")), w.a, others.map((y) => y.a)); };
+  const rtMean = () => { if (K.lang === "ar") return null; const w = R(rtAll), all = K.shuffle([w, ...K.shuffle(rtAll.filter((y) => y !== w && y.en !== w.en)).slice(0, 3)]);
+    return AR9.Q("rm:" + w.a, `<div class="word">${AR9.A(w.a)}</div>` + q(T("ما معنى هذه الكلمة؟")), all.map((y) => `<span class="ml2">${K.esc(K.lang === "fr" ? y.fr : y.en)}</span>`), all.indexOf(w), { optsCls: "txt" }); };
+  const rtCards = () => [G.explain("الجذر الثلاثي", "أغلب كلمات العربية تُبنى من جذر من ثلاثة حروف. إذا عرفتَ الجذر فهمتَ معنى عائلة كاملة من الكلمات: ك ت ب ← كتب، كتاب، كاتب، مكتبة.", []),
+    ...RT.map((x) => AR9.card(`<div class="rootbig ar">${x.r}</div><div class="rootfam">${x.words.map((w) => `<div class="exl"><span class="ar">${K.esc(AR9.V(w.a))}</span>${AR9.LT(w.t)}${AR9.ML(AR9.pickL(w))}</div>`).join("")}</div>`))];
+
   AR9.sec[6] = [
     S("pos", "🏷️", "اسم وفعل وحرف", posCards, mix([posQ])), S("gender", "⚥", "المذكر والمؤنث", genderCards, mix([genderQ, femQ])), S("number", "🔢", "المفرد والمثنى والجمع", numCards, mix([duQ, smQ, sfQ, brQ, ptQ])),
     S("definite", "🔖", "المعرفة والنكرة", defCards, mix([defQ, defPick])), S("mubtada", "🧩", "المبتدأ والخبر", mbCards, mix([mbQ(0), mbQ(1)])), S("fail", "🎯", "الفاعل والمفعول به", fmCards, mix([fmQ(2, "fa"), fmQ(3, "mf")])),
     S("nat", "🎨", "الصفة والحال", naCards, mix([naQ, haQ])), S("idafa", "🔗", "الإضافة", idCards, mix([idQ(1, "md", "ما المضاف في هذه العبارة؟"), idQ(2, "mi", "ما المضاف إليه في هذه العبارة؟")])),
     S("tenses", "⏳", "الماضي والمضارع والأمر", tnCards, mix([tnQ, prQ])), S("kana", "⚙️", "كان وإنّ", kiCards, mix([kiQ])),
-    { id: "test", ic: "🏁", ti: "اختبار المستوى 6", test: () => AR9.mix([posQ, genderQ, femQ, duQ, smQ, ptQ, defQ, mbQ(0), fmQ(2, "fa"), naQ, haQ, idQ(2, "mi", "ما المضاف إليه في هذه العبارة؟"), tnQ, kiQ], 10) },
+    S("roots", "🌱", "الجذر الثلاثي: عائلة الكلمة", rtCards, mix([rootQ, famQ, rtMean, rootQ])),
+    { id: "test", ic: "🏁", ti: "اختبار المستوى 6", test: () => AR9.mix([posQ, genderQ, femQ, duQ, smQ, ptQ, defQ, mbQ(0), fmQ(2, "fa"), naQ, haQ, idQ(2, "mi", "ما المضاف إليه في هذه العبارة؟"), tnQ, kiQ, rootQ, famQ], 10) },
   ];
 })();

@@ -136,6 +136,15 @@ const { chromium } = require('playwright');
     document.querySelector('[data-k=cert]').click(); await new Promise(r => setTimeout(r, 200)); return [!!document.querySelector('.cert'), document.querySelectorAll('.cr').length]; });
   out.final = await p.evaluate(() => { const s = AR9.sec[9].find(x => x.id === 'final'); const qs = s.test(); return [qs.length, new Set(qs.map(x => x.sig)).size]; });
   out.dia = await p.evaluate(() => { AR9.home(); return !!document.querySelector('[data-k=lv10].dia'); });
+  out.zones = await p.evaluate(() => { const s = AR9.sec[2].find(x => x.id === 'zones'); const cards = s.learn(); const svg = cards.filter(c => c.html.includes('<svg')).length;
+    const letters = new Set(); document.createElement('div'); const qs = []; for (let i = 0; i < 60; i++) qs.push(...s.quiz(6)); return [cards.length, svg, qs.length > 200]; });
+  out.roots = await p.evaluate(() => { const s = AR9.sec[6].find(x => x.id === 'roots'); const qs = []; for (let i = 0; i < 60; i++) qs.push(...s.quiz(6)); return [s.learn().length, qs.length > 200]; });
+  // بحث القاموس: بالعربية بلا تشكيل، وبالنطق اللاتيني، وبالمعنى
+  await p.evaluate(() => AR9.home()); await p.waitForTimeout(150); await click('dc');
+  const dsearch = async (v) => { await p.fill('.dsearch', v); await p.waitForTimeout(500); return p.evaluate(() => [...document.querySelectorAll('.drow .dw')].map(x => x.textContent.trim())); };
+  out.dArabic = await dsearch('كتاب'); out.dLatin = await dsearch('kitaab'); out.dMean = await dsearch('library');
+  out.dFocus = await p.evaluate(() => document.activeElement && document.activeElement.className.includes('dsearch'));
+  await p.evaluate(() => { document.querySelector('.dsearch').dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true })); }); out.dStay = await p.evaluate(() => !!document.querySelector('.dsearch'));
   out.errsAr = p.errs;
   // اللغات: en وfr وtr (تعرض الإنجليزية) وnl
   for (const l of ['en', 'fr', 'tr', 'nl']) { const q = await mk(l); await q.waitForTimeout(150);
@@ -174,7 +183,7 @@ else:
     res.append(ok(not d["badStart"], f"كلمة المثال تبدأ بحرفها: {d['badStart']}"))
     res.append(ok(not d["exBad"], f"لكل حرف 3 كلمات بصور (أول/وسط/آخر) والحرف موجود في موضعه فيلوَّن: {d['exBad']}"))
     res.append(ok(not d["noFields"] and not d["groupsBad"], "كل حرف له اسم وصوت ومعنى بالإنجليزية والفرنسية وغيرها"))
-    res.append(ok(d["sections"] == aj["sections"] == 74 and d["lv"] == "7,6,4,11,8,12,7,8,7,4" and d["verses"] == "17:17:true:8" and d["bankBad"] == 0 and d["stories"] == ["10:true:10:2"] * 6, f"عدد الأقسام (7+6+4+11+8+12+7+8+7+4) = app.json، وبنك الكلمات والجمل كامل {d['bankN']}"))
+    res.append(ok(d["sections"] == aj["sections"] == 76 and d["lv"] == "7,7,4,11,8,13,7,8,7,4" and d["verses"] == "17:17:true:8" and d["bankBad"] == 0 and d["stories"] == ["10:true:10:2"] * 6, f"عدد الأقسام (7+7+4+11+8+13+7+8+7+4) = app.json، وبنك الكلمات والجمل كامل {d['bankN']}"))
     res.append(ok(not d["bad"] and d["total"] > 15000, f"{d['total']} سؤالاً مولَّداً: إجابة واحدة صحيحة وخيارات فريدة {d['bad']}"))
     res.append(ok(d["pl"] == 20 and d["plLv"] == "11222334455566778899" and not d["plBad"], f"اختبار المستوى: 20 سؤالاً موزعة {d['plLv']} {d['plBad']}"))
     res.append(ok(o["done"] == ["مستوى1:names"], f"اجتياز اختبار القسم يحفظ النجمة: {o['done']}"))
@@ -186,6 +195,9 @@ else:
     res.append(ok(o["lang_en"][2] == "Arabic Language Curriculum" and o["lang_fr"][2] == "Programme de langue arabe", "العنوان مترجم"))
     res.append(ok(o["storyText"] > 200 and o["gloss"] == 10 and o["peek"] and o["storyDone"] == ["مستوى4:story"], f"قراءة النص: النص كامل والكلمات المساعدة (10) والنص أثناء الأسئلة وحفظ النجمة {o['storyDone']}"))
     res.append(ok(o["cert"] == [True, 9] and o["final"][0] == 20 and o["final"][0] == o["final"][1] and o["dia"], f"شهادة التقدّم (9 مستويات)، واختبار الإتقان 20 سؤالاً فريداً، وبطاقة اللهجات: {o['cert']} {o['final']} {o['dia']}"))
+    res.append(ok(o["zones"][0] == 11 and o["zones"][1] == 10 and o["zones"][2] and o["roots"][0] == 7 and o["roots"][1], f"مخارج الحروف (10 رسوم SVG) والجذر الثلاثي (6 جذور): {o['zones']} {o['roots']}"))
+    strip = lambda L: [re.sub("[\u064B-\u065F\u0670]", "", x) for x in L]
+    res.append(ok("كتاب" in strip(o["dArabic"]) and "كتاب" in strip(o["dLatin"]) and "مكتبة" in strip(o["dMean"]) and o["dFocus"] and o["dStay"], f"بحث القاموس بالعربية والنطق والمعنى، ويبقى المؤشر في الحقل: {o['dArabic'][:2]} {o['dLatin'][:2]} {o['dMean'][:2]}"))
     res.append(ok(o["hijri"] == [True, False], "قسم الأشهر الهجرية يُخفى عند إطفاء المحتوى الإسلامي"))
     res.append(ok(o["pick1"] == ["nl-fr", "nl-en", "nl-ar"], "أول تشغيل: اختيار اللغة الأم (فرنسية، إنجليزية، عربية)"))
     res.append(ok(o["fr1"][:2] == ["fr", "ltr"] and o["fr1"][2] == "Programme de langue arabe" and o["fr1"][3] == "fr", f"اختيار الفرنسية يغيّر الواجهة ويُحفظ: {o['fr1']}"))

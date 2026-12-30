@@ -283,16 +283,31 @@
   AR9.words = AR9.words || [];   // { a, t, en, fr, e, lv }
   function dictScreen(st) {
     K.begin();
-    st = st || { f: "", page: 0 };
-    const norm = (s) => String(s).replace(TASH, "").replace(/[أإآ]/g, "ا");
-    const all = AR9.words.filter((w) => !st.f || norm(w.a)[0] === st.f).sort((a, b) => norm(a.a).localeCompare(norm(b.a), "ar"));
+    st = st || { f: "", q: "", page: 0 };
+    // تطبيع للبحث: بلا تشكيل، والهمزات ألف، والألف المقصورة ياء، والتاء المربوطة هاء، وحروف لاتينية صغيرة
+    const nz = (s) => String(s).replace(TASH, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").toLowerCase().trim();
+    const nq = nz(st.q || "");
+    const hit = (w) => !nq || nz(w.a).includes(nq) || nz(w.t || "").includes(nq) || nz(w.en || "").includes(nq) || nz(w.fr || "").includes(nq);
+    const seen = new Set();   // القاموس: كلمات وعبارات قصيرة (≤ 3 كلمات) بلا تكرار؛ الأبيات والجمل الطويلة لها أقسامها
+    const all = AR9.words.filter((w) => w.a.trim().split(/\s+/).length <= 3 && (!st.f || nz(w.a)[0] === st.f) && hit(w) && !seen.has(nz(w.a) + "|" + (w.t || "")) && seen.add(nz(w.a) + "|" + (w.t || ""))).sort((a, b) => nz(a.a).localeCompare(nz(b.a), "ar"));
     const per = 8, pages = Math.max(1, Math.ceil(all.length / per)), pg = Math.min(st.page, pages - 1);
-    const chips = ["", ...AR9.letters.map((x) => x.c)].map((c) => `<button class="chip f ${st.f === c ? "on" : ""}" ${K.act("c" + (c || "all"), () => K.replace(dictScreen, { f: c, page: 0 }))}>${c ? A(c) : T("الكل")}</button>`).join("");
+    const chips = ["", ...AR9.letters.map((x) => x.c)].map((c) => `<button class="chip f ${st.f === (c ? nz(c) : "") ? "on" : ""}" ${K.act("c" + (c || "all"), () => K.replace(dictScreen, { f: c ? nz(c) : "", fc: c, q: st.q, page: 0 }))}>${c ? A(c) : T("الكل")}</button>`).join("");
     const rows = all.slice(pg * per, pg * per + per).map((w) => `<div class="drow"><span class="emo">${w.e || "•"}</span><span class="dw">${A(w.a)}</span>${LT(w.t)}<span class="dm">${esc(pickL(w) || "")}</span></div>`).join("") || `<div class="sub">${T("لا كلمات بعد")}</div>`;
     K.paint(`<div class="top">${K.backBtn()}<h2 class="ttl">📚 ${T("القاموس")}</h2><span class="pill">${Nm(all.length)}</span></div>
+      <input class="dsearch f" data-k="sq" type="search" value="${esc(st.q || "")}" placeholder="🔍 ${esc(T("اكتب كلمة عربية أو نطقها أو معناها"))}" autocomplete="off" spellcheck="false">
       <div class="chips">${chips}</div><div class="dlist">${rows}</div>
       <div class="nav">${pg > 0 ? `<button class="btn f" ${K.act("pp", () => K.replace(dictScreen, { ...st, page: pg - 1 }))}>${T("السابق")}</button>` : ""}
-      ${pg < pages - 1 ? `<button class="btn f" ${K.act("np", () => K.replace(dictScreen, { ...st, page: pg + 1 }))}>${T("التالي")}</button>` : ""}</div>${K.HELP}`, st.f ? "c" + st.f : "call");
+      ${pg < pages - 1 ? `<button class="btn f" ${K.act("np", () => K.replace(dictScreen, { ...st, page: pg + 1 }))}>${T("التالي")}</button>` : ""}</div>${K.HELP}`, st.fc ? "c" + st.fc : "call");
+    // حقل البحث: الضغط عليه (أو Enter بعد التنقل إليه) يبدأ الكتابة؛ الأسهم وEnter وEsc تُخرج منه، ولا يُعدّ Backspace رجوعاً أثناء الكتابة
+    const inp = K.app.querySelector(".dsearch");
+    K.act("sq", () => { inp.focus(); });
+    let tm = 0;
+    inp.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(() => { const v = inp.value; K.replace(dictScreen, { f: st.f, fc: st.fc, q: v, page: 0 }); const n = K.app.querySelector(".dsearch"); n.focus(); n.setSelectionRange(v.length, v.length); }, 250); });
+    inp.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter" || e.key === "ArrowDown" || e.key === "Escape") { e.preventDefault(); inp.blur(); if (e.key === "ArrowDown") K.move("down"); }
+      if (e.key === "ArrowUp") { e.preventDefault(); inp.blur(); K.move("up"); }
+    });
   }
 
   // ---------------------------------------------------------------- الإعدادات
