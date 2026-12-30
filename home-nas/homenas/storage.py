@@ -46,13 +46,14 @@ THUMB_DIRS = ("thumbs", "previews", "fthumbs", "fpreview", "tvpdf")   # تُصن
 _lock = threading.Lock()
 
 
-def helper(*args, timeout=60) -> tuple[bool, str]:
+def helper(*args, timeout=60, nice=False) -> tuple[bool, str]:
     fake = os.environ.get("HSEF_EXTRAS_FAKE") == "1"
     if not fake and not (APPLIANCE and os.path.exists(HELPER)):
         return False, "not available"
     cmd = [HELPER, *args] if not fake else ["python3", str(Path(__file__).resolve().parent.parent / "appliance" / "hsef-extras"), *args]
+    pre = ["nice", "-n", "19", "ionice", "-c3"] if nice and shutil.which("ionice") else []   # البند 152: قياس بطيء بلا إبطاء الواجهة
     try:
-        r = subprocess.run(cmd if fake else ["sudo", "-n", *cmd], capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(pre + (cmd if fake else ["sudo", "-n", *cmd]), capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         return False, "timeout"
     return r.returncode == 0, (r.stdout if r.returncode == 0 else (r.stderr or r.stdout)).strip()
@@ -146,7 +147,60 @@ def usage_result(data_paths):
     return _usage["result"]
 
 
+# ----------------------------------------------------------------------------- البند 152: تفصيل «النظام والبرامج»
+_sysu = {"running": False, "result": None}
+SYS_PARTS = {   # id ← (الاسم، الترتيب)
+    "usr": "النظام والبرامج", "logs": "سجلات النظام", "db": "قاعدة بيانات HOME ANAB",
+    "updates": "التحديثات والنسخة السابقة", "apt": "ذاكرة الحزم المؤقتة", "tmp": "ملفات مؤقتة",
+    "faces": "تعريفات الوجوه ونماذجها", "chromium": "كروميوم التلفاز", "other": "أخرى"}
+SYS_FILE = "system-usage.json"
+LOGS_KEEP_DAYS = 365
+
+
+def sysusage_result(data_paths):
+    if _sysu["result"] is None:
+        try:
+            _sysu["result"] = json.loads((data_paths.cache / SYS_FILE).read_text())
+        except (OSError, ValueError):
+            pass
+    return _sysu["result"]
+
+
+def _compute_sys(data_paths):
+    try:
+        ok, out = helper("system-usage", timeout=900, nice=True)
+        if not ok:
+            return
+        res = json.loads(out)
+        merged = {}
+        for x in res.get("parts", []):
+            k = "tmp" if x["id"] == "tmp_data" else x["id"]   # @system/tmp مع المؤقتات
+            m = merged.setdefault(k, {"id": k, "size": 0, "fs": x["fs"]})
+            m["size"] += int(x["size"])
+        res["parts"] = list(merged.values())
+        try:
+            (data_paths.cache / SYS_FILE).write_text(json.dumps(res))
+        except OSError:
+            pass
+        _sysu["result"] = res
+    except Exception:   # noqa: BLE001  فشل القياس لا يوقف شيئاً
+        pass
+    finally:
+        _sysu["running"] = False
+
+
+def start_sysusage():
+    if not available():
+        return
+    with _lock:
+        if _sysu["running"]:
+            return
+        _sysu["running"] = True
+    threading.Thread(target=_compute_sys, args=(paths(),), daemon=True).start()
+
+
 def start_usage():
+    start_sysusage()
     with _lock:
         if _usage["running"]:
             return
@@ -532,7 +586,8 @@ def api_storage():
             d["fresh"] = True
             d["plan"] = fresh[d["name"]]["plan"]
     return jsonify(available=available(), disks=disks, arrays=arrays, volumes=_volumes(),
-                   usage=usage_result(paths()), usage_running=_usage["running"], op=_op_status(),
+                   usage=usage_result(paths()), usage_running=_usage["running"], sysusage=sysusage_result(paths()),
+                   sysusage_running=_sysu["running"], op=_op_status(),
                    confirm_word=CONFIRM_WORD, ops=OP_LABEL, system=info["system"],
                    pools=pools(disks, arrays, folders), pool_levels=pool_levels_meta())
 
@@ -586,6 +641,45 @@ def api_storage_usage():
 def api_storage_usage_last():
     """البند 93: آخر حساب لـ«من يشغل المساحة» (لـ«نظرة عامة») بلا بدء حساب جديد."""
     return jsonify(usage=usage_result(paths()), running=_usage["running"])
+
+
+def _old_logs_where():
+    from datetime import datetime, timedelta
+    return (datetime.now() - timedelta(days=LOGS_KEEP_DAYS)).isoformat(timespec="seconds")
+
+
+@bp.post("/api/admin/storage/system-clean")
+@admin_required
+def api_system_clean():
+    """البند 152: «تنظيف الملفات غير الضرورية». {apply: false} معاينة، {apply: true, logs: bool} تنفيذ.
+    القائمة ثابتة داخل hsef-extras system-clean؛ لا يُرسَل أي مسار من العميل. سجل النشاط الأقدم من سنة اختياري."""
+    d = body()
+    apply = bool(d.get("apply"))
+    if not available():
+        abort(400, "التنظيف غير متاح هنا")
+    ok, out = helper("system-clean", "--apply" if apply else "--dry-run", timeout=600, nice=True)
+    if not ok:
+        abort(500, (out or "تعذّر التنظيف")[-300:])
+    res = json.loads(out)
+    db = get_db()
+    cut = _old_logs_where()
+    n_old = db.execute("SELECT COUNT(*) FROM logs WHERE ts < ?", (cut,)).fetchone()[0]
+    row = db.execute("SELECT COALESCE(AVG(LENGTH(COALESCE(detail,''))+LENGTH(COALESCE(action,''))+60),0) FROM logs WHERE ts < ?", (cut,)).fetchone()[0]
+    logs_bytes = int(n_old * row)
+    freed_logs = 0
+    if apply and d.get("logs") and n_old:
+        db.execute("DELETE FROM logs WHERE ts < ?", (cut,))
+        db.commit()
+        db.execute("VACUUM")
+        freed_logs = logs_bytes
+    res["logs"] = {"count": n_old, "bytes": logs_bytes, "applied": freed_logs > 0}
+    if apply:
+        res["total"] = res["total"] + freed_logs
+        log_action("تنظيف الملفات غير الضرورية", f"{res['total'] // MIB} MB")
+        start_sysusage()
+    else:
+        res["total"] = res["total"]
+    return jsonify(res)
 
 
 @bp.get("/api/admin/storage/op")

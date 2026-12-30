@@ -847,6 +847,19 @@ const CP = {
     const PAL = ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#8b5cf6', '#ef4444', '#84cc16', '#f97316', '#14b8a6', '#a855f7', '#eab308'];
     const KIND = { photo: ['🖼️ صور', '#ec4899'], video: ['🎬 فيديو', '#8b5cf6'], audio: ['🎵 صوت', '#06b6d4'], doc: ['📄 مستندات', '#f59e0b'], archive: ['📦 أرشيف وبرامج', '#84cc16'], other: ['📁 أخرى', '#94a3b8'] };
     let usageView = 'place';
+    let sysu = d.sysusage;
+    const SYSN = { usr: 'النظام والبرامج', logs: 'سجلات النظام', db: 'قاعدة بيانات HOME ANAB', updates: 'التحديثات والنسخة السابقة', apt: 'ذاكرة الحزم المؤقتة', tmp: 'ملفات مؤقتة', faces: 'تعريفات الوجوه ونماذجها', chromium: 'كروميوم التلفاز', other: 'أخرى' };
+    // البند 152: «النظام والبرامج» مفصّلاً؛ المتبقي بنداً مستقلاً ليتطابق المجموع مع الرقم المعروض (الأجزاء الأكبر من الفرق الحيّ تُصغَّر بالنسبة)
+    const sysBreak = (su, total) => {
+      if (!su || !(total > 0)) return [];
+      let parts = (su.parts || []).filter((x) => x.size > 0 && (su.same_fs || x.fs === 'data'));
+      const s0 = parts.reduce((n, x) => n + x.size, 0);
+      if (s0 > total) parts = parts.map((x) => ({ ...x, size: Math.floor(x.size * total / s0) }));
+      const s1 = parts.reduce((n, x) => n + x.size, 0);
+      const kids = parts.sort((x, y) => y.size - x.size).map((x) => ({ name: SYSN[x.id] || x.id, total: x.size }));
+      if (total - s1 > 0) kids.push({ name: 'ملفات أُضيفت بعد آخر حساب', total: total - s1 });
+      return kids;
+    };
     const donut = (segs, total, center) => {
       let a0 = -Math.PI / 2;
       const R = 80, r = 54, cx = 100, cy = 100;
@@ -878,7 +891,7 @@ const CP = {
       }
       if (vol) {
         const sys = Math.max(0, vol.used - (usageView === 'kind' ? sum(segs) : known));
-        if (sys > vol.total * 0.005) segs.push({ name: '⚙️ النظام والبرامج', total: sys, color: '#64748b', group: 'النظام', sys: true });
+        if (sys > vol.total * 0.005) segs.push({ name: '⚙️ النظام والبرامج', total: sys, color: '#64748b', group: 'النظام', sys: true, children: sysBreak(sysu, sys) });
       }
       // الحلقة = المستعمل فقط (حتى تظهر الأجزاء الصغيرة)، والشريط فوق القائمة = القرص كله: مستعمل وفارغ
       const used = Math.max(1, sum(segs));
@@ -895,6 +908,7 @@ const CP = {
         return `${head}<div class="us-row${kids.length ? ' has' : ''}${x.free ? ' free' : ''}" data-i="${i}" tabindex="0">
           <span class="dot" style="background:${x.color}"></span><span class="nm" translate="no">${esc(x.name)}${kids.length ? ' <i class="arr">‹</i>' : ''}</span>
           ${x.clear && x.total ? `<button class="btn ghost sm" data-clear="${x.clear}" style="padding:0 8px">تفريغ</button>` : ''}
+          ${x.sys && d.available ? `<button class="btn ghost sm" data-clean="1" style="padding:0 8px">🧹 تنظيف الملفات غير الضرورية</button>` : ''}
           <span class="pc muted">${pct(x.total)}</span><b class="sz" dir="ltr" translate="no">${fmtSize(x.total)}</b>
           ${x.free ? '' : `<div class="us-bar"><i style="--w:${Math.max(0.5, 100 * x.total / top)}%;background:${x.color}"></i></div>`}
           ${kids.length ? `<div class="us-kids" hidden>${kids.map((c) => `<div class="us-kid"><span translate="no">${esc(c.name)}</span><span dir="ltr" class="muted" translate="no">${fmtSize(c.total)}</span>
@@ -915,7 +929,7 @@ const CP = {
       $$('.us-row', ub).forEach((row) => {
         row.onmouseenter = row.onfocus = () => hl(row.dataset.i);
         row.onmouseleave = row.onblur = () => hl(null);
-        row.onclick = (e) => { if (e.target.closest('[data-clear]')) return; const k = $('.us-kids', row); if (k) { k.hidden = !k.hidden; row.classList.toggle('open', !k.hidden); } };
+        row.onclick = (e) => { if (e.target.closest('[data-clear],[data-clean]')) return; const k = $('.us-kids', row); if (k) { k.hidden = !k.hidden; row.classList.toggle('open', !k.hidden); } };
         row.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.onclick(e); } };
       });
       $$('.dn-seg', ub).forEach((sg) => {
@@ -923,6 +937,7 @@ const CP = {
         sg.onclick = () => { const row = $(`.us-row[data-i="${sg.dataset.i}"]`, ub); if (row) { row.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); row.click(); } };
       });
       $$('[data-v]', ub).forEach((b) => (b.onclick = () => { usageView = b.dataset.v; drawUsage(u, running); }));
+      $$('[data-clean]', ub).forEach((b) => (b.onclick = cleanSys));
       $$('[data-clear]', ub).forEach((b) => (b.onclick = async () => {
         const tv = b.dataset.clear === 'tv-video';
         if (!(await confirmBox(tv ? 'تُحذف كل نسخ الفيديو المجهّزة للتلفاز. الأصل لا يُمس، ويُجهَّز الفيديو من جديد عند تشغيله أو في الخلفية.' : 'تُحذف كل مصغرات الصور والمعاينات، وتُصنع من جديد عند فتح الصور.', { ok: 'تفريغ' }))) return;
@@ -930,10 +945,30 @@ const CP = {
         if (r) { toast(`تم تحرير ${fmtSize(r.freed)}`, 'ok'); drawUsage(r.usage, false); }
       }));
     };
+    const CLEAN_N = { apt: 'ذاكرة الحزم المؤقتة', logs: 'سجلات النظام القديمة', tmp: 'ملفات مؤقتة قديمة', crash: 'تقارير الأعطال', chromium: 'ذاكرة متصفح التلفاز المؤقتة' };
+    const cleanSys = async () => {
+      const pre = await guard(() => api.post('/api/admin/storage/system-clean', { apply: false }));
+      if (!pre) return;
+      const lg = pre.logs || { count: 0, bytes: 0 };
+      const body = h(`<div><p>يُنظَّف من القرص ما يُصنع من جديد وحده أو لا حاجة له، ولا يُمس شيء من ملفات العائلة ولا سلال المحذوفات ولا النسخ الاحتياطية ولا الإعدادات.</p>
+        <ul class="small clean-list" style="line-height:1.9">${pre.items.map((x) => `<li>${esc(CLEAN_N[x.id] || x.label)}: <b dir="ltr">${fmtSize(x.bytes)}</b>${x.skipped ? ' <span class="muted">الشاشة تعمل الآن فلا يُلمس</span>' : ''}</li>`).join('')}</ul>
+        ${lg.count ? `<label class="check"><input type="checkbox" name="lg"> حذف سجل النشاط الأقدم من سنة <span dir="ltr" class="muted">${lg.count} · ${fmtSize(lg.bytes)}</span></label>` : ''}
+        <p class="muted small">يتوفر نحو <b dir="ltr" class="clean-total">${fmtSize(pre.total)}</b>. التنظيف لا يوقف أي خدمة.</p></div>`);
+      const cb = $('[name=lg]', body), tot = $('.clean-total', body);
+      if (cb) cb.onchange = () => { tot.textContent = fmtSize(pre.total + (cb.checked ? lg.bytes : 0)); };
+      const go1 = await modal({ title: '🧹 تنظيف الملفات غير الضرورية', body, buttons: [{ label: 'إلغاء', value: null }, { label: 'تنظيف', cls: 'primary', value: true }] });
+      if (!go1) return;
+      const r = await guard(() => api.post('/api/admin/storage/system-clean', { apply: true, logs: !!(cb && cb.checked) }));
+      if (r) {
+        toast(`تحرّر ${fmtSize(r.total)}`, 'ok');
+        const f = await api.get('/api/admin/storage').catch(() => null);
+        if (f) { d.volumes = f.volumes; sysu = f.sysusage; drawUsage(f.usage, f.usage_running); if (f.sysusage_running) pollUsage(); }
+      }
+    };
     drawUsage(d.usage, d.usage_running);
     let up = 0;
-    const pollUsage = () => { clearTimeout(up); up = setTimeout(async () => { if (!uc.isConnected) return; const r = await api.get('/api/admin/storage').catch(() => null); if (!r) return; drawUsage(r.usage, r.usage_running); if (r.usage_running) pollUsage(); }, 4000); };
-    if (d.usage_running) pollUsage();
+    const pollUsage = () => { clearTimeout(up); up = setTimeout(async () => { if (!uc.isConnected) return; const r = await api.get('/api/admin/storage').catch(() => null); if (!r) return; sysu = r.sysusage; d.volumes = r.volumes; drawUsage(r.usage, r.usage_running); if (r.usage_running || r.sysusage_running) pollUsage(); }, 4000); };
+    if (d.usage_running || d.sysusage_running) pollUsage();
     $('[data-x=usage]', uc).onclick = async () => { if (await guard(() => api.post('/api/admin/storage/usage'))) { drawUsage(d.usage, true); pollUsage(); } };
 
     // ---- سلة المحذوفات (البند 16)
