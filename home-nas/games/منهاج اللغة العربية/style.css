@@ -50,3 +50,9 @@ html[dir=ltr] .top { direction: ltr; }
 html[dir=rtl] .ml2 { direction: rtl; }
 .opts.txt .opt { height: auto; min-height: 13vh; flex-direction: column; }
 .card h2 { margin: 0 0 1vh; }
+.hl { color: #e11d48; }
+.exhead { display: flex; align-items: center; gap: 2.5vw; } .bigc2 { font-size: 13vh; line-height: 1.1; }
+.exrow { display: flex; gap: 2vw; justify-content: center; margin-top: 1vh; }
+.ex { background: #eff6ff; border-radius: 3vh; padding: 1.4vh 1.2vw; width: 25vw; display: flex; flex-direction: column; align-items: center; gap: .4vh; font-size: 3vh; }
+.exe { font-size: 11vh; } .exw { font-size: 8vh; line-height: 1.4; } .exp { font-size: 2.5vh; color: #475569; font-weight: 700; }
+.prompt .word .hl, .card .word .hl { color: #e11d48; }

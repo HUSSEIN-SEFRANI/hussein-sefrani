@@ -34,6 +34,11 @@
     const opts = K.shuffle(["iso", "ini", "mid", "fin"]);
     return AR9.Q("wf:" + t + x.c, q(T("أيّ شكل للحرف {c} يأتي", { c: x.c }) + " <b>" + T(formLbl[t]) + "</b>" + T("؟")), opts.map((k) => `<span class="ar">${x.f[k]}</span>`), opts.indexOf(t), {});
   };
+  const posQ = () => {
+    const x = R(), e = x.ex[(Math.random() * 3) | 0], keys = ["start", "mid", "end"], opts = K.shuffle(keys.slice());
+    return AR9.Q("ps:" + x.c + e.pos, `<span class="emo">${e.e}</span><div class="word">${AR9.mark(e.a, x.c, e.pos)} ${AR9.LT(e.t)}</div>` + q(T("أين يقع الحرف {c} في هذه الكلمة؟", { c: x.c })),
+      opts.map((k) => T(posLbl[k])), opts.indexOf(e.pos), { optsCls: "txt" });
+  };
   const nonJoin = () => { const nj = Ls.filter((x) => !x.j), x = nj[(Math.random() * nj.length) | 0], p = AR9.pick(x, [...K.shuffle(Ls.filter((y) => y.j)).slice(0, 3)], 4, (y) => y.c);
     return AR9.Q("nj:" + x.c, q(T("أيّ هذه الحروف لا يتصل بما بعده؟")), p.arr.map(letterOpt), p.ans, { expl: T("لا تتصل: ا د ذ ر ز و") }); };
   const joins = () => { const js = Ls.filter((x) => x.j), x = js[(Math.random() * js.length) | 0], p = AR9.pick(x, Ls.filter((y) => !y.j), 4, (y) => y.c);
@@ -52,8 +57,11 @@
   const letterCard = (x) => AR9.card(`<div class="bigc ar">${x.c}</div><div class="nm">${AR9.A(x.n)} ${AR9.LT(x.nt)}</div>
       ${AR9.pickL(x.s) ? `<div class="snd2">${K.esc(AR9.pickL(x.s))}</div>` : ""}
       <div class="word"><span class="emo">${x.w.e}</span>${AR9.A(x.w.a)} ${AR9.LT(x.w.t)} ${AR9.ML(AR9.pickL(x.w))}</div>`, "l" + x.i);
-  const wordCard = (x) => AR9.card(`<div class="bigc emo">${x.w.e}</div><div class="word">${AR9.A(x.w.a)}</div><div>${AR9.LT(x.w.t)} ${AR9.ML(AR9.pickL(x.w))}</div>
-      <div class="snd2">${T("الكلمة تبدأ بالحرف")} <span class="ar">${x.c}</span></div>`, "lw" + x.i);
+  const posLbl = { start: "في أول الكلمة", mid: "في وسط الكلمة", end: "في آخر الكلمة" };
+  // بطاقة الحرف: ثلاث كلمات بصورة، والحرف ملوَّن داخل كل كلمة (أول الكلمة، وسطها، آخرها)
+  const wordCard = (x) => AR9.card(`<div class="exhead"><span class="bigc2 ar hl">${x.c}</span><span class="nm">${AR9.A(x.n)} ${AR9.LT(x.nt)}</span></div>
+      <div class="exrow">${x.ex.map((e) => `<div class="ex"><span class="emo exe">${e.e}</span><div class="exw">${AR9.mark(e.a, x.c, e.pos)}</div>
+        <div>${AR9.LT(e.t)} ${AR9.ML(AR9.pickL(e))}</div><small class="exp"><span class="ar hl">${x.c}</span> ${T(posLbl[e.pos])}</small></div>`).join("")}</div>`, "lw" + x.i);
   const formsCard = (x) => {
     const lab = (k, t) => `<div><span class="ar">${x.f[k]}</span><small>${T(t)}</small></div>`;
     return AR9.card(`<div class="nm">${AR9.A(x.n)} ${AR9.LT(x.nt)}</div><div class="forms">${lab("iso", "منفصل")}${x.j ? lab("ini", "أول") + lab("mid", "وسط") : ""}${lab("fin", "آخر")}</div>
@@ -73,10 +81,10 @@
   const pickMk = (fns) => (n) => AR9.mix(fns, n);
   AR9.sec[1] = [
     { id: "names", ic: "🔤", ti: "أسماء الحروف", learn: () => Ls.map(letterCard), quiz: pickMk([nameOf, letterOf, nameOf, letterOf, soundOf]) },
-    { id: "words", ic: "🖼️", ti: "الحرف والكلمة", learn: () => Ls.map(wordCard), quiz: pickMk([wordInitial, letterWord]) },
+    { id: "words", ic: "🖼️", ti: "الحرف والكلمة", learn: () => Ls.map(wordCard), quiz: pickMk([wordInitial, posQ, letterWord, posQ]) },
     { id: "forms", ic: "✍️", ti: "شكل الحرف في الكلمة", learn: () => Ls.map(formsCard), quiz: pickMk([formToIso, whichForm]) },
     { id: "nojoin", ic: "✂️", ti: "حروف لا تتصل", learn: nonJoinCards, quiz: pickMk([nonJoin, joins]) },
     { id: "dots", ic: "🔎", ti: "الحروف المتشابهة والنقاط", learn: groupCards, quiz: pickMk([dotsQ, dotsOf, dotsQ]) },
-    { id: "test", ic: "🏁", ti: "اختبار المستوى 1", test: () => AR9.mix([nameOf, letterOf, soundOf, wordInitial, formToIso, whichForm, nonJoin, joins, dotsQ, dotsOf, letterWord], 10) },
+    { id: "test", ic: "🏁", ti: "اختبار المستوى 1", test: () => AR9.mix([nameOf, letterOf, soundOf, wordInitial, posQ, formToIso, whichForm, nonJoin, joins, dotsQ, dotsOf, letterWord], 10) },
   ];
 })();

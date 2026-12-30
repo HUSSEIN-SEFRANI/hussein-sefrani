@@ -3,6 +3,7 @@
 K.strings({
   en: {
     "؟": "?",
+    "أين يقع الحرف {c} في هذه الكلمة؟": "Where is the letter {c} in this word?",
     "أحسنت! 👏": "Well done! 👏", "رائع! 🌟": "Great! 🌟", "ممتاز! 🎉": "Excellent! 🎉", "صحيح! ✅": "Correct! ✅",
     "أهلاً بك! هل تريد معرفة مستواك أولاً؟": "Welcome! Would you like to find your level first?",
     "اختبار تحديد المستوى": "Placement test", "ابدأ من المستوى 1": "Start from level 1", "قريباً": "Coming soon", "مستواك": "Your level",
@@ -49,6 +50,7 @@ K.strings({
   },
   fr: {
     "؟": " ?",
+    "أين يقع الحرف {c} في هذه الكلمة؟": "Où se trouve la lettre {c} dans ce mot ?",
     "أحسنت! 👏": "Bravo ! 👏", "رائع! 🌟": "Super ! 🌟", "ممتاز! 🎉": "Excellent ! 🎉", "صحيح! ✅": "Correct ! ✅",
     "أهلاً بك! هل تريد معرفة مستواك أولاً؟": "Bienvenue ! Voulez-vous d'abord connaître votre niveau ?",
     "اختبار تحديد المستوى": "Test de niveau", "ابدأ من المستوى 1": "Commencer au niveau 1", "قريباً": "Bientôt", "مستواك": "Votre niveau",

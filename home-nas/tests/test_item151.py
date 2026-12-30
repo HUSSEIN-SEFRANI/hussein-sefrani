@@ -60,6 +60,7 @@ const { chromium } = require('playwright');
     r.badStart = L.filter(x => strip(x.w.a)[0] !== x.c).map(x => x.c);
     r.noFields = L.filter(x => !(x.n && x.nt && x.sd && x.s.en && x.s.fr && x.w.en && x.w.fr && x.w.e && x.w.t)).map(x => x.c);
     r.sd = new Set(L.map(x => x.sd)).size;
+    r.exBad = []; for (const x of L) { if (!x.ex || x.ex.length !== 3) { r.exBad.push(x.c + ':n'); continue; } for (const e of x.ex) { if (AR9.markIndex(e.a, x.c, e.pos) < 0 || !(e.en && e.fr && e.e && e.t)) r.exBad.push(x.c + ':' + e.pos); } }
     r.groupsBad = AR9.groups.flat().filter(c => !AR9.byChar[c]);
     // الأسئلة: كل سؤال له إجابة واحدة صحيحة ضمن خيارات غير مكررة
     const bad = []; let total = 0;
@@ -121,6 +122,7 @@ else:
     res.append(ok(d["n"] == 28 and d["uniq"] == 28 and d["sd"] == 28, "28 حرفاً فريداً بأصوات لاتينية متمايزة"))
     res.append(ok(d["nonjoin"] == "ادذرزو", "الحروف التي لا تتصل: ادذرزو (" + d["nonjoin"] + ")"))
     res.append(ok(not d["badStart"], f"كلمة المثال تبدأ بحرفها: {d['badStart']}"))
+    res.append(ok(not d["exBad"], f"لكل حرف 3 كلمات بصور (أول/وسط/آخر) والحرف موجود في موضعه فيلوَّن: {d['exBad']}"))
     res.append(ok(not d["noFields"] and not d["groupsBad"], "كل حرف له اسم وصوت ومعنى بالإنجليزية والفرنسية وغيرها"))
     res.append(ok(d["sections"] == aj["sections"] == 6, "عدد أقسام المستوى 1 = app.json"))
     res.append(ok(not d["bad"] and d["total"] > 5000, f"{d['total']} سؤالاً مولَّداً: إجابة واحدة صحيحة وخيارات فريدة {d['bad']}"))
