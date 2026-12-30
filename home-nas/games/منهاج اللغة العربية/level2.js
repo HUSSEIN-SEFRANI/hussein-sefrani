@@ -1,0 +1,72 @@
+// المستوى 2: الحركات والمدود والنطق (الصفان 1–2). مقاطع، سكون وشدّة، تنوين، مدود، حروف شمسية وقمرية. بلا تقييم نطق: اختيار القراءة الصحيحة.
+(function () {
+  const AR9 = window.AR9, K = window.K, T = (k, v) => K.t(k, v);
+  const FA = "\u064E", DA = "\u064F", KA = "\u0650";
+  const V3 = [[FA, "a", "فَتْحَة"], [DA, "u", "ضَمَّة"], [KA, "i", "كَسْرَة"]];
+  const SYL = ["ب", "ت", "م", "ن", "ل", "ك", "س", "ر", "د", "ف"];
+  const R = (a) => a[(Math.random() * a.length) | 0];
+  const q = (t) => `<div class="q">${t}</div>`, lat = (t) => `<span class="lt big2">${t}</span>`;
+  const sd = (c) => AR9.byChar[c].sd.toLowerCase();
+  const bigq = (c) => `<div class="bigq ar">${c}</div>`;
+  const latOpts = (right, wrongs) => { const all = K.shuffle([right, ...wrongs]); return { opts: all.map(lat), ans: all.indexOf(right) }; };
+
+  // ---- مقطع قصير: حرف + حركة
+  const shortQ = () => { const c = R(SYL), v = R(V3), right = sd(c) + v[1], wr = [...new Set(V3.filter((x) => x !== v).map((x) => sd(c) + x[1]).concat([sd(R(SYL.filter((y) => y !== c))) + v[1]]))];
+    const p = latOpts(right, wr); return AR9.Q("sh:" + c + v[1], bigq(c + v[0]) + q(T("كيف يُقرأ هذا المقطع؟")), p.opts, p.ans); };
+  const vowelOf = () => { const c = R(SYL), v = R(V3), opts = K.shuffle(V3.slice());
+    return AR9.Q("vw:" + c + v[1], bigq(c + v[0]) + q(T("ما الحركة على هذا الحرف؟")), opts.map((x) => AR9.A(x[2])), opts.indexOf(v), { optsCls: "txt" }); };
+  const vowelCards = () => V3.map((v) => AR9.card(`<h2>${AR9.A(v[2])}</h2><div class="forms">${["ب", "م", "ل"].map((c) => `<div><span class="ar">${c + v[0]}</span><small>${sd(c) + v[1]}</small></div>`).join("")}</div>
+    <p>${T(v[1] === "a" ? "الفتحة: صوت «a» قصير فوق الحرف" : v[1] === "u" ? "الضمة: صوت «u» قصير فوق الحرف" : "الكسرة: صوت «i» قصير تحت الحرف")}</p>`));
+
+  // ---- سكون وشدّة
+  const SS = [["كَلْب", "kalb", ["kalab", "kilb", "kulb"], "🐶"], ["شَمْس", "shams", ["shamas", "shims", "shums"], "☀️"], ["قِرْد", "qird", ["qarad", "qurd", "qirad"], "🐒"], ["بَيْت", "bayt", ["bayat", "bit", "bayit"], "🏠"],
+    ["دُبّ", "dubb", ["dub", "dabb", "dubab"], "🐻"], ["أُمّ", "umm", ["um", "amm", "umam"], "👩"], ["جَدّ", "jadd", ["jad", "judd", "jidd"], "👴"], ["قِطّ", "qitt", ["qit", "qatt", "qutt"], "🐱"]];
+  const sukShadQ = () => { const w = R(SS), p = latOpts(w[1], w[2]); return AR9.Q("ss:" + w[1], `<span class="emo">${w[3]}</span><div class="word">${AR9.A(w[0])}</div>` + q(T("كيف تُقرأ هذه الكلمة؟")), p.opts, p.ans); };
+  const sukCards = () => [
+    AR9.card(`<h2>${T("السكون")}</h2><div class="forms"><div><span class="ar">بْ</span><small>b</small></div><div><span class="ar">كَلْب</span><small>kalb</small></div></div><p>${T("السكون ( ْ ) يعني أن الحرف بلا حركة: نقرؤه ساكناً ونصله بما بعده.")}</p>`),
+    AR9.card(`<h2>${T("الشدّة")}</h2><div class="forms"><div><span class="ar">دُبّ</span><small>dubb</small></div><div><span class="ar">أُمّ</span><small>umm</small></div></div><p>${T("الشدّة ( ّ ) تعني أن الحرف مكرَّر: حرف ساكن ثم حرف متحرك. نقرؤه مرتين وبصوت أقوى.")}</p>`),
+  ];
+
+  // ---- تنوين
+  const TN = [["كِتَابٌ", "kitaabun", "ـٌ"], ["كِتَابًا", "kitaaban", "ـً"], ["كِتَابٍ", "kitaabin", "ـٍ"], ["بَيْتٌ", "baytun", "ـٌ"], ["بَيْتًا", "baytan", "ـً"], ["بَيْتٍ", "baytin", "ـٍ"], ["وَلَدٌ", "waladun", "ـٌ"], ["وَلَدًا", "waladan", "ـً"], ["وَلَدٍ", "waladin", "ـٍ"]];
+  const tanQ = () => { const w = R(TN), base = w[1].replace(/(un|an|in)$/, ""), wr = ["un", "an", "in"].map((s) => base + s).filter((x) => x !== w[1]).concat([base + "a"]);
+    const p = latOpts(w[1], wr); return AR9.Q("tn:" + w[1], bigq(w[0]) + q(T("كيف تُقرأ هذه الكلمة؟")), p.opts, p.ans); };
+  const tanCards = () => [AR9.card(`<h2>${T("التنوين")}</h2><div class="forms"><div><span class="ar">كِتَابٌ</span><small>-un</small></div><div><span class="ar">كِتَابًا</span><small>-an</small></div><div><span class="ar">كِتَابٍ</span><small>-in</small></div></div>
+    <p>${T("التنوين صوت «n» ساكن في آخر الاسم: نسمعه ولا نكتبه حرفاً.")}</p>`)];
+
+  // ---- مدود
+  const LONG = [["ا", FA, "aa"], ["و", DA, "uu"], ["ي", KA, "ii"]];
+  const longQ = () => { const c = R(SYL), v = R(LONG), right = sd(c) + v[2], wr = [sd(c) + (v[2] === "aa" ? "a" : v[2] === "uu" ? "u" : "i"), sd(c) + R(LONG.filter((x) => x !== v))[2], sd(R(SYL.filter((y) => y !== c))) + v[2]];
+    const p = latOpts(right, wr); return AR9.Q("lg:" + c + v[2], bigq(c + v[1] + v[0]) + q(T("كيف يُقرأ هذا المقطع؟")), p.opts, p.ans); };
+  const shortLong = () => { const c = R(SYL), v = R(LONG), isLong = Math.random() < .5, s = isLong ? c + v[1] + v[0] : c + v[1];
+    return AR9.Q("sl:" + s, bigq(s) + q(T("هل الصوت قصير أم طويل؟")), [T("قصير"), T("طويل")], isLong ? 1 : 0, { optsCls: "txt" }); };
+  const LW = [["بَاب", "baab", ["bab", "baabi", "buub"]], ["نُور", "nuur", ["nur", "naar", "noor"]], ["فِيل", "feel", ["fil", "fiil", "fal"]], ["دَار", "daar", ["dar", "duur", "diir"]], ["سُور", "suur", ["sur", "saar", "siir"]], ["ذِيب", "dheeb", ["dhib", "dhaab", "dhuub"]]];
+  const longWord = () => { const w = R(LW), alt = w[1] === "feel" ? "fiil" : null, p = latOpts(w[1], w[2].filter((x) => x !== w[1] && x !== alt)); return AR9.Q("lw2:" + w[1], bigq(w[0]) + q(T("كيف تُقرأ هذه الكلمة؟")), p.opts, p.ans); };
+  const longCards = () => LONG.map((v) => AR9.card(`<h2>${T(v[0] === "ا" ? "المدّ بالألف" : v[0] === "و" ? "المدّ بالواو" : "المدّ بالياء")}</h2>
+    <div class="forms"><div><span class="ar">بَ</span><small>ba</small></div><div><span class="ar">${"ب" + v[1] + v[0]}</span><small>b${v[2]}</small></div></div><p>${T("الحرف الطويل يُمدّ صوته ضعف القصير تقريباً.")}</p>`));
+
+  // ---- شمسية وقمرية
+  const SUN = [["الشَّمْس", "ash-shams"], ["النَّجْمَة", "an-najma"], ["الدَّرْس", "ad-dars"], ["الرَّجُل", "ar-rajul"], ["السَّمَك", "as-samak"], ["التُّفَّاحَة", "at-tuffaaha"], ["الطَّائِرَة", "at-taa'ira"], ["الصَّقْر", "as-saqr"]];
+  const MOON = [["القَمَر", "al-qamar"], ["الكِتَاب", "al-kitaab"], ["البَيْت", "al-bayt"], ["الجَمَل", "al-jamal"], ["الفِيل", "al-feel"], ["المَوْز", "al-mawz"], ["الوَرْدَة", "al-warda"], ["العِنَب", "al-'inab"], ["الغَيْمَة", "al-ghayma"], ["الخُبْز", "al-khubz"]];
+  const sunQ = () => { const sun = Math.random() < .5, w = R(sun ? SUN : MOON);
+    return AR9.Q("sm:" + w[1], bigq(w[0]) + q(T("هل هذه الكلمة بحرف شمسي أم قمري؟")), [T("شمسي: اللام لا تُنطق"), T("قمري: اللام تُنطق")], sun ? 0 : 1, { optsCls: "txt" }); };
+  const sunRead = () => { const sun = Math.random() < .5, w = R(sun ? SUN : MOON), base = w[1].split("-").slice(1).join("-");
+    const wr = sun ? ["al-" + base, "il-" + base, base.replace(/-/g, "")] : ["a-" + base, "il-" + base, "ash-" + base];
+    const p = latOpts(w[1], [...new Set(wr)].filter((x) => x !== w[1]).slice(0, 3));
+    return AR9.Q("sr:" + w[1], bigq(w[0]) + q(T("كيف تُقرأ هذه الكلمة؟")), p.opts, p.ans); };
+  const sunCards = () => [
+    AR9.card(`<h2>${T("الحروف الشمسية والقمرية")}</h2><p>${T("بعد «ال»: إن جاء حرف شمسي لا تُنطق اللام ونكرّر الحرف الشمسي (الشَّمْس: ash-shams). وإن جاء حرف قمري ننطق اللام (القَمَر: al-qamar).")}</p>`),
+    AR9.card(`<h2>${T("حروف شمسية")}</h2><div class="bigc ar" style="font-size:9vh">ت ث د ذ ر ز س ش ص ض ط ظ ل ن</div><div class="forms">${SUN.slice(0, 3).map((w) => `<div><span class="ar">${w[0]}</span><small>${w[1]}</small></div>`).join("")}</div>`),
+    AR9.card(`<h2>${T("حروف قمرية")}</h2><div class="bigc ar" style="font-size:9vh">أ ب ج ح خ ع غ ف ق ك م ه و ي</div><div class="forms">${MOON.slice(0, 3).map((w) => `<div><span class="ar">${w[0]}</span><small>${w[1]}</small></div>`).join("")}</div>`),
+  ];
+
+  const mk = (fns) => (n) => AR9.mix(fns, n);
+  AR9.sec[2] = [
+    { id: "vowels", ic: "🔠", ti: "الحركات القصيرة", learn: vowelCards, quiz: mk([shortQ, vowelOf, shortQ]) },
+    { id: "sukshad", ic: "⏸️", ti: "السكون والشدّة", learn: sukCards, quiz: mk([sukShadQ]) },
+    { id: "tanween", ic: "🔚", ti: "التنوين", learn: tanCards, quiz: mk([tanQ]) },
+    { id: "long", ic: "〰️", ti: "المدود", learn: longCards, quiz: mk([longQ, shortLong, longWord]) },
+    { id: "sunmoon", ic: "🌗", ti: "الحروف الشمسية والقمرية", learn: sunCards, quiz: mk([sunQ, sunRead, sunQ]) },
+    { id: "test", ic: "🏁", ti: "اختبار المستوى 2", test: () => AR9.mix([shortQ, vowelOf, sukShadQ, tanQ, longQ, shortLong, longWord, sunQ, sunRead], 10) },
+  ];
+})();

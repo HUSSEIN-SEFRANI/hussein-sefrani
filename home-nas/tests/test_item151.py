@@ -33,9 +33,26 @@ for f in G.glob("*.js"):
 # --- كل مفاتيح الترجمة موجودة بالإنجليزية والفرنسية
 lang = (G / "ui-strings.js").read_text(encoding="utf-8")
 keys = set()
-for f in ("game.js", "level1.js", "placement.js"):
+def tkeys(src):
+    out, i = [], 0
+    while True:
+        m = re.search(r"\bT\(", src[i:])
+        if not m: break
+        st = i + m.end(); depth = 1; j = st; instr = None
+        while j < len(src) and depth:
+            ch = src[j]
+            if instr:
+                if ch == "\\": j += 1
+                elif ch == instr: instr = None
+            elif ch in "\"'`": instr = ch
+            elif ch == "(": depth += 1
+            elif ch == ")": depth -= 1
+            j += 1
+        out += re.findall(r'"((?:[^"\\]|\\.)*[\u0600-\u06FF](?:[^"\\]|\\.)*)"', src[st:j - 1]); i = j
+    return out
+for f in ("game.js", "level1.js", "level2.js", "level3.js", "placement.js"):
     s = (G / f).read_text(encoding="utf-8")
-    keys |= set(re.findall(r'\bT\(\s*"((?:[^"\\]|\\.)*)"', s))
+    keys |= {k for k in tkeys(s) if len(k) > 1}
     keys |= set(re.findall(r'(?:ti|gr): "([^"]+)"', s))
 for k in ["بلا نقاط", "نقطة واحدة فوقه", "نقطة واحدة تحته", "نقطتان فوقه", "نقطتان تحته", "ثلاث نقاط فوقه", "في أول الكلمة", "في وسط الكلمة", "في آخر الكلمة", "منفصل", "أول", "وسط", "آخر"]: keys.add(k)
 parts = lang.split("  fr: {")
@@ -64,12 +81,13 @@ const { chromium } = require('playwright');
     r.groupsBad = AR9.groups.flat().filter(c => !AR9.byChar[c]);
     // الأسئلة: كل سؤال له إجابة واحدة صحيحة ضمن خيارات غير مكررة
     const bad = []; let total = 0;
-    for (const s of AR9.sec[1]) for (let i = 0; i < 150; i++) {
+    for (const lv of [1, 2, 3]) for (const s of AR9.sec[lv]) for (let i = 0; i < 150; i++) {
       const qs = (s.test || s.quiz)(8); total += qs.length;
       if (!qs.length) bad.push(s.id + ':empty');
       for (const q of qs) { if (!(q.answer >= 0 && q.answer < q.opts.length) || new Set(q.opts).size !== q.opts.length || q.opts.length < 2) bad.push(s.id + ':' + q.sig); }
     }
-    r.bad = bad.slice(0, 8); r.total = total; r.sections = AR9.sec[1].length;
+    r.bad = bad.slice(0, 8); r.total = total; r.sections = AR9.sectionCount(); r.lv = [1, 2, 3].map(n => AR9.sec[n].length).join('');
+    r.bankBad = AR9.bank.filter(w => !(w.a && w.t && w.en && w.fr && w.e)).length + AR9.sentences.filter(w => !(w.a && w.t && w.en && w.fr && w.e)).length; r.bankN = AR9.bank.length + ':' + AR9.sentences.length;
     const pl = AR9.placement(); r.pl = pl.length; r.plLv = pl.map(q => q.lv).join('');
     r.plBad = pl.filter(q => !(q.answer >= 0 && q.answer < q.opts.length) || new Set(q.opts).size !== q.opts.length).map(q => q.sig);
     return r; });
@@ -124,13 +142,13 @@ else:
     res.append(ok(not d["badStart"], f"كلمة المثال تبدأ بحرفها: {d['badStart']}"))
     res.append(ok(not d["exBad"], f"لكل حرف 3 كلمات بصور (أول/وسط/آخر) والحرف موجود في موضعه فيلوَّن: {d['exBad']}"))
     res.append(ok(not d["noFields"] and not d["groupsBad"], "كل حرف له اسم وصوت ومعنى بالإنجليزية والفرنسية وغيرها"))
-    res.append(ok(d["sections"] == aj["sections"] == 7, "عدد أقسام المستوى 1 = app.json (7)"))
-    res.append(ok(not d["bad"] and d["total"] > 5000, f"{d['total']} سؤالاً مولَّداً: إجابة واحدة صحيحة وخيارات فريدة {d['bad']}"))
+    res.append(ok(d["sections"] == aj["sections"] == 17 and d["lv"] == "764" and d["bankBad"] == 0, f"عدد الأقسام (7+6+4) = app.json، وبنك الكلمات والجمل كامل {d['bankN']}"))
+    res.append(ok(not d["bad"] and d["total"] > 15000, f"{d['total']} سؤالاً مولَّداً: إجابة واحدة صحيحة وخيارات فريدة {d['bad']}"))
     res.append(ok(d["pl"] == 20 and d["plLv"] == "11222334455566778899" and not d["plBad"], f"اختبار المستوى: 20 سؤالاً موزعة {d['plLv']} {d['plBad']}"))
     res.append(ok(o["done"] == ["مستوى1:names"], f"اجتياز اختبار القسم يحفظ النجمة: {o['done']}"))
     res.append(ok(o["resultStars"] == 1, "شاشة النتيجة ظهرت"))
     res.append(ok(o["wrongSaved"] == 1 and o["retryAppended"].endswith("9"), f"الخطأ يُحفظ للمراجعة ويُعاد في آخر التمرين ({o['wrongSaved']}، {o['retryAppended']})"))
-    res.append(ok(o["placed"] == [True, 1], f"اختبار تحديد المستوى يحفظ المستوى المقترح (المتاح مستوى 1 فقط): {o['placed']}"))
+    res.append(ok(o["placed"] == [True, 3], f"اختبار تحديد المستوى يحفظ المستوى المقترح (الأعلى المتاح 3): {o['placed']}"))
     res.append(ok(o["noTash"] == "أسد", "إخفاء التشكيل يعمل"))
     res.append(ok(o["lang_en"][:2] == ["ltr", "en"] and o["lang_fr"][:2] == ["ltr", "fr"] and o["lang_tr"][:2] == ["ltr", "en"] and o["lang_nl"][:2] == ["ltr", "en"], "الاتجاه واللغة: en وfr، والتركية والهولندية تعرضان الإنجليزية"))
     res.append(ok(o["lang_en"][2] == "Arabic Language Curriculum" and o["lang_fr"][2] == "Programme de langue arabe", "العنوان مترجم"))
