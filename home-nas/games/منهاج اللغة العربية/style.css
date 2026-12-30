@@ -71,3 +71,5 @@ html[dir=rtl] .ml2 { direction: rtl; }
 .screen { position: relative; }
 .dlg { font-size: 6vh; text-align: center; line-height: 1.7; } .dlg .a2 { color: #475569; font-size: .8em; }
 .rows.two { display: grid; grid-template-columns: 1fr 1fr; width: 90vw; gap: 1.2vh 1.4vw; } .rows.two .row { padding: 1.1vh 1.6vw; font-size: 3.1vh; } .rows.two .row .emo { font-size: 4.4vh; }
+.exlist { display: flex; flex-direction: column; gap: .8vh; margin-top: 1vh; } .exl { font-size: 3.4vh; } .exl .ar { font-size: 5.4vh; margin-inline-end: 1.4vw; }
+.opt small { margin-top: 1vh; } .opts.txt .opt .ar { line-height: 1.8; }
