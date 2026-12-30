@@ -78,7 +78,7 @@
     { n: 10, ic: "🗺️", ti: "اللهجات في الدول العربية", gr: "قسم خاص" },   // ليس من المستويات التسعة
   ];
   AR9.sec = AR9.sec || {};   // AR9.sec[مستوى] = [{ id, ic, ti, learn(), quiz(), test() }]
-  const secs = (n) => (AR9.sec[n] || []).filter((x) => !(x.islamic && !AR9.islamic));
+  const secs = (n) => (AR9.sec[n] || []).filter((x) => !(x.islamic && !AR9.islamic) && !(x.hold && !AR9.poetryOn));
   const secKey = (n, s) => "مستوى" + n + ":" + s.id;
   const levelDone = (n) => secs(n).filter((s) => S.done[secKey(n, s)]).length;
   const totalSecs = () => LV.reduce((a, l) => a + secs(l.n).length, 0);

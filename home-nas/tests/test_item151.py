@@ -161,6 +161,12 @@ const { chromium } = require('playwright');
   await f.click('[data-k=skip]'); await f.waitForTimeout(150); await f.click('[data-k=st]'); await f.waitForTimeout(150); await f.click('[data-k=nl]'); await f.waitForTimeout(150);
   out.cycle = await f.evaluate(() => [K.lang, AR9.S.nl]);
   out.errPick = f.errs;
+  // الشعر مخفي افتراضياً (لم يراجعه صاحب المشروع) ويظهر بمعامل ?poetry=1 للمراجعة
+  out.poetryDef = await p.evaluate(() => { const ids = AR9.levels.find(l => l.n === 8) && [...document.querySelectorAll('x')]; const vis = (AR9.sec[8] || []).filter(s => !(s.islamic && !AR9.islamic) && !(s.hold && !AR9.poetryOn)).map(s => s.id);
+    const leak = []; for (let i = 0; i < 80; i++) { const q = AR9.sec[9].find(s => s.id === 'final').test(); q.forEach(x => { if (/^(pq|eq|lq|vm):(iq|tr|zu|an|ha|ka|mu|at|iz|sh|hf|sb)[0-9]/.test(x.sig)) leak.push(x.sig); }); }
+    return [AR9.poetryOn, vis.join(','), leak.length, AR9.words.some(w => w.a.includes('…') && w.lv === 8)]; });
+  const pp = await b.newPage({ viewport: { width: 1920, height: 1080 } }); await pp.goto(base + '?lang=en&poetry=1'); await pp.waitForFunction(() => window.__ar9ready);
+  out.poetryOn = await pp.evaluate(() => [AR9.poetryOn, AR9.sectionCount(), AR9.words.some(w => w.a.includes('…') && w.lv === 8)]);
   console.log(JSON.stringify(out)); await b.close();
 })().catch(e => { console.log(JSON.stringify({ crash: String(e) })); process.exit(1); });
 """
@@ -183,7 +189,7 @@ else:
     res.append(ok(not d["badStart"], f"كلمة المثال تبدأ بحرفها: {d['badStart']}"))
     res.append(ok(not d["exBad"], f"لكل حرف 3 كلمات بصور (أول/وسط/آخر) والحرف موجود في موضعه فيلوَّن: {d['exBad']}"))
     res.append(ok(not d["noFields"] and not d["groupsBad"], "كل حرف له اسم وصوت ومعنى بالإنجليزية والفرنسية وغيرها"))
-    res.append(ok(d["sections"] == aj["sections"] == 76 and d["lv"] == "7,7,4,11,8,13,7,8,7,4" and d["verses"] == "17:17:true:8" and d["bankBad"] == 0 and d["stories"] == ["10:true:10:2"] * 6, f"عدد الأقسام (7+7+4+11+8+13+7+8+7+4) = app.json، وبنك الكلمات والجمل كامل {d['bankN']}"))
+    res.append(ok(d["sections"] == aj["sections"] == 72 and d["lv"] == "7,7,4,11,8,13,7,8,7,4" and d["verses"] == "17:17:true:8" and d["bankBad"] == 0 and d["stories"] == ["10:true:10:2"] * 6, f"عدد الأقسام (7+7+4+11+8+13+7+8+7+4) = app.json، وبنك الكلمات والجمل كامل {d['bankN']}"))
     res.append(ok(not d["bad"] and d["total"] > 15000, f"{d['total']} سؤالاً مولَّداً: إجابة واحدة صحيحة وخيارات فريدة {d['bad']}"))
     res.append(ok(d["pl"] == 20 and d["plLv"] == "11222334455566778899" and not d["plBad"], f"اختبار المستوى: 20 سؤالاً موزعة {d['plLv']} {d['plBad']}"))
     res.append(ok(o["done"] == ["مستوى1:names"], f"اجتياز اختبار القسم يحفظ النجمة: {o['done']}"))
@@ -198,6 +204,7 @@ else:
     res.append(ok(o["zones"][0] == 11 and o["zones"][1] == 10 and o["zones"][2] and o["roots"][0] == 7 and o["roots"][1], f"مخارج الحروف (10 رسوم SVG) والجذر الثلاثي (6 جذور): {o['zones']} {o['roots']}"))
     strip = lambda L: [re.sub("[\u064B-\u065F\u0670]", "", x) for x in L]
     res.append(ok("كتاب" in strip(o["dArabic"]) and "كتاب" in strip(o["dLatin"]) and "مكتبة" in strip(o["dMean"]) and o["dFocus"] and o["dStay"], f"بحث القاموس بالعربية والنطق والمعنى، ويبقى المؤشر في الحقل: {o['dArabic'][:2]} {o['dLatin'][:2]} {o['dMean'][:2]}"))
+    res.append(ok(o["poetryDef"] == [False, "proverbs,rhet,story,test", 0, False] and o["poetryOn"] == [True, 76, True], f"الشعر مخفي افتراضياً ولا يتسرب للمراجعة والاختبار النهائي، ويظهر بـ?poetry=1: {o['poetryDef']} {o['poetryOn']}"))
     res.append(ok(o["hijri"] == [True, False], "قسم الأشهر الهجرية يُخفى عند إطفاء المحتوى الإسلامي"))
     res.append(ok(o["pick1"] == ["nl-fr", "nl-en", "nl-ar"], "أول تشغيل: اختيار اللغة الأم (فرنسية، إنجليزية، عربية)"))
     res.append(ok(o["fr1"][:2] == ["fr", "ltr"] and o["fr1"][2] == "Programme de langue arabe" and o["fr1"][3] == "fr", f"اختيار الفرنسية يغيّر الواجهة ويُحفظ: {o['fr1']}"))

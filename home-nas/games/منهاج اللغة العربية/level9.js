@@ -1,7 +1,7 @@
 // المستوى 9: الإتقان: مراجعات تسحب من المستويات 1–8، قراءة نص أخير، اختبار الإتقان النهائي (20 سؤالاً)، وشهادة التقدّم (في شاشة المستوى).
 (function () {
   const AR9 = window.AR9, G = AR9.G, R = G.R;
-  const pull = (levels) => () => { const all = levels.flatMap((n) => (AR9.sec[n] || []).filter((s) => s.quiz && !(s.islamic && !AR9.islamic))); if (!all.length) return null;
+  const pull = (levels) => () => { const all = levels.flatMap((n) => (AR9.sec[n] || []).filter((s) => s.quiz && !(s.islamic && !AR9.islamic) && !(s.hold && !AR9.poetryOn))); if (!all.length) return null;
     const qs = R(all).quiz(4).filter(Boolean); return qs.length ? R(qs) : null; };
   const mk = (levels) => (n) => AR9.mix([pull(levels)], n).concat([]);
   const many = (levels) => (n) => { const out = [], seen = new Set(); for (let i = 0; i < n * 14 && out.length < n; i++) { const q = pull(levels)(); if (q && !seen.has(q.sig)) { seen.add(q.sig); out.push(q); } } return out; };

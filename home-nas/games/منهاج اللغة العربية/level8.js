@@ -4,6 +4,10 @@
   const AR9 = window.AR9, K = window.K, G = AR9.G, T = (k, v) => K.t(k, v), R = G.R, q = G.q;
   const t = (a, en, fr) => ({ a, en, fr });
   const mix = (fns) => (n) => AR9.mix(fns, n);
+  // أبيات الشعر لم يراجعها صاحب المشروع بعد: مخفية افتراضياً (لا تصل إلى أجهزة العائلة) حتى يُضبط REVIEWED = true.
+  // للمراجعة على الكمبيوتر: افتح التطبيق بالمعامل ?poetry=1
+  const REVIEWED = false;
+  AR9.poetryOn = REVIEWED || /[?&]poetry=1/.test(location.search);
   const POET = {
     iq: t("امْرُؤُ القَيْس", "Imru' al-Qais", "Imrou' al-Qaïs"), tr: t("طَرَفَة بْنُ العَبْد", "Tarafa ibn al-'Abd", "Tarafa ibn al-'Abd"), zu: t("زُهَيْرُ بْنُ أَبِي سُلْمَى", "Zuhayr ibn Abi Sulma", "Zouhaïr ibn Abi Soulma"),
     an: t("عَنْتَرَةُ بْنُ شَدَّاد", "Antara ibn Shaddad", "Antara ibn Chaddad"), ha: t("حَسَّانُ بْنُ ثَابِت", "Hassan ibn Thabit", "Hassan ibn Thabit"), ka: t("كَعْبُ بْنُ زُهَيْر", "Ka'b ibn Zuhayr", "Ka'b ibn Zouhaïr"),
@@ -33,7 +37,7 @@
   };
   AR9.verses = Object.entries(V).map(([k, v]) => ({ k, p: POET[v[0]], e: ERA[v[1]], a1: v[2], a2: v[3], en: v[4], fr: v[5], src: v[6] }));
   const last = (s) => s.trim().split(" ").pop();
-  AR9.words.push(...AR9.verses.map((x) => ({ a: x.a1 + " … " + x.a2, t: "", en: x.en, fr: x.fr, e: "📜", lv: 8 })));
+  if (AR9.poetryOn) AR9.words.push(...AR9.verses.map((x) => ({ a: x.a1 + " … " + x.a2, t: "", en: x.en, fr: x.fr, e: "📜", lv: 8 })));
   const poetry = (keys) => {
     const items = keys.map((k) => AR9.verses.find((x) => x.k === k)), poets = [...new Map(items.map((x) => [x.p.a, x.p])).values()], eras = [...new Map(items.map((x) => [x.e.a, x.e])).values()];
     const allEras = Object.values(ERA).filter((e) => e !== ERA.i || AR9.islamic), allPoets = Object.values(POET), tail = AR9.verses.map((x) => last(x.a2));
@@ -76,12 +80,12 @@
   // ---- قراءة: نص أدبي قصير (قيمة الوقت)
   AR9.sec[8] = [
     { id: "proverbs", ic: "💬", ti: "الأمثال والحكم", learn: pvCards, quiz: mix([pvLast, pvMean, pvLast]) },
-    { id: "jahili", ic: "🏜️", ti: "الشعر الجاهلي", learn: jahili.learn, quiz: jahili.quiz },
-    { id: "islamic", ic: "🌙", ti: "شعر صدر الإسلام", learn: islamic.learn, quiz: islamic.quiz, islamic: true },
-    { id: "abbasid", ic: "🏛️", ti: "الشعر العباسي والأندلسي", learn: abb.learn, quiz: abb.quiz },
-    { id: "modern", ic: "🖋️", ti: "الشعر الحديث", learn: modern.learn, quiz: modern.quiz },
+    { id: "jahili", hold: true, ic: "🏜️", ti: "الشعر الجاهلي", learn: jahili.learn, quiz: jahili.quiz },
+    { id: "islamic", hold: true, ic: "🌙", ti: "شعر صدر الإسلام", learn: islamic.learn, quiz: islamic.quiz, islamic: true },
+    { id: "abbasid", hold: true, ic: "🏛️", ti: "الشعر العباسي والأندلسي", learn: abb.learn, quiz: abb.quiz },
+    { id: "modern", hold: true, ic: "🖋️", ti: "الشعر الحديث", learn: modern.learn, quiz: modern.quiz },
     { id: "rhet", ic: "🎭", ti: "البلاغة: التشبيه والاستعارة والكناية", learn: fgCards, quiz: mix([fgQ, knQ, tashQ, fgQ]) },
-    { id: "test", ic: "🏁", ti: "اختبار المستوى 8", test: () => AR9.mix([pvLast, pvMean, ...jahili.makers, ...abb.makers, ...modern.makers, fgQ, knQ, tashQ].map((f) => () => f()), 10) },
+    { id: "test", ic: "🏁", ti: "اختبار المستوى 8", test: () => AR9.mix([pvLast, pvMean, ...(AR9.poetryOn ? [...jahili.makers, ...abb.makers, ...modern.makers] : []), fgQ, knQ, tashQ].map((f) => () => f()), 10) },
   ];
   AR9.proverbs = PV;
 })();
