@@ -75,6 +75,7 @@
     { n: 7, ic: "✏️", ti: "الإعراب", gr: "الصفوف 8–10" },
     { n: 8, ic: "📜", ti: "الأدب والبلاغة والشعر", gr: "الصفوف 10–12" },
     { n: 9, ic: "🏆", ti: "الإتقان", gr: "كل الصفوف" },
+    { n: 10, ic: "🗺️", ti: "اللهجات في الدول العربية", gr: "قسم خاص" },   // ليس من المستويات التسعة
   ];
   AR9.sec = AR9.sec || {};   // AR9.sec[مستوى] = [{ id, ic, ti, learn(), quiz(), test() }]
   const secs = (n) => (AR9.sec[n] || []).filter((x) => !(x.islamic && !AR9.islamic));
@@ -104,7 +105,7 @@
     const tiles = LV.map((l) => {
       const n = secs(l.n).length, d = levelDone(l.n), ready = n > 0;
       const rec = S.placed && S.start === l.n;
-      return `<button class="lv f ${ready ? "" : "soon"} ${rec ? "rec" : ""}" ${K.act("lv" + l.n, () => openLevel(l.n))}>
+      return `<button class="lv f ${ready ? "" : "soon"} ${rec ? "rec" : ""} ${l.n === 10 ? "dia" : ""}" ${K.act("lv" + l.n, () => openLevel(l.n))}>
         <span class="emo big">${l.ic}</span><b>${Nm(l.n)} · ${T(l.ti)}</b><small>${T(l.gr)}</small>
         <span class="bar"><i style="width:${n ? Math.round((d / n) * 100) : 0}%"></i></span>
         <small>${ready ? `${Nm(d)} / ${Nm(n)} ⭐` : T("قريباً")}</small>${rec ? `<em>${T("مستواك")}</em>` : ""}</button>`;
@@ -115,7 +116,7 @@
       ${banner}
       ${wotd()}
       <div class="lvgrid">${tiles}
-        <button class="lv f dia soon" ${K.act("dia", () => {})}><span class="emo big">🗺️</span><b>${T("اللهجات في الدول العربية")}</b><small>${T("قريباً")}</small></button></div>
+      </div>
       <div class="mini">
         <button class="btn f" ${K.act("pl2", () => K.show(placementIntro))}>🎯 ${T("تحديد المستوى")}</button>
         <button class="btn f" ${K.act("rv", () => K.show(reviewScreen))}>🔁 ${T("مراجعة الأخطاء")} (${Nm(rev)})</button>
@@ -132,6 +133,7 @@
   }
   function openLevel(n) {
     if (!secs(n).length) return;
+    if (n === 10) return K.show(levelScreen, n);
     const hi = S.start || 1, prev = n > 1 ? levelDone(n - 1) : 1;
     if (S.set.lock === "soft" && n > hi && !prev && n > 1) return K.show(lockScreen, n);
     K.show(levelScreen, n);
@@ -150,7 +152,18 @@
     const rows = secs(n).map((s) => `<button class="row f ${S.done[secKey(n, s)] ? "ok" : ""}" ${K.act("s" + s.id, () => K.show(sectionScreen, n, s.id))}>
       <span class="emo">${s.ic}</span><b>${T(s.ti)}</b><span class="st2">${S.done[secKey(n, s)] ? "⭐" : "☆"}</span></button>`).join("");
     K.paint(`<div class="top">${K.backBtn()}<h2 class="ttl">${L.ic} ${Nm(n)} · ${T(L.ti)}</h2><span class="pill">${T(L.gr)}</span></div>
-      <div class="rows ${secs(n).length > 6 ? "two" : ""}">${rows}</div>${K.HELP}`, "s" + (secs(n).find((s) => !S.done[secKey(n, s)]) || secs(n)[0]).id);
+      <div class="rows ${secs(n).length > 6 ? "two" : ""}">${rows}</div>
+      ${n === 9 ? `<div class="nav"><button class="btn f" ${K.act("cert", () => K.show(certScreen))}>🎓 ${T("شهادة التقدّم")}</button></div>` : ""}${K.HELP}`, "s" + (secs(n).find((s) => !S.done[secKey(n, s)]) || secs(n)[0]).id);
+  }
+
+  // شهادة التقدّم (للطباعة من متصفح الكمبيوتر): ملخص ما أُنجز
+  function certScreen() {
+    K.begin();
+    const lv = LV.filter((l) => l.n <= 9), done = doneAll(), all = totalSecs(), fin = !!S.done["مستوى9:final"];
+    const rows = lv.map((l) => `<div class="cr"><span class="emo">${l.ic}</span> ${Nm(l.n)} · ${esc(T(l.ti))} <b>${Nm(levelDone(l.n))} / ${Nm(secs(l.n).length)} ⭐</b></div>`).join("");
+    K.paint(`<div class="top">${K.backBtn()}<h2 class="ttl">🎓 ${T("شهادة التقدّم")}</h2><button class="btn f" ${K.act("pr", () => window.print())}>🖨️ ${T("طباعة")}</button></div>
+      <div class="cert"><h1>${T("منهاج اللغة العربية")}</h1><p class="csub">${fin ? T("أتممتَ اختبار الإتقان 🎉") : T("تقدّمك حتى الآن")}</p><div class="crs">${rows}</div>
+      <p class="ctot">${T("المجموع")}: <b>${Nm(done)} / ${Nm(all)} ⭐</b> · ${new Date().toISOString().slice(0, 10)}</p></div>${K.HELP}`, "pr");
   }
 
   function sectionScreen(n, id) {
@@ -310,7 +323,7 @@
     qs.forEach((x, i) => { per[x.lv] = per[x.lv] || [0, 0]; per[x.lv][1]++; if (firstTry[i]) per[x.lv][0]++; });
     let start = 9;
     for (let l = 1; l <= 9; l++) if (per[l] && per[l][0] < per[l][1]) { start = l; break; }
-    const avail = LV.filter((l) => secs(l.n).length).map((l) => l.n);
+    const avail = LV.filter((l) => l.n <= 9 && secs(l.n).length).map((l) => l.n);
     const use = avail.includes(start) ? start : Math.max(...avail.filter((n) => n <= start), avail[0] || 1);
     S.start = use; S.placed = true; S.save(); K.begin();
     K.paint(`<div class="top"><span></span><span></span><span></span></div><h1>${T("مستواك المقترح")}</h1>

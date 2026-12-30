@@ -50,7 +50,7 @@ def tkeys(src):
             j += 1
         out += re.findall(r'"((?:[^"\\]|\\.)*[\u0600-\u06FF](?:[^"\\]|\\.)*)"', src[st:j - 1]); i = j
     return out
-for f in ("game.js", "level1.js", "level2.js", "level3.js", "level4.js", "level5.js", "level6.js", "level7.js", "grammar.js", "placement.js", "vocab.js", "reading.js"):
+for f in ("game.js", "level1.js", "level2.js", "level3.js", "level4.js", "level5.js", "level6.js", "level7.js", "level8.js", "level9.js", "dialects.js", "grammar.js", "placement.js", "vocab.js", "reading.js"):
     s = (G / f).read_text(encoding="utf-8")
     keys |= {k for k in tkeys(s) if len(k) > 1}
     for m in re.finditer(r'G\.explain\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"', s): keys |= {x for x in m.groups() if x}
@@ -83,12 +83,13 @@ const { chromium } = require('playwright');
     r.groupsBad = AR9.groups.flat().filter(c => !AR9.byChar[c]);
     // الأسئلة: كل سؤال له إجابة واحدة صحيحة ضمن خيارات غير مكررة
     const bad = []; let total = 0;
-    for (const lv of [1, 2, 3, 4, 5, 6, 7]) for (const s of AR9.sec[lv]) for (let i = 0; i < (s.story ? 0 : 150); i++) {
+    for (const lv of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) for (const s of AR9.sec[lv]) for (let i = 0; i < (s.story ? 0 : 150); i++) {
       const qs = (s.test || s.quiz)(8); total += qs.length;
       if (!qs.length) bad.push(s.id + ':empty');
       for (const q of qs) { if (!(q.answer >= 0 && q.answer < q.opts.length) || new Set(q.opts).size !== q.opts.length || q.opts.length < 2) bad.push(s.id + ':' + q.sig); }
     }
-    r.bad = bad.slice(0, 8); r.total = total; r.sections = AR9.sectionCount(); r.lv = [1, 2, 3, 4, 5, 6, 7].map(n => AR9.sec[n].length).join('');
+    r.bad = bad.slice(0, 8); r.total = total; r.sections = AR9.sectionCount(); r.lv = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => AR9.sec[n].length).join(',');
+    r.verses = [AR9.verses.length, new Set(AR9.verses.map(v => v.a1)).size, AR9.verses.every(v => v.p && v.e && v.a1 && v.a2 && v.en && v.fr && v.src), AR9.proverbs.length].join(':');
     r.stories = AR9.stories.map(s => [s.qs.length, s.qs.every(q => q.o.length === 4 && q.k >= 0 && q.k < 4 && new Set(q.o.map(x => x.a)).size === 4 && q.en && q.fr && q.o.every(x => x.en && x.fr)), s.gloss.length, s.paras.length].join(':'));
     r.bankBad = AR9.bank.filter(w => !(w.a && w.t && w.en && w.fr && w.e)).length + AR9.sentences.filter(w => !(w.a && w.t && w.en && w.fr && w.e)).length; r.bankN = AR9.bank.length + ':' + AR9.sentences.length;
     const pl = AR9.placement(); r.pl = pl.length; r.plLv = pl.map(q => q.lv).join('');
@@ -130,6 +131,11 @@ const { chromium } = require('playwright');
   out.storyDone = await p.evaluate(() => Object.keys(AR9.S.done).filter(k => k.includes('story')));
   // الأشهر الهجرية تُخفى عند إطفاء المحتوى الإسلامي
   out.hijri = await p.evaluate(() => { const has = () => AR9.sec[4].filter(s => !(s.islamic && !AR9.islamic)).some(s => s.id === 'hijri'); const a = has(); AR9.islamic = false; const b = has(); AR9.islamic = true; return [a, b]; });
+  // مستوى 8: أبيات بلا شعراء معاصرين؛ المستوى 9: شهادة؛ اللهجات: قسم خاص
+  out.cert = await p.evaluate(async () => { AR9.home(); await new Promise(r => setTimeout(r, 150)); document.querySelector('[data-k=lv9]').click(); await new Promise(r => setTimeout(r, 200));
+    document.querySelector('[data-k=cert]').click(); await new Promise(r => setTimeout(r, 200)); return [!!document.querySelector('.cert'), document.querySelectorAll('.cr').length]; });
+  out.final = await p.evaluate(() => { const s = AR9.sec[9].find(x => x.id === 'final'); const qs = s.test(); return [qs.length, new Set(qs.map(x => x.sig)).size]; });
+  out.dia = await p.evaluate(() => { AR9.home(); return !!document.querySelector('[data-k=lv10].dia'); });
   out.errsAr = p.errs;
   // اللغات: en وfr وtr (تعرض الإنجليزية) وnl
   for (const l of ['en', 'fr', 'tr', 'nl']) { const q = await mk(l); await q.waitForTimeout(150);
@@ -168,17 +174,18 @@ else:
     res.append(ok(not d["badStart"], f"كلمة المثال تبدأ بحرفها: {d['badStart']}"))
     res.append(ok(not d["exBad"], f"لكل حرف 3 كلمات بصور (أول/وسط/آخر) والحرف موجود في موضعه فيلوَّن: {d['exBad']}"))
     res.append(ok(not d["noFields"] and not d["groupsBad"], "كل حرف له اسم وصوت ومعنى بالإنجليزية والفرنسية وغيرها"))
-    res.append(ok(d["sections"] == aj["sections"] == 55 and d["lv"] == "764118127" and d["bankBad"] == 0 and d["stories"] == ["10:true:10:2"] * 4, f"عدد الأقسام (7+6+4+11+8+12+7) = app.json، وبنك الكلمات والجمل كامل {d['bankN']}"))
+    res.append(ok(d["sections"] == aj["sections"] == 74 and d["lv"] == "7,6,4,11,8,12,7,8,7,4" and d["verses"] == "17:17:true:8" and d["bankBad"] == 0 and d["stories"] == ["10:true:10:2"] * 6, f"عدد الأقسام (7+6+4+11+8+12+7+8+7+4) = app.json، وبنك الكلمات والجمل كامل {d['bankN']}"))
     res.append(ok(not d["bad"] and d["total"] > 15000, f"{d['total']} سؤالاً مولَّداً: إجابة واحدة صحيحة وخيارات فريدة {d['bad']}"))
     res.append(ok(d["pl"] == 20 and d["plLv"] == "11222334455566778899" and not d["plBad"], f"اختبار المستوى: 20 سؤالاً موزعة {d['plLv']} {d['plBad']}"))
     res.append(ok(o["done"] == ["مستوى1:names"], f"اجتياز اختبار القسم يحفظ النجمة: {o['done']}"))
     res.append(ok(o["resultStars"] == 1, "شاشة النتيجة ظهرت"))
     res.append(ok(o["wrongSaved"] == 1 and o["retryAppended"].endswith("9"), f"الخطأ يُحفظ للمراجعة ويُعاد في آخر التمرين ({o['wrongSaved']}، {o['retryAppended']})"))
-    res.append(ok(o["placed"] == [True, 7], f"اختبار تحديد المستوى يحفظ المستوى المقترح (الأعلى المتاح 7): {o['placed']}"))
+    res.append(ok(o["placed"] == [True, 9], f"اختبار تحديد المستوى يحفظ المستوى المقترح (الأعلى المتاح 9): {o['placed']}"))
     res.append(ok(o["noTash"] == "أسد", "إخفاء التشكيل يعمل"))
     res.append(ok(o["lang_en"][:2] == ["ltr", "en"] and o["lang_fr"][:2] == ["ltr", "fr"] and o["lang_tr"][:2] == ["ltr", "en"] and o["lang_nl"][:2] == ["ltr", "en"], "الاتجاه واللغة: en وfr، والتركية والهولندية تعرضان الإنجليزية"))
     res.append(ok(o["lang_en"][2] == "Arabic Language Curriculum" and o["lang_fr"][2] == "Programme de langue arabe", "العنوان مترجم"))
     res.append(ok(o["storyText"] > 200 and o["gloss"] == 10 and o["peek"] and o["storyDone"] == ["مستوى4:story"], f"قراءة النص: النص كامل والكلمات المساعدة (10) والنص أثناء الأسئلة وحفظ النجمة {o['storyDone']}"))
+    res.append(ok(o["cert"] == [True, 9] and o["final"][0] == 20 and o["final"][0] == o["final"][1] and o["dia"], f"شهادة التقدّم (9 مستويات)، واختبار الإتقان 20 سؤالاً فريداً، وبطاقة اللهجات: {o['cert']} {o['final']} {o['dia']}"))
     res.append(ok(o["hijri"] == [True, False], "قسم الأشهر الهجرية يُخفى عند إطفاء المحتوى الإسلامي"))
     res.append(ok(o["pick1"] == ["nl-fr", "nl-en", "nl-ar"], "أول تشغيل: اختيار اللغة الأم (فرنسية، إنجليزية، عربية)"))
     res.append(ok(o["fr1"][:2] == ["fr", "ltr"] and o["fr1"][2] == "Programme de langue arabe" and o["fr1"][3] == "fr", f"اختيار الفرنسية يغيّر الواجهة ويُحفظ: {o['fr1']}"))
