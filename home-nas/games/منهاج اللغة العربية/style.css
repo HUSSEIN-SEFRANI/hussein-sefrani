@@ -83,3 +83,4 @@ html[dir=rtl] .ml2 { direction: rtl; }
 .zone { display: flex; align-items: center; gap: 4vw; } .zone .mouth { height: 38vh; } .zinfo { text-align: start; } .zl { display: flex; gap: 1.4vw; font-size: 9vh; margin-top: 1vh; }
 .rootbig { font-size: 10vh; letter-spacing: 2vw; color: #be185d; } .rootfam { display: grid; grid-template-columns: 1fr 1fr; gap: .6vh 3vw; margin-top: 1vh; }
 .dsearch { width: 60vw; margin-top: 1vh; padding: 1.2vh 2vw; font-size: 3.6vh; border: 0; border-radius: 3vh; background: #fff; color: #12306b; box-shadow: 0 .8vh 1.6vh rgba(30,58,138,.15); font-family: inherit; outline: none; text-align: start; }
+.tbar { width: 70vw; height: 1.4vh; background: rgba(255,255,255,.8); border-radius: 1vh; overflow: hidden; margin-top: .6vh; } .tbar i { display: block; height: 100%; background: #38bdf8; transition: width .1s linear; border-radius: 1vh; } .tbar.hot i { background: #ef4444; }

@@ -31,8 +31,8 @@
 
   // ---------------------------------------------------------------- الإعدادات والتقدّم (يُحفظ في السيرفر لكل شخص)
   const urlLang = (() => { try { return new URLSearchParams(location.search).get("lang"); } catch { return null; } })();
-  const S = (AR9.S = K.store("curriculum", { v: 1, nl: "", set: { tashkeel: true, latin: true, meaning: true, digits: "west", lock: "free" }, done: {}, wrong: {}, start: 0, placed: false, skipped: false, streak: 0, last: "", days: 0 }));
-  S.set = Object.assign({ tashkeel: true, latin: true, meaning: true, digits: "west", lock: "free" }, S.set || {});
+  const S = (AR9.S = K.store("curriculum", { v: 1, nl: "", set: { tashkeel: true, latin: true, meaning: true, digits: "west", lock: "free", timer: 10 }, done: {}, wrong: {}, start: 0, placed: false, skipped: false, streak: 0, last: "", days: 0 }));
+  S.set = Object.assign({ tashkeel: true, latin: true, meaning: true, digits: "west", lock: "free", timer: 10 }, S.set || {});
   S.done = S.done || {}; S.wrong = S.wrong || {};
   if (!urlLang && ["ar", "en", "fr"].includes(S.nl)) applyLang(S.nl);
   const today = () => new Date().toISOString().slice(0, 10);
@@ -194,7 +194,7 @@
       <div class="story">${gloss || st.paras.map((p) => `<p class="ar">${esc(V(p))}</p>`).join("")}</div>
       <div class="nav"><button class="btn f go" ${K.act("q", () => K.replace(quizScreen, storyQuiz(sec, key)))}>${T("ابدأ الأسئلة العشرة")} ${K.arrow()}</button></div>${K.HELP}`, "q");
   }
-  const storyQuiz = (sec, key) => ({ title: T(sec.ti), star: true, key, sec: key, noRetry: false, optsCls: "wide", peek: sec.story,
+  const storyQuiz = (sec, key) => ({ slow: true, title: T(sec.ti), star: true, key, sec: key, noRetry: false, optsCls: "wide", peek: sec.story,
     make: () => sec.story.qs.map((x, i) => { const idx = K.shuffle(x.o.map((_, j) => j));
       return AR9.Q("st:" + sec.id + i, `<div class="stq"><div class="ar">${esc(V(x.a))}</div>${S.set.meaning && K.lang !== "ar" ? `<small>${esc(tr3(x))}</small>` : ""}</div>`,
         idx.map((j) => `<span class="ar">${esc(V(x.o[j].a))}</span>${S.set.meaning && K.lang !== "ar" ? `<small>${esc(tr3(x.o[j]))}</small>` : ""}`), idx.indexOf(x.k), { optsCls: "wide" }); }) });
@@ -227,18 +227,20 @@
   function quizScreen(o) {
     o.qs = o.qs || o.make();
     AR9.cur = o;   // للاختبارات الآلية
-    const qs = o.qs.slice(); let q = 0, score = 0; const total = qs.length, firstTry = [];
+    const qs = o.qs.slice(); let q = 0, score = 0, curT = 0; const total = qs.length, firstTry = [];
     ask();
     function ask() {
-      K.begin();
+      K.begin(); clearInterval(curT);
       const Q = qs[q]; let wrong = false, locked = false;
+      // مؤقّت الإجابة (إعداد «العرض»؛ 0 = بلا مؤقّت): الأسئلة الطويلة (نص وشعر) تأخذ ضعفين ونصفاً
+      const limit = S.set.timer ? Math.round(S.set.timer * ((o.slow || Q.slow) ? 2.5 : 1) * 1000) : 0;
       const prog = Math.round((q / Math.max(1, qs.length)) * 100);
       const choose = (j, el) => {
         if (locked || el.dataset.dead) return;
         const cheer = K.app.querySelector(".cheer");
         touchStreak();
         if (j === Q.answer) {
-          locked = true; el.classList.add("ok");
+          locked = true; clearInterval(curT); el.classList.add("ok");
           if (!Q.retry) { if (!wrong) score++; firstTry.push(!wrong); }
           noteRight(Q, !wrong);
           K.sfx.ok(); K.confetti(8);
@@ -253,19 +255,44 @@
       };
       K.paint(`
         <div class="top">${K.backBtn()}<div class="pbar w"><i style="width:${prog}%"></i></div>${o.peek ? `<button class="btn f" ${K.act("peek", () => { const old = K.app.querySelector(".peekov"); if (old) return old.remove(); K.app.querySelector(".screen").insertAdjacentHTML("beforeend", `<div class="peekov story">${o.peek.paras.map((p) => `<p class="ar">${esc(V(p))}</p>`).join("")}</div>`); })}>📖</button>` : ""}${Q.aid ? audioBtn(Q.aid) : ""}<span class="pill">${Nm(q + 1)} / ${Nm(qs.length)}</span></div>
+        ${limit ? `<div class="tbar"><i style="width:100%"></i></div>` : ""}
         <div class="prompt ${Q.pcls || ""}">${Q.prompt}</div>
         <div class="opts ${Q.optsCls || o.optsCls || ""}">${Q.opts.map((h, j) => `<button class="opt f" ${K.act("o" + j, (el) => choose(j, el))}>${h}</button>`).join("")}</div>
         <div class="cheer"></div>${K.HELP}`, "o0");
+      if (limit) {
+        let left = limit; const bar = K.app.querySelector(".tbar"), fill = bar.firstElementChild;
+        curT = K.every(() => {
+          if (locked) return clearInterval(curT);
+          if (K.app.querySelector(".peekov")) return;   // أثناء عرض النص يتوقف العدّ
+          left -= 100; fill.style.width = Math.max(0, (left / limit) * 100) + "%";
+          if (left <= 3000) bar.classList.add("hot");
+          if (left > 0) return;
+          clearInterval(curT); locked = true;
+          if (!wrong) { noteWrong(Q); if (!Q.retry && !o.noRetry) qs.push({ ...Q, retry: true, review: false }); }
+          wrong = true;
+          if (!Q.retry) firstTry.push(false);
+          const right = K.app.querySelector(`[data-k=o${Q.answer}]`); if (right) right.classList.add("ok");
+          K.sfx.bad(); K.app.querySelector(".cheer").textContent = T("انتهى الوقت ⏱️");
+          K.later(() => { q++; if (q < qs.length) { K.top().focus = null; ask(); } else finish(); }, 1800);
+        }, 100);
+      }
     }
     function finish() {
       const pass = score >= total * 0.6;
       if (o.finish) return K.replace(() => o.finish(score, total, firstTry, o));
       const extra = o.star ? `<div class="sub">${pass ? "" : T("تحتاج 60% على الأقل لنيل النجمة. راجع القسم وحاول ثانية.")}</div>` : "";
       if (o.star && pass) { S.done[o.sec] = 1; S.save(); }
+      // السيرفر يرفض نجمة ثانية من التطبيق نفسه خلال 20 ثانية من الأولى (حماية من التكرار)، فنؤخّر الطلب عند الحاجة بدل أن تضيع النجمة
+      const earn = !!(o.star && pass);
       K.replace(K.resultScreen, { s: K.starsFor(score, total), score, total, extra, again: () => K.replace(quizScreen, { ...o, qs: null }),
-        next: o.next, title: o.title, key: o.key, learn: !!(o.star && pass) });
+        next: o.next, title: o.title, key: o.key, learn: false });
+      if (earn) {
+        const shown = K.top(), wait = AR9.earnDelay(Date.now(), AR9.lastEarn);
+        K.later(() => { AR9.lastEarn = Date.now(); K.lessonDone(o.title || "", o.key).then((n) => { if (K.top() === shown) K.lessonBadge(n); }); }, wait);
+      }
     }
   }
+  AR9.earnDelay = (now, last) => (last ? Math.max(0, 21000 - (now - last)) : 0);   // 21 ثانية بعد آخر طلب نجمة
   AR9.quizScreen = quizScreen;
 
   // ---------------------------------------------------------------- مراجعة الأخطاء (تكرار متباعد: ثلاث إجابات صحيحة متتالية تُخرج البند)
@@ -320,6 +347,7 @@
       <button class="row f" ${K.act("l", tog("l", "latin"))}><b>${T("الكتابة اللاتينية للنطق")}</b><span class="st2">${on(S.set.latin)}</span></button>
       <button class="row f" ${K.act("m", tog("m", "meaning"))}><b>${T("إظهار المعنى بلغتي")}</b><span class="st2">${on(S.set.meaning)}</span></button>
       <button class="row f" ${K.act("nl", () => { const o = ["fr", "en", "ar"], l = o[(o.indexOf(K.lang) + 1) % 3]; applyLang(l); S.nl = l; S.save(); K.replace(settingsScreen); })}><b>${T("لغتي (للشرح والكلمات المساعدة)")}</b><span class="st2">${K.lang === "fr" ? "Français" : K.lang === "en" ? "English" : "العربية"}</span></button>
+      <button class="row f" ${K.act("tm", () => { const o = [10, 20, 30, 0], i = o.indexOf(S.set.timer); S.set.timer = o[(i + 1) % o.length]; S.save(); K.replace(settingsScreen); })}><b>${T("مؤقّت الإجابة")}</b><span class="st2">${S.set.timer ? T("{n} ث", { n: Nm(S.set.timer) }) : T("بلا مؤقّت")}</span></button>
       <button class="row f" ${K.act("d", () => { S.set.digits = S.set.digits === "east" ? "west" : "east"; S.save(); K.replace(settingsScreen); })}><b>${T("الأرقام")}</b><span class="st2">${S.set.digits === "east" ? "٠١٢٣" : "0123"}</span></button>
       <button class="row f" ${K.act("k", () => { S.set.lock = S.set.lock === "soft" ? "free" : "soft"; S.save(); K.replace(settingsScreen); })}><b>${T("قفل المستويات")}</b><span class="st2">${S.set.lock === "soft" ? T("مرن") : T("حر")}</span></button>
     </div>${K.HELP}`, "t");
