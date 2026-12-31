@@ -145,6 +145,11 @@ const { chromium } = require('playwright');
   out.dArabic = await dsearch('كتاب'); out.dLatin = await dsearch('kitaab'); out.dMean = await dsearch('library');
   out.dFocus = await p.evaluate(() => document.activeElement && document.activeElement.className.includes('dsearch'));
   await p.evaluate(() => { document.querySelector('.dsearch').dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true })); }); out.dStay = await p.evaluate(() => !!document.querySelector('.dsearch'));
+  out.delay = await p.evaluate(() => [AR9.earnDelay(100000, 0), AR9.earnDelay(100000, 95000), AR9.earnDelay(100000, 70000)]);
+  out.timer = await p.evaluate(async () => { AR9.S.set.timer = 1; AR9.home(); await new Promise(r => setTimeout(r, 120)); document.querySelector('[data-k=lv1]').click(); await new Promise(r => setTimeout(r, 150));
+    document.querySelector('[data-k=sdots]').click(); await new Promise(r => setTimeout(r, 150)); document.querySelector('[data-k=prac]').click(); await new Promise(r => setTimeout(r, 200));
+    const hasBar = !!document.querySelector('.tbar'); await new Promise(r => setTimeout(r, 1350)); const okShown = !!document.querySelector('.opt.ok'); const txt = document.querySelector('.cheer').textContent;
+    await new Promise(r => setTimeout(r, 2000)); const n = document.querySelector('.top .pill').textContent.trim(); const wrongSaved = Object.keys(AR9.S.wrong).length; AR9.S.set.timer = 10; return [hasBar, okShown, txt.length > 0, n, wrongSaved]; });
   out.errsAr = p.errs;
   // اللغات: en وfr وtr (تعرض الإنجليزية) وnl
   for (const l of ['en', 'fr', 'tr', 'nl']) { const q = await mk(l); await q.waitForTimeout(150);
@@ -189,7 +194,7 @@ else:
     res.append(ok(not d["badStart"], f"كلمة المثال تبدأ بحرفها: {d['badStart']}"))
     res.append(ok(not d["exBad"], f"لكل حرف 3 كلمات بصور (أول/وسط/آخر) والحرف موجود في موضعه فيلوَّن: {d['exBad']}"))
     res.append(ok(not d["noFields"] and not d["groupsBad"], "كل حرف له اسم وصوت ومعنى بالإنجليزية والفرنسية وغيرها"))
-    res.append(ok(d["sections"] == aj["sections"] == 72 and d["lv"] == "7,7,4,11,8,13,7,8,7,4" and d["verses"] == "17:17:true:8" and d["bankBad"] == 0 and d["stories"] == ["10:true:10:2"] * 6, f"عدد الأقسام (7+7+4+11+8+13+7+8+7+4) = app.json، وبنك الكلمات والجمل كامل {d['bankN']}"))
+    res.append(ok(d["sections"] == aj["sections"] == 73 and d["lv"] == "7,7,4,11,8,13,7,10,7,4" and d["verses"] == "37:37:true:8" and d["bankBad"] == 0 and d["stories"] == ["10:true:10:2"] * 6, f"عدد الأقسام (7+7+4+11+8+13+7+10+7+4) = app.json، وبنك الكلمات والجمل كامل {d['bankN']}"))
     res.append(ok(not d["bad"] and d["total"] > 15000, f"{d['total']} سؤالاً مولَّداً: إجابة واحدة صحيحة وخيارات فريدة {d['bad']}"))
     res.append(ok(d["pl"] == 20 and d["plLv"] == "11222334455566778899" and not d["plBad"], f"اختبار المستوى: 20 سؤالاً موزعة {d['plLv']} {d['plBad']}"))
     res.append(ok(o["done"] == ["مستوى1:names"], f"اجتياز اختبار القسم يحفظ النجمة: {o['done']}"))
@@ -204,7 +209,9 @@ else:
     res.append(ok(o["zones"][0] == 11 and o["zones"][1] == 10 and o["zones"][2] and o["roots"][0] == 7 and o["roots"][1], f"مخارج الحروف (10 رسوم SVG) والجذر الثلاثي (6 جذور): {o['zones']} {o['roots']}"))
     strip = lambda L: [re.sub("[\u064B-\u065F\u0670]", "", x) for x in L]
     res.append(ok("كتاب" in strip(o["dArabic"]) and "كتاب" in strip(o["dLatin"]) and "مكتبة" in strip(o["dMean"]) and o["dFocus"] and o["dStay"], f"بحث القاموس بالعربية والنطق والمعنى، ويبقى المؤشر في الحقل: {o['dArabic'][:2]} {o['dLatin'][:2]} {o['dMean'][:2]}"))
-    res.append(ok(o["poetryDef"] == [False, "proverbs,rhet,story,test", 0, False] and o["poetryOn"] == [True, 76, True], f"الشعر مخفي افتراضياً ولا يتسرب للمراجعة والاختبار النهائي، ويظهر بـ?poetry=1: {o['poetryDef']} {o['poetryOn']}"))
+    res.append(ok(o["poetryDef"] == [False, "proverbs,poets,rhet,story,test", 0, False] and o["poetryOn"] == [True, 78, True], f"الشعر مخفي افتراضياً ولا يتسرب للمراجعة والاختبار النهائي، ويظهر بـ?poetry=1: {o['poetryDef']} {o['poetryOn']}"))
+    res.append(ok(o["timer"][0] and o["timer"][1] and o["timer"][2] and o["timer"][3].startswith("2") and o["timer"][4] >= 1, f"مؤقّت الإجابة: شريط الوقت، وعند انتهائه يظهر الصحيح ويُحفظ الخطأ وينتقل للتالي: {o['timer']}"))
+    res.append(ok(o["delay"] == [0, 16000, 0], f"التطبيق يؤخّر طلب النجمة حتى تمضي 21 ثانية على آخر طلب: {o['delay']}"))
     res.append(ok(o["hijri"] == [True, False], "قسم الأشهر الهجرية يُخفى عند إطفاء المحتوى الإسلامي"))
     res.append(ok(o["pick1"] == ["nl-fr", "nl-en", "nl-ar"], "أول تشغيل: اختيار اللغة الأم (فرنسية، إنجليزية، عربية)"))
     res.append(ok(o["fr1"][:2] == ["fr", "ltr"] and o["fr1"][2] == "Programme de langue arabe" and o["fr1"][3] == "fr", f"اختيار الفرنسية يغيّر الواجهة ويُحفظ: {o['fr1']}"))
@@ -212,4 +219,37 @@ else:
     res.append(ok(o["cycle"] == ["en", "en"], f"تغيير اللغة من «العرض»: {o['cycle']}"))
     errs = [e for k in ("errsAr", "errPick", "err_en", "err_fr", "err_tr", "err_nl") for e in o[k]]
     res.append(ok(not errs, f"لا أخطاء في وحدة التحكم: {errs[:3]}"))
+
+# --- السيرفر الحقيقي: نجمة لكل قسم (مرة واحدة) من تطبيق التعليم، والتصنيف في قائمة التلفاز
+import shutil as _sh, tempfile as _tf
+from urllib.parse import quote as _q
+from werkzeug.security import generate_password_hash as _gp
+from homenas import create_app
+from homenas.core import connect, Paths
+_tmp = Path(_tf.mkdtemp()); _cfg = {"secret_key": "t", "data_dir": str(_tmp / "data"), "port": 8099, "host": "127.0.0.1", "max_upload_gb": 1}
+_app = create_app(_cfg, start_indexer=False); _P = Paths(_cfg["data_dir"]); _db = connect(_P.db); _now = "2026-01-01T00:00:00"
+_db.execute("INSERT INTO users(username,password_hash,is_admin,created_at,tv_role) VALUES ('kid',?,0,?,'adult')", (_gp("x"), _now)); _db.commit()
+from homenas import tv as _tv
+_edu = _tv.share_dir(_db, _P, "learn"); _sh.copytree(G, _edu / NAME)
+_db.execute("INSERT INTO tv_tiles(user_id,title,kind,path,icon,color,position,created_at) VALUES (1,'ألعاب','games',?, 'games','#000,#111',0,?)", (_tv.GAMES_PATH, _now))
+_db.execute("DELETE FROM settings WHERE key='learn_shared_v1'"); _db.commit(); _tv.learn_migrate(_db, _P)
+try:
+    _tid = _db.execute("SELECT id FROM tv_tiles WHERE user_id=1 AND kind='learn'").fetchone()[0]
+    _c = _app.test_client(); _c.post("/api/tv/login", json={"id": 1})
+    def _earn(lesson): return _c.post("/api/tv/stars/earn", json={"amount": 1, "game": NAME, "reason": "r", "lesson": lesson}, headers={"Referer": f"http://127.0.0.1/tv/game/{_tid}/{_q(NAME)}/index.html"}).get_json()
+    import time as _time
+    def _age():   # كما في test_item121: نؤخّر سجل النجوم دقيقتين فلا تعمل حماية الـ20 ثانية
+        lt = _time.localtime(); mid = _time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
+        _db.execute("UPDATE stars_log SET ts=? WHERE kind='learn'", (_time.strftime("%Y-%m-%dT%H:%M:%S", _time.localtime(max(_time.time() - 120, mid))),)); _db.commit()
+    a = _earn("مستوى1:names"); _age(); b = _earn("مستوى1:names"); _age(); c2 = _earn("مستوى4:story")
+    res.append(ok(a and a.get("added") == 1 and a.get("learn"), f"اجتياز قسم في السيرفر الحقيقي ← نجمة واحدة: {a}"))
+    quick = _earn("مستوى2:vowels")
+    res.append(ok(quick and quick.get("added") == 0 and quick.get("capped"), "حماية الـ20 ثانية في السيرفر تمنع النجمة الفورية الثانية (لذلك يؤخّر التطبيق الطلب)"))
+    res.append(ok(b and b.get("added") == 0, f"إعادة القسم نفسه ← لا نجمة ثانية: {b}"))
+    res.append(ok(c2 and c2.get("added") == 1, f"قسم آخر (قراءة) ← نجمة: {c2}"))
+    items = {x["name"]: x for x in _c.get(f"/api/tv/tile/{_tid}/list").get_json()["items"]}
+    res.append(ok(items.get(NAME, {}).get("cat") == "curriculum", f"التصنيف في قائمة التلفاز: {items.get(NAME, {}).get('cat')}"))
+except Exception as e:
+    res.append(ok(False, f"اختبار السيرفر الحقيقي فشل: {e!r}"))
+
 print(f"{sum(res)}/{len(res)} نجح")
