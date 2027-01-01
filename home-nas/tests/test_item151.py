@@ -194,7 +194,7 @@ else:
     res.append(ok(not d["badStart"], f"كلمة المثال تبدأ بحرفها: {d['badStart']}"))
     res.append(ok(not d["exBad"], f"لكل حرف 3 كلمات بصور (أول/وسط/آخر) والحرف موجود في موضعه فيلوَّن: {d['exBad']}"))
     res.append(ok(not d["noFields"] and not d["groupsBad"], "كل حرف له اسم وصوت ومعنى بالإنجليزية والفرنسية وغيرها"))
-    res.append(ok(d["sections"] == aj["sections"] == 73 and d["lv"] == "7,7,4,11,8,13,7,10,7,4" and d["verses"] == "37:37:true:8" and d["bankBad"] == 0 and d["stories"] == ["10:true:10:2"] * 6, f"عدد الأقسام (7+7+4+11+8+13+7+10+7+4) = app.json، وبنك الكلمات والجمل كامل {d['bankN']}"))
+    res.append(ok(d["sections"] == aj["sections"] == 73 and d["lv"] == "7,7,4,11,8,13,7,16,7,4" and d["verses"] == "65:65:true:8" and d["bankBad"] == 0 and d["stories"] == ["10:true:10:2"] * 6, f"عدد الأقسام (7+7+4+11+8+13+7+16+7+4) = app.json، وبنك الكلمات والجمل كامل {d['bankN']}"))
     res.append(ok(not d["bad"] and d["total"] > 15000, f"{d['total']} سؤالاً مولَّداً: إجابة واحدة صحيحة وخيارات فريدة {d['bad']}"))
     res.append(ok(d["pl"] == 20 and d["plLv"] == "11222334455566778899" and not d["plBad"], f"اختبار المستوى: 20 سؤالاً موزعة {d['plLv']} {d['plBad']}"))
     res.append(ok(o["done"] == ["مستوى1:names"], f"اجتياز اختبار القسم يحفظ النجمة: {o['done']}"))
@@ -209,7 +209,7 @@ else:
     res.append(ok(o["zones"][0] == 11 and o["zones"][1] == 10 and o["zones"][2] and o["roots"][0] == 7 and o["roots"][1], f"مخارج الحروف (10 رسوم SVG) والجذر الثلاثي (6 جذور): {o['zones']} {o['roots']}"))
     strip = lambda L: [re.sub("[\u064B-\u065F\u0670]", "", x) for x in L]
     res.append(ok("كتاب" in strip(o["dArabic"]) and "كتاب" in strip(o["dLatin"]) and "مكتبة" in strip(o["dMean"]) and o["dFocus"] and o["dStay"], f"بحث القاموس بالعربية والنطق والمعنى، ويبقى المؤشر في الحقل: {o['dArabic'][:2]} {o['dLatin'][:2]} {o['dMean'][:2]}"))
-    res.append(ok(o["poetryDef"] == [False, "proverbs,poets,rhet,story,test", 0, False] and o["poetryOn"] == [True, 78, True], f"الشعر مخفي افتراضياً ولا يتسرب للمراجعة والاختبار النهائي، ويظهر بـ?poetry=1: {o['poetryDef']} {o['poetryOn']}"))
+    res.append(ok(o["poetryDef"] == [False, "proverbs,poets,rhet,story,test", 0, False] and o["poetryOn"] == [True, 84, True], f"الشعر مخفي افتراضياً ولا يتسرب للمراجعة والاختبار النهائي، ويظهر بـ?poetry=1: {o['poetryDef']} {o['poetryOn']}"))
     res.append(ok(o["timer"][0] and o["timer"][1] and o["timer"][2] and o["timer"][3].startswith("2") and o["timer"][4] >= 1, f"مؤقّت الإجابة: شريط الوقت، وعند انتهائه يظهر الصحيح ويُحفظ الخطأ وينتقل للتالي: {o['timer']}"))
     res.append(ok(o["delay"] == [0, 16000, 0], f"التطبيق يؤخّر طلب النجمة حتى تمضي 21 ثانية على آخر طلب: {o['delay']}"))
     res.append(ok(o["hijri"] == [True, False], "قسم الأشهر الهجرية يُخفى عند إطفاء المحتوى الإسلامي"))
