@@ -304,6 +304,7 @@ Object.assign(window.I18N_DICT = window.I18N_DICT || {}, {
 "جدول الضرب": ["Times tables", "Tables de multiplication", "Çarpım tablosu", "Tafels"],
 "الوضوء والصلاة": ["Wudu and prayer", "Ablutions et prière", "Abdest ve namaz", "Wudu en gebed"],
 "قصص الأنبياء": ["Stories of the prophets", "Histoires des prophètes", "Peygamber kıssaları", "Verhalen van de profeten"],
+"السيرة النبوية": ["The Prophet's biography (Sira)", "La Sîra du Prophète", "Peygamberin hayatı (Siyer)", "Het leven van de Profeet (Sira)"],
 "شجرة الأنبياء": ["Tree of the prophets", "L'arbre des prophètes", "Peygamberler ağacı", "Boom van de profeten"],
 "روبوت البرمجة": ["Coding robot", "Robot programmeur", "Kodlama robotu", "Programmeerrobot"],
 "الحروف المتساقطة": ["Falling letters", "Lettres qui tombent", "Düşen harfler", "Vallende letters"],
