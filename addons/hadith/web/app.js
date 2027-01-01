@@ -16,8 +16,10 @@ function applyLook() {
   document.documentElement.style.setProperty("--fs", fs + "px");
 }
 
-// التشكيل بالأحمر: نلفّ حركات التشكيل فقط بوسم ملوّن (النص نفسه لا يتغير)
-const mark = (t) => esc(t).replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]+/g, (m) => `<span class="tk">${m}</span>`);
+// التشكيل بالأحمر: المتصفح يلوّن الحركة بلون حرفها إن لُفّت بوسم، فنرسم طبقتين فوق بعض: السفلى النص الكامل بالأحمر
+// (وهي النص الحقيقي القابل للنسخ)، والعليا النص نفسه بلا حركات بلون الخط فتغطي الحروف وتبقى الحركات حمراء. النص لا يتغير.
+const TASHKEEL = /[\u064B-\u065F\u0670\u06D6-\u06ED]/g;
+const mark = (t) => `<div class="l2">${esc(t)}</div><div class="l1" aria-hidden="true">${esc(t.replace(TASHKEEL, ""))}</div>`;
 
 // تطبيع البحث: يتجاهل التشكيل والتطويل وصور الهمزة (أإآٱ←ا، ؤ←و، ئ←ي، ى←ي، ة←ه)
 function norm(s) {
@@ -94,7 +96,7 @@ async function render() {
   } else if (c.s === "hadith") {
     const b = bookOf(c.book), all = await book(c.book), i = all.findIndex((x) => x.id === c.id), h = all[i], src = meta.sources[h.source];
     app.innerHTML = header(b.name) + NOTE +
-      `<div class="hd">${mark(h.text)}</div>
+      `<div class="hd" id="hd">${mark(h.text)}</div>
        <div class="meta"><b>الكتاب</b><span>${esc(b.name)}</span><b>الرقم في المصدر</b><span>${h.n}</span>
          <b>الباب</b><span>${NA}</span><b>الإسناد المفصّل</b><span>${NA} (النص أعلاه كما ورد في المصدر بسنده ومتنه)</span>
          <b>الحكم</b><span>${NA}</span>
@@ -122,7 +124,7 @@ function ranges(all) {
 }
 function row(h, bname) {
   const t = h.text.length > 90 ? h.text.slice(0, 90) + "…" : h.text;
-  return `<button class="item" data-h="${esc(h.id)}" data-bk="${esc(h.id.split("-")[0])}"><span class="n">${h.n}</span><span class="t">${bname ? esc(bname) + " · " : ""}${mark(t)}</span></button>`;
+  return `<button class="item" data-h="${esc(h.id)}" data-bk="${esc(h.id.split("-")[0])}"><span class="n">${h.n}</span><span class="t">${bname ? esc(bname) + " · " : ""}${esc(t)}</span></button>`;
 }
 function bindRows() { for (const el of app.querySelectorAll("[data-h]")) el.onclick = () => go({ s: "hadith", book: el.dataset.bk, id: el.dataset.h }); }
 function bindTop() {

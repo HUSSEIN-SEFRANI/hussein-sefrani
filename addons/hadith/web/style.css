@@ -22,4 +22,4 @@ input.q{width:100%;background:var(--card);color:inherit;border:3px solid transpa
 .meta{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;font-size:19px;margin:10px 0}
 .meta b{color:var(--acc)}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
-.tk{color:var(--tk)}
+.hd{display:grid}.hd>div{grid-area:1/1}.l2{color:var(--tk)}.l1{color:var(--fg);-webkit-text-stroke:.5px var(--fg);pointer-events:none;user-select:none}
