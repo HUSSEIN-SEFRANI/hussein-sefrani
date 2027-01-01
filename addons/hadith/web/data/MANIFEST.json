@@ -1,0 +1,9 @@
+{
+ "bukhari.json": "709d28ac72064ccb9a72cd5275784b01551608d7a36c814c2e949bda2f4e9ec1",
+ "source:sahih_al-bukhari_ahadith_mushakkala_mufassala.utf8.csv": "b03f661876fc4089520800b9231b57a1564baff734344ea8914494b86e2eb708",
+ "muslim.json": "bd671b6e22ceec05bb731ec5f7287c8c80354facded3961ae05f65701d926ef0",
+ "source:sahih_muslim_ahadith_mushakkala_mufassala.utf8.csv": "79232c8d7c27fef161d8f33ca169f9754741cfe14957dde2ac76893374998943",
+ "tirmidhi.json": "55d895f14629b8440ea73306779f866df2baa991e9743a1b27fa0007fd1dd8fb",
+ "source:sunan_al-tirmidhi_ahadith_mushakkala_mufassala.utf8.csv": "136b4467116a59dd81b9633306960898d6f8fd34c3a3aa3579d2d0ba130b3ce9",
+ "books.json": "913b950426457aacf0505f23f77fd410057f2bbc6a2b094a43f0e1e0a4eb92e2"
+}
