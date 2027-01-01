@@ -1,6 +1,7 @@
 "use strict";
 // البند 153: «الحديث الشريف». لا يُولَّد هنا أي نص: كل ما يُعرض يأتي من data/*.json مع مصدره، وما ينقص يُكتب NA.
 // على التلفاز: أسهم/ريموت/قبضة. وعلى الكمبيوتر والهاتف: فأرة ولمس ولوحة مفاتيح. لا حسابات ولا تتبع: الإعدادات في localStorage فقط.
+const DORAR = "https://dorar.net/hadith/search?q=";   // رابط بحث فقط (لا نسخ لمحتواه)؛ يُفتح بنقر المستخدم
 const NA = "غير متوفر في المصادر";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -96,7 +97,13 @@ async function render() {
          <b>الحكم</b><span>${NA}</span>
          <b>المصدر</b><span>${esc(src.name)} · ${esc(src.license)} · التزام ${esc(src.commit.slice(0, 7))}</span></div>
        <p class="muted">${esc(src.note)}</p>
+       <div class="row"><input class="q" id="dq" value="${esc(h.text.split(" ").slice(-10).join(" "))}" style="flex:1;min-width:260px" aria-label="عبارة البحث في الدرر السنية">
+         <a class="btn" id="dorar" target="_blank" rel="noopener noreferrer">🔎 ابحث في الدرر السنية</a></div>
+       <p class="muted">يفتح موقع الدرر السنية في صفحة جديدة ويحتاج اتصالاً بالإنترنت، ولا يُرسَل إليه شيء إلا العبارة أعلاه حين تضغط. عدّلها لتطابق متن الحديث. الأحكام تُقرأ هناك من أصحابها، ولا ننسخها.</p>
        <div class="row">${i > 0 ? '<button class="btn" data-a="p">السابق</button>' : ""}${i < all.length - 1 ? '<button class="btn" data-a="n">التالي</button>' : ""}</div>`;
+    const dl = $("#dorar"), dq = $("#dq");
+    const setLink = () => { dl.href = DORAR + encodeURIComponent(dq.value.trim()); };
+    dq.oninput = setLink; setLink();
     $("[data-a=p]") && ($("[data-a=p]").onclick = () => { cur = { ...c, id: all[i - 1].id }; render(); });
     $("[data-a=n]") && ($("[data-a=n]").onclick = () => { cur = { ...c, id: all[i + 1].id }; render(); });
   }
