@@ -114,6 +114,7 @@ const { chromium } = require('playwright');
   await p.keyboard.press('Escape'); await p.waitForSelector('.item');
   await p.keyboard.press('Enter'); await p.waitForSelector('.hd');
   o.dorar = await p.$eval('#dorar', (a) => [a.href, a.target, a.rel]); await p.fill('#dq', 'إنما الأعمال'); o.dorar2 = await p.$eval('#dorar', (a) => a.href);
+  o.l2c = await p.$eval('.hd .l2', (e) => getComputedStyle(e).color); o.l1c = await p.$eval('.hd .l1', (e) => getComputedStyle(e).color); o.h = await p.evaluate(() => [document.querySelector('.hd .l1').getBoundingClientRect().height, document.querySelector('.hd .l2').getBoundingClientRect().height]); o.l1t = await p.$eval('.hd .l1', (e) => e.textContent); o.ff = await p.$eval('.hd', (e) => getComputedStyle(e).fontFamily); o.same = await p.$eval('.hd .l2', (e) => e.textContent);
   o.text = await p.$eval('.hd', (e) => e.textContent.slice(0, 20)); o.meta = await p.$eval('.meta', (e) => e.textContent);
   await p.click('[data-a=fsp]'); o.fs = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--fs') + '|' + localStorage.getItem('hadith-fs'));
   await p.click('[data-a=theme]'); o.light = await p.evaluate(() => document.body.classList.contains('light'));
@@ -139,6 +140,10 @@ const { chromium } = require('playwright');
     res.append(ok(o.get("items") == 20 and o.get("text", "").strip() != "", "الكتاب يعرض 20 حديثاً ويُفتح الأول بالأسهم/Enter"))
     res.append(ok(all(x in o.get("meta", "") for x in ("الباب" + UNKNOWN[:0], "الحكم" + UNKNOWN, "الإسناد المفصّل" + UNKNOWN, "Open-Hadith-Data", "ODbL")), "صفحة الحديث: المصدر والرخصة، والباب والإسناد والحكم «غير متوفر»"))
     res.append(ok(o.get("dorar", ["", "", ""])[0].startswith("https://dorar.net/hadith/search?q=") and o["dorar"][1] == "_blank" and "noopener" in o["dorar"][2] and o.get("dorar2") == "https://dorar.net/hadith/search?q=" + "%D8%A5%D9%86%D9%85%D8%A7%20%D8%A7%D9%84%D8%A3%D8%B9%D9%85%D8%A7%D9%84", f"زر «ابحث في الدرر السنية»: رابط بحث فقط، صفحة جديدة، والعبارة قابلة للتعديل ← {o.get('dorar2')}"))
+    res.append(ok(o.get("l2c") == "rgb(255, 77, 77)" and o.get("l1c") != o.get("l2c") and o["h"][0] == o["h"][1] and not re.search("[\u064B-\u065F\u0670]", o.get("l1t", "x")),
+                  f"التشكيل بالأحمر: طبقة حمراء كاملة تحتها طبقة بلا تشكيل بلون الخط، بالارتفاع نفسه (لا التفاف مختلف) ← {o.get('l2c')} {o.get('h')}"))
+    res.append(ok(o.get("same") == json.loads((DATA / "bukhari.json").read_text("utf-8"))["hadith"][20]["text"], "النص المعروض مطابق للسجل حرفاً بحرف رغم تلوين التشكيل"))
+    res.append(ok(o.get("ff", "").lower().startswith("dubai"), f"الخط: دبي أولاً ← {o.get('ff')}"))
     res.append(ok(o.get("fs", "").endswith("|30") and o.get("light") is True, f"حجم الخط والوضع الليلي/النهاري محفوظان محلياً ← {o.get('fs')}"))
     res.append(ok(o.get("hits", 0) >= 1 and "لم نجده" not in o.get("hitTxt", ""), f"البحث بلا تشكيل يجد «إنما الأعمال» ← {o.get('hits')}"))
     res.append(ok("لم نجده في قاعدتنا" in o.get("none", ""), "غياب التطابق: «لم نجده في قاعدتنا»"))
