@@ -40,6 +40,7 @@ res.append(ok(js.count("${NA}") >= 4 and f'const NA = "{UNKNOWN}"' in js and "ل
 res.append(ok("fetch(" not in js.replace('fetch("data/"', "") and "http://" not in js and js.count("https://") == 1 and 'DORAR = "https://dorar.net/hadith/search?q="' in js and "analytics" not in js.lower(), "لا اتصال خارجي ولا تتبع: الجلب من data/ فقط، والرابط الوحيد الخارجي بحث الدرر السنية بنقر المستخدم"))
 node = shutil.which("node")
 chk = subprocess.run([node, "--check", str(AD / "web" / "app.js")], capture_output=True, text=True) if node else None
+res.append(ok("لم نتحقق منها بعد" in js, "تنبيه في الواجهة: رابط بحث الدرر غير مُتحقَّق منه"))
 res.append(ok(not node or chk.returncode == 0, f"app.js سليم النحو {chk.stderr[:120] if chk else ''}"))
 res.append(ok("registerApp" in (AD / "web" / "ui.js").read_text("utf-8"), "ui.js يسجّل نافذة سطح المكتب"))
 # تطبيع البحث (من الكود نفسه)

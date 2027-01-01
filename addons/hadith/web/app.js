@@ -99,7 +99,7 @@ async function render() {
        <p class="muted">${esc(src.note)}</p>
        <div class="row"><input class="q" id="dq" value="${esc(h.text.split(" ").slice(-10).join(" "))}" style="flex:1;min-width:260px" aria-label="عبارة البحث في الدرر السنية">
          <a class="btn" id="dorar" target="_blank" rel="noopener noreferrer">🔎 ابحث في الدرر السنية</a></div>
-       <p class="muted">يفتح موقع الدرر السنية في صفحة جديدة ويحتاج اتصالاً بالإنترنت، ولا يُرسَل إليه شيء إلا العبارة أعلاه حين تضغط. عدّلها لتطابق متن الحديث. الأحكام تُقرأ هناك من أصحابها، ولا ننسخها.</p>
+       <p class="muted">يفتح موقع الدرر السنية في صفحة جديدة ويحتاج اتصالاً بالإنترنت، ولا يُرسَل إليه شيء إلا العبارة أعلاه حين تضغط. عدّلها لتطابق متن الحديث. الأحكام تُقرأ هناك من أصحابها، ولا ننسخها. تنبيه: صيغة رابط البحث لم نتحقق منها بعد؛ إن لم تفتح نتائج فابحث يدوياً في الموقع.</p>
        <div class="row">${i > 0 ? '<button class="btn" data-a="p">السابق</button>' : ""}${i < all.length - 1 ? '<button class="btn" data-a="n">التالي</button>' : ""}</div>`;
     const dl = $("#dorar"), dq = $("#dq");
     const setLink = () => { dl.href = DORAR + encodeURIComponent(dq.value.trim()); };
