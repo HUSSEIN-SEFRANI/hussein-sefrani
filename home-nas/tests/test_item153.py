@@ -37,7 +37,7 @@ res.append(ok("Open Database License" in lic and "Open-Hadith-Data" in lic, "م�
 js = (AD / "web" / "app.js").read_text("utf-8")
 res.append(ok(js.count("${NA}") >= 4 and f'const NA = "{UNKNOWN}"' in js and "لم نجده في قاعدتنا" in js and "لا يغني عن أهل العلم" in js,
               "الواجهة: «غير متوفر في المصادر» للباب والإسناد والحكم، و«لم نجده في قاعدتنا»، وتنبيه التعليم"))
-res.append(ok("fetch(" not in js.replace('fetch("data/"', "") and "http://" not in js and "https://" not in js and "analytics" not in js.lower(), "لا اتصال خارجي ولا تتبع: الجلب من data/ فقط"))
+res.append(ok("fetch(" not in js.replace('fetch("data/"', "") and "http://" not in js and js.count("https://") == 1 and 'DORAR = "https://dorar.net/hadith/search?q="' in js and "analytics" not in js.lower(), "لا اتصال خارجي ولا تتبع: الجلب من data/ فقط، والرابط الوحيد الخارجي بحث الدرر السنية بنقر المستخدم"))
 node = shutil.which("node")
 chk = subprocess.run([node, "--check", str(AD / "web" / "app.js")], capture_output=True, text=True) if node else None
 res.append(ok(not node or chk.returncode == 0, f"app.js سليم النحو {chk.stderr[:120] if chk else ''}"))
@@ -112,6 +112,7 @@ const { chromium } = require('playwright');
   await p.fill('#go', '5'); await p.keyboard.press('Enter'); await p.waitForSelector('.hd'); o.goNum = await p.$eval('.meta', (e) => e.textContent.includes('الرقم في المصدر5'));
   await p.keyboard.press('Escape'); await p.waitForSelector('.item');
   await p.keyboard.press('Enter'); await p.waitForSelector('.hd');
+  o.dorar = await p.$eval('#dorar', (a) => [a.href, a.target, a.rel]); await p.fill('#dq', 'إنما الأعمال'); o.dorar2 = await p.$eval('#dorar', (a) => a.href);
   o.text = await p.$eval('.hd', (e) => e.textContent.slice(0, 20)); o.meta = await p.$eval('.meta', (e) => e.textContent);
   await p.click('[data-a=fsp]'); o.fs = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--fs') + '|' + localStorage.getItem('hadith-fs'));
   await p.click('[data-a=theme]'); o.light = await p.evaluate(() => document.body.classList.contains('light'));
@@ -136,6 +137,7 @@ const { chromium } = require('playwright');
     res.append(ok(o.get("goNum") is True and "غير متوفر في العيّنة" in o.get("gomiss", ""), f"«اذهب إلى رقم»: يفتح الرقم 5، ورقم غير موجود ← «غير متوفر في العيّنة» ← {o.get('gomiss')}"))
     res.append(ok(o.get("items") == 20 and o.get("text", "").strip() != "", "الكتاب يعرض 20 حديثاً ويُفتح الأول بالأسهم/Enter"))
     res.append(ok(all(x in o.get("meta", "") for x in ("الباب" + UNKNOWN[:0], "الحكم" + UNKNOWN, "الإسناد المفصّل" + UNKNOWN, "Open-Hadith-Data", "ODbL")), "صفحة الحديث: المصدر والرخصة، والباب والإسناد والحكم «غير متوفر»"))
+    res.append(ok(o.get("dorar", ["", "", ""])[0].startswith("https://dorar.net/hadith/search?q=") and o["dorar"][1] == "_blank" and "noopener" in o["dorar"][2] and o.get("dorar2") == "https://dorar.net/hadith/search?q=" + "%D8%A5%D9%86%D9%85%D8%A7%20%D8%A7%D9%84%D8%A3%D8%B9%D9%85%D8%A7%D9%84", f"زر «ابحث في الدرر السنية»: رابط بحث فقط، صفحة جديدة، والعبارة قابلة للتعديل ← {o.get('dorar2')}"))
     res.append(ok(o.get("fs", "").endswith("|30") and o.get("light") is True, f"حجم الخط والوضع الليلي/النهاري محفوظان محلياً ← {o.get('fs')}"))
     res.append(ok(o.get("hits", 0) >= 1 and "لم نجده" not in o.get("hitTxt", ""), f"البحث بلا تشكيل يجد «إنما الأعمال» ← {o.get('hits')}"))
     res.append(ok("لم نجده في قاعدتنا" in o.get("none", ""), "غياب التطابق: «لم نجده في قاعدتنا»"))
