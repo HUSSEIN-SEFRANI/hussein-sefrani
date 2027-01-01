@@ -195,6 +195,7 @@ Object.assign(window.I18N_DICT = window.I18N_DICT || {}, {
 "فيديوهاتي": ["My videos", "Mes vidéos"],
 "قصص الأنبياء": ["Stories of the prophets", "Histoires des prophètes"],
 "السيرة النبوية": ["The Prophet's biography (Sira)", "La Sîra du Prophète"],
+"شجرة الأنبياء": ["Tree of the prophets", "L'arbre des prophètes"],
 "كلمة اليوم": ["Word of the day", "Mot du jour"],
 "لا يوجد": ["None", "Aucun"],
 "لحساب المدير على التلفاز أولاً": ["for the admin account on the TV first", "pour le compte administrateur sur la TV d'abord"],
