@@ -60,14 +60,24 @@ async function render() {
       `<input class="q" id="q" placeholder="ابحث في الأحاديث (بلا تشكيل)…" value="${esc(c.q || "")}">
        <div class="tiles">${meta.books.map((b) => `<button class="tile" data-book="${esc(b.id)}">${esc(b.name)}<small>${b.in_sample} حديثاً في العيّنة</small></button>`).join("")}</div>
        <p class="muted">هذه نسخة أولى على عيّنة صغيرة: أول ${meta.books[0].in_sample} حديثاً بحسب التسلسل في المصدر من كل كتاب. الأبواب والأسانيد المفصّلة والأحكام: ${NA}.</p>`;
-    $("#q").onkeydown = (e) => { if (e.key === "Enter") { const q = e.target.value.trim(); if (q) go({ s: "search", q }); } };
+    $("#q").onkeyup = (e) => { if (e.key === "Enter") { const q = e.target.value.trim(); if (q) go({ s: "search", q }); } };
   } else if (c.s === "book") {
     const b = bookOf(c.id), all = await book(c.id), off = c.off || 0, part = all.slice(off, off + PAGE);
     app.innerHTML = header(b.name) +
       `<p class="muted">الأبواب: ${NA}. الرقم تسلسلي في المصدر (${esc(meta.sources[b.source].name)}) وقد لا يطابق ترقيم الطبعات.</p>
+       <div class="row"><input class="q" id="go" type="number" min="1" placeholder="اذهب إلى رقم…" style="max-width:220px"><button class="btn" data-a="go">اذهب</button><span class="muted" id="gomsg"></span></div>
+       <div class="row" aria-label="فهرس الأرقام">${ranges(all).map((r) => `<button class="btn${r.off === off ? " on" : ""}" data-off="${r.off}">${r.a}–${r.b}</button>`).join("")}</div>
        <div class="list">${part.map((h) => row(h)).join("")}</div>
        <div class="row">${off > 0 ? '<button class="btn" data-a="prev">السابق</button>' : ""}${off + PAGE < all.length ? '<button class="btn" data-a="next">التالي</button>' : ""}</div>`;
     bindRows();
+    for (const el of app.querySelectorAll("[data-off]")) el.onclick = () => { cur = { ...c, off: +el.dataset.off }; render(); };
+    const goNum = () => {
+      const n = parseInt($("#go").value, 10), h = all.find((x) => x.n === n);
+      if (h) go({ s: "hadith", book: c.id, id: h.id });
+      else $("#gomsg").textContent = n ? `الحديث ${n}: غير متوفر في العيّنة (الأرقام المتوفرة ${all[0].n}–${all[all.length - 1].n}).` : "اكتب رقماً.";
+    };
+    $("[data-a=go]").onclick = goNum;
+    $("#go").onkeyup = (e) => { if (e.key === "Enter") goNum(); };
     $("[data-a=prev]") && ($("[data-a=prev]").onclick = () => { cur = { ...c, off: off - PAGE }; render(); });
     $("[data-a=next]") && ($("[data-a=next]").onclick = () => { cur = { ...c, off: off + PAGE }; render(); });
   } else if (c.s === "search") {
@@ -93,6 +103,12 @@ async function render() {
   bindTop();
   for (const el of app.querySelectorAll("[data-book]")) el.onclick = () => go({ s: "book", id: el.dataset.book });
   const f = app.querySelector(".tile") || app.querySelector(".item") || app.querySelector("input") || app.querySelector(".btn"); if (f) f.focus({ preventScroll: true });
+}
+// فهرس الأرقام: نطاقات من الأرقام الموجودة فعلاً في العيّنة (لا أرقام غير متوفرة)
+function ranges(all) {
+  const out = [];
+  for (let i = 0; i < all.length; i += PAGE) out.push({ off: i, a: all[i].n, b: all[Math.min(i + PAGE, all.length) - 1].n });
+  return out;
 }
 function row(h, bname) {
   const t = h.text.length > 90 ? h.text.slice(0, 90) + "…" : h.text;
