@@ -1,0 +1,43 @@
+@font-face { font-family: "AmiriQ"; src: url(fonts/amiri-quran.woff2) format("woff2"); }
+#sky { --sky: linear-gradient(180deg, #14532d 0%, #15803d 45%, #bbf7d0 100%); }
+.sun { background: #fef9c3; box-shadow: 0 0 6vh #fef08a; }
+h1 { -webkit-text-stroke-color: #14532d; }
+h2 { color: #fff; text-shadow: 0 .3vh 0 #14532d; }
+.sub { color: #fff; }
+.qr { font-family: "AmiriQ", "Amiri", "Noto Naskh Arabic", serif; font-weight: 400; }
+.title h1 { font-size: 8vh; }
+.title .mascot { font-size: 9vh; }
+.warn { margin-top: 2vh; font-size: 2.6vh; font-weight: 700; color: #14532d; background: rgba(255,255,255,.85); border-radius: 3vh; padding: .8vh 2.5vw; }
+.note { margin-top: 1.6vh; max-width: 84vw; font-size: 2.6vh; font-weight: 700; color: #14532d; background: rgba(255,255,255,.88); border-radius: 3vh; padding: 1vh 2vw; text-align: center; line-height: 1.6; }
+.sub2 { max-width: 86vw; font-size: 2.3vh; font-weight: 700; color: #fff; text-align: center; margin-top: 1vh; text-shadow: 0 .2vh 0 #14532d; }
+
+.pcard { width: 100%; height: 19vh; background: #fff; border-bottom: 1vh solid var(--c); gap: .4vh; }
+.pcard b { font-size: 5.4vh; line-height: 1.5; color: var(--c); }
+.pcard small { font-size: 2.2vh; color: #64748b; }
+.pcard .st { font-size: 2.3vh; color: #475569; }
+.tile.surah { width: 100%; height: 13vh; background: #fff; gap: 0; padding: .5vh; }
+.tile.surah b { font-size: 3.6vh; line-height: 1.7; color: #14532d; white-space: nowrap; }
+.tile.surah small { font-size: 2.2vh; color: #64748b; }
+
+.treebox { position: relative; width: 88vw; height: 58vh; margin-top: 1.5vh; background: rgba(255,255,255,.9); border-radius: 4vh; box-shadow: 0 1.5vh 4vh rgba(20,83,45,.35); }
+.treebox svg { pointer-events: none; position: absolute; inset: 0; width: 100%; height: 100%; }
+.treebox line { stroke: #15803d; stroke-width: .8; vector-effect: non-scaling-stroke; stroke-width: 4px; stroke-linecap: round; }
+.node { position: absolute; translate: -50% -50%; border: 0; border-radius: 3vh; background: var(--c); color: #fff; min-width: 15vw; height: 9vh; display: flex; align-items: center; justify-content: center; box-shadow: 0 .8vh 1.6vh rgba(0,0,0,.25); }
+.node b { font-size: 4.4vh; font-weight: 400; line-height: 1.5; }
+.etag { position: absolute; translate: -50% -50%; border: 0; border-radius: 2.4vh; background: #fef3c7; color: #92400e; font-size: 2.2vh; font-weight: 800; padding: .5vh 1.2vw; box-shadow: 0 .4vh .8vh rgba(0,0,0,.2); white-space: nowrap; }
+
+.verse { margin-top: 2vh; width: 86vw; min-height: 30vh; background: #fffdf5; border: .8vh solid #fbbf24; border-radius: 5vh; box-shadow: 0 2vh 5vh rgba(20,83,45,.35);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6vh; padding: 3vh 4vw; text-align: center; color: #1f2937; }
+.verse.small { min-height: 0; margin-top: 1.4vh; border-color: #d1d5db; box-shadow: none; padding: 1.6vh 3vw; }
+.verse.small .ayah { font-size: 3.4vh; }
+.ayah { font-size: 5vh; line-height: 2.1; color: #111827; }
+.ayah mark { background: #bbf7d0; color: inherit; border-radius: 1vh; padding: 0 .4em; }
+.vref { font-size: 2.4vh; font-weight: 700; color: #475569; }
+.qcol { flex-direction: column; gap: 1.2vh; }
+.qcol .q { font-size: 3.6vh; font-weight: 800; color: #14532d; text-align: center; }
+.qcol .qv { font-size: 4.2vh; line-height: 2; color: #111827; background: #fffdf5; border-radius: 3vh; padding: 1vh 2vw; text-align: center; max-width: 80vw; }
+.qopts .opt { font-size: 4vh; }
+.about { margin-top: 1.5vh; width: 86vw; background: rgba(255,255,255,.93); border-radius: 4vh; padding: 2.4vh 3vw; font-size: 2.7vh; line-height: 1.75; color: #1f2937; text-align: start; }
+.about p { margin: 0 0 1vh; }
+.hash { font-family: monospace; direction: ltr; unicode-bidi: embed; }
+.node.sel, .etag.sel { position: absolute; }
