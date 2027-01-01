@@ -106,6 +106,11 @@ const { chromium } = require('playwright');
   o.tiles = await p.$$eval('.tile', (t) => t.length); o.note = await p.$eval('.note', (e) => e.textContent.includes('لا يغني عن أهل العلم'));
   await p.keyboard.press('Enter'); await p.waitForSelector('.item');                       // أول كتاب (مركّز)
   o.items = await p.$$eval('.item', (t) => t.length);
+  o.ranges = await p.$$eval('[data-off]', (t) => t.map((x) => x.textContent));                  // فهرس الأرقام
+  await p.click('[data-off="20"]'); await p.waitForSelector('.item'); o.page2 = await p.$$eval('.item .n', (t) => t.map((x) => x.textContent));
+  await p.fill('#go', '999'); await p.click('[data-a=go]'); o.gomiss = await p.$eval('#gomsg', (e) => e.textContent);
+  await p.fill('#go', '5'); await p.keyboard.press('Enter'); await p.waitForSelector('.hd'); o.goNum = await p.$eval('.meta', (e) => e.textContent.includes('الرقم في المصدر5'));
+  await p.keyboard.press('Escape'); await p.waitForSelector('.item');
   await p.keyboard.press('Enter'); await p.waitForSelector('.hd');
   o.text = await p.$eval('.hd', (e) => e.textContent.slice(0, 20)); o.meta = await p.$eval('.meta', (e) => e.textContent);
   await p.click('[data-a=fsp]'); o.fs = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--fs') + '|' + localStorage.getItem('hadith-fs'));
@@ -127,6 +132,8 @@ const { chromium } = require('playwright');
     except Exception: o = {"err": out.stdout[-300:] + out.stderr[-500:]}
     print(o)
     res.append(ok(o.get("tiles") == 3 and o.get("note"), "الرئيسية: ثلاثة كتب وتنبيه التعليم"))
+    res.append(ok(o.get("ranges") == ["1–20", "21–30"] and o.get("page2") == [str(i) for i in range(21, 31)], f"فهرس الأرقام: نطاقات الأرقام الموجودة ويفتح كل نطاق ← {o.get('ranges')}"))
+    res.append(ok(o.get("goNum") is True and "غير متوفر في العيّنة" in o.get("gomiss", ""), f"«اذهب إلى رقم»: يفتح الرقم 5، ورقم غير موجود ← «غير متوفر في العيّنة» ← {o.get('gomiss')}"))
     res.append(ok(o.get("items") == 20 and o.get("text", "").strip() != "", "الكتاب يعرض 20 حديثاً ويُفتح الأول بالأسهم/Enter"))
     res.append(ok(all(x in o.get("meta", "") for x in ("الباب" + UNKNOWN[:0], "الحكم" + UNKNOWN, "الإسناد المفصّل" + UNKNOWN, "Open-Hadith-Data", "ODbL")), "صفحة الحديث: المصدر والرخصة، والباب والإسناد والحكم «غير متوفر»"))
     res.append(ok(o.get("fs", "").endswith("|30") and o.get("light") is True, f"حجم الخط والوضع الليلي/النهاري محفوظان محلياً ← {o.get('fs')}"))
