@@ -1,0 +1,38 @@
+{
+ "sources": {
+  "ohd": {
+   "name": "Open-Hadith-Data (mhashim6)",
+   "url": "https://github.com/mhashim6/Open-Hadith-Data",
+   "commit": "1515f6cba21efed20d8916bf55acef1dffa0d2d5",
+   "license": "ODbL 1.0 (القاعدة) + DbCL 1.0 (المحتوى)",
+   "license_url": "http://opendatacommons.org/licenses/odbl/1.0/",
+   "note": "الترقيم تسلسلي في هذه القاعدة وقد لا يطابق ترقيم الطبعات المطبوعة. لا أبواب ولا أسانيد مفصّلة في المصدر."
+  }
+ },
+ "books": [
+  {
+   "id": "bukhari",
+   "name": "صحيح البخاري",
+   "file": "bukhari.json",
+   "total_in_source": 7008,
+   "in_sample": 30,
+   "source": "ohd"
+  },
+  {
+   "id": "muslim",
+   "name": "صحيح مسلم",
+   "file": "muslim.json",
+   "total_in_source": 5362,
+   "in_sample": 30,
+   "source": "ohd"
+  },
+  {
+   "id": "tirmidhi",
+   "name": "جامع الترمذي",
+   "file": "tirmidhi.json",
+   "total_in_source": 3891,
+   "in_sample": 30,
+   "source": "ohd"
+  }
+ ]
+}

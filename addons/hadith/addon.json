@@ -1,0 +1,15 @@
+{
+  "id": "hadith",
+  "name": "الحديث الشريف",
+  "version": "0.1.0",
+  "summary": "تطبيق تعليمي لتصفح الأحاديث من الكتب الستة: كل نص يظهر مع مصدره، وما لا يتوفر في المصادر يُكتب صراحةً. لا يغني عن أهل العلم.",
+  "icon": "book",
+  "color": "linear-gradient(135deg,#0f766e,#065f46)",
+  "entry": "addon.py",
+  "ui": "ui.js",
+  "admin": false,
+  "tv": true,
+  "min_system": "2.1.1",
+  "width": 900,
+  "height": 680
+}
